@@ -171,11 +171,23 @@ export function useCriarAepNoModulo() {
       id_inspecao?: string | null;
       /** Próxima revisão da empresa, para a inspeção nova. */
       revisao_nova?: number;
+      /**
+       * 0.3.346: Nova revisão ou Cópia de outra empresa — a AEP de origem. A nova começa com os setores, o checklist
+       * de gestão e as considerações finais dela (no lugar dos setores da inspeção), em Rascunho.
+       */
+      copiaDe?: string | null;
     }) => {
       const sb = db();
       const agora = new Date().toISOString();
       let idInspecao: string | null = null;
       let setores: unknown[] = [];
+      let origem: { setores: unknown[] | null; checklist_gestao: unknown; conclusao: string | null } | null = null;
+      if (args.copiaDe) {
+        const { data, error } = await sb.from("aep_relatorios").select("setores, checklist_gestao, conclusao").eq("id_relatorio", args.copiaDe).maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("A AEP de origem não foi encontrada.");
+        origem = data;
+      }
 
       if (args.vinculo === "existente") {
         if (!args.id_inspecao) throw new Error("Selecione a inspeção.");
@@ -222,6 +234,12 @@ export function useCriarAepNoModulo() {
         linha.status = "RASCUNHO";
         linha.setores = setores;
       }
+      if (origem) {
+        linha.status = "RASCUNHO";
+        linha.setores = origem.setores ?? [];
+        linha.checklist_gestao = origem.checklist_gestao ?? {};
+        linha.conclusao = origem.conclusao ?? "";
+      }
       const { data, error } = await sb.from("aep_relatorios").insert(linha).select("id_relatorio").single();
       if (error) {
         if (String(error.code) === "23505") throw new Error("Esta inspeção já tem uma AEP. Escolha outra inspeção.");
@@ -238,7 +256,9 @@ export function useCriarAepNoModulo() {
       qc.invalidateQueries({ queryKey: ["aeps-com-inspecao", args.id_empresa] });
       if (r.id_inspecao) qc.invalidateQueries({ queryKey: ["ergo-inspecao", "aep", r.id_inspecao] });
       toast.success(
-        args.vinculo === "nova"
+        args.copiaDe
+          ? `AEP criada a partir da AEP escolhida${r.id_inspecao ? ` e registrada na inspeção ${r.id_inspecao}` : ""}`
+          : args.vinculo === "nova"
           ? `AEP criada e registrada na nova inspeção ${r.id_inspecao}`
           : args.vinculo === "existente"
             ? `AEP criada na inspeção ${r.id_inspecao}, com os setores e cargos dela`

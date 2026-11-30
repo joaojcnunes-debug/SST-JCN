@@ -33,10 +33,11 @@ import type { Cargo, Empresa, InspecaoMaquina, Setor } from "@/lib/supabase/type
 type Sub = { key: string; label: string; render: (id: string) => React.ReactNode };
 
 const SUBABAS: Record<TipoErgo, Sub[]> = {
+  // 0.3.345 (pedido do usuário): a mesma ordem da página da AEP — Dados / Conclusão, Setores / Triagem, Checklist de gestão.
   aep: [
+    { key: "dados", label: "Dados / Conclusão", render: (id) => <AepDadosEditor idRelatorio={id} embutido /> },
     { key: "setores", label: "Setores / Triagem", render: (id) => <AepSetoresEditor idRelatorio={id} /> },
     { key: "gestao", label: "Checklist de gestão", render: (id) => <AepChecklistGestao idRelatorio={id} /> },
-    { key: "dados", label: "Dados / Conclusão", render: (id) => <AepDadosEditor idRelatorio={id} embutido /> },
   ],
   aet: [
     { key: "setores", label: "Setores", render: (id) => <AetSetoresEditor idRelatorio={id} /> },
@@ -64,6 +65,9 @@ export default function ErgonomiaTab({ tipo, idInspecao, idEmpresa, empresa, set
   const enviar = useEnviarLaudoErgoModulo(tipo);
   const excluir = useExcluirLaudoErgo(tipo);
   const [sub, setSub] = useState(SUBABAS[tipo][0].key);
+  // 0.3.345: a subaba já aberta continua montada (só escondida), para trocar de subaba não descartar o que não foi salvo.
+  const [abertas, setAbertas] = useState<string[]>([SUBABAS[tipo][0].key]);
+  if (!abertas.includes(sub)) setAbertas([...abertas, sub]);
   const rotulo = ROTULO_ERGO[tipo];
 
   if (isLoading) {
@@ -201,7 +205,13 @@ export default function ErgonomiaTab({ tipo, idInspecao, idEmpresa, empresa, set
         ))}
       </div>
 
-      <div key={subAtual.key}>{subAtual.render(laudo.id_relatorio)}</div>
+      {SUBABAS[tipo]
+        .filter((s) => abertas.includes(s.key))
+        .map((s) => (
+          <div key={s.key} hidden={s.key !== subAtual.key}>
+            {s.render(laudo.id_relatorio)}
+          </div>
+        ))}
     </div>
   );
 }

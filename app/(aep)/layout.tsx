@@ -4,13 +4,11 @@ import { type ReactNode, useMemo } from "react";
 import {
   BookMarked,
   BookOpen,
-  Building2,
   Brain,
   ClipboardCheck,
   ClipboardPen,
   HelpCircle,
   Grid3x3,
-  Info,
   LayoutDashboard,
   List,
   Plus,
@@ -34,7 +32,8 @@ export default function AepLayout({ children }: { children: ReactNode }) {
   const isAdmin = ehSupervisor(user); // v229: configuração do módulo é de quem supervisiona
   const pathname = usePathname();
 
-  const match = pathname.match(/\/aep\/([^/]+)\//);
+  // 0.3.345: o editor é /aep/<id> (sem barra no fim); o laudo continua em /aep/<id>/laudo.
+  const match = pathname.match(/^\/aep\/([^/]+)/);
   const idRelatorio = match?.[1];
   const isConfigPage = ["dashboard", "novo", "formulario-branco", "texto-padrao", "ajuda", "matriz-aiha", "biblioteca"].includes(idRelatorio ?? "");
 
@@ -69,9 +68,8 @@ export default function AepLayout({ children }: { children: ReactNode }) {
       base.push({
         label: "Análise Atual",
         items: [
-          { href: `/aep/${idRelatorio}/setores`, label: "Setores / Triagem", icon: ClipboardCheck },
-          { href: `/aep/${idRelatorio}/gestao`,  label: "Checklist de gestão", icon: Building2 },
-          { href: `/aep/${idRelatorio}/dados`,   label: "Dados / Conclusão", icon: Info },
+          // 0.3.345 (pedido do usuário): Dados / Conclusão, Setores / Triagem e Checklist de gestão são abas de uma página só.
+          { href: `/aep/${idRelatorio}`,         label: "Editar análise",   icon: ClipboardCheck },
           { href: `/aep/${idRelatorio}/laudo`,   label: "Laudo / Imprimir",  icon: Printer, variant: "report" as const },
         ],
       });
