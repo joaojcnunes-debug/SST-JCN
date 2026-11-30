@@ -41,6 +41,44 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-cartao-do-grupo",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Oportunidades: conciliação por grupo num cartão só, do grupo",
+    texto:
+      "Quando a conciliação é liberada pelo grupo de empresas, as intervenções aparecem num cartão do grupo, e não mais repetidas " +
+      "em cada empresa: o Comercial vende ao grupo. O cartão lista as empresas do grupo e mostra, em cada intervenção, em quantas " +
+      "empresas ela está. Marcar como vendido registra a venda em todas essas empresas. \"Gerar orçamento\" no cartão do grupo já " +
+      "traz o nome do grupo e as intervenções. As oportunidades próprias de cada empresa (inspeção, AEP) continuam no cartão dela.",
+    onde: "Comercial › Oportunidades",
+    versoes: ["0.3.343"],
+  },
+  {
+    id: "comercial-catalogo-modelos",
+    data: "2026-11-30",
+    tipo: "novidade",
+    titulo: "Orçamentos: Catálogo de modelos prontos",
+    texto:
+      "Monte um orçamento uma vez e reaproveite: \"Salvar como modelo\" grava o tipo, a marca, os valores, os serviços e os textos " +
+      "(sem o cliente e sem a data) no novo Catálogo de modelos, no menu de Orçamentos. No próximo orçamento, escolha o modelo pronto no " +
+      "campo Modelo (ou clique em Usar no catálogo) e só complete o cliente. Salvar com o mesmo nome substitui o modelo; no catálogo dá " +
+      "para renomear, desativar e excluir.",
+    onde: "Comercial › Orçamentos › Catálogo de modelos",
+    versoes: ["0.3.342"],
+  },
+  {
+    id: "comercial-dois-cards",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Comercial em 2 cards: Oportunidades e Orçamentos",
+    texto:
+      "O card Comercial, em Módulos, agora abre 2 cards. Oportunidades leva às Oportunidades e à Matriz AIHA e mostra quantas estão a vender. " +
+      "Orçamentos leva aos Orçamentos e ao Catálogo de preços e mostra quantos estão em rascunho e quantos foram enviados. " +
+      "Cada um tem o seu menu, e o Catálogo de preços virou item do menu de Orçamentos.",
+    onde: "Módulos › Comercial",
+    versoes: ["0.3.341"],
+  },
+  {
     id: "comercial-orcamentos-fase2",
     data: "2026-11-27",
     tipo: "novidade",

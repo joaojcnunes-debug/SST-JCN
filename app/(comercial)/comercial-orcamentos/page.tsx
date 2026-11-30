@@ -2,13 +2,13 @@
 
 // Comercial › Orçamentos (0.3.339, pedido do João, banco v375): a lista dos orçamentos (busca, situação e marca) e o
 // catálogo de preços. Novo orçamento: botão aqui ou "Gerar orçamento" no cartão da empresa em Oportunidades.
+// 0.3.341: o catálogo saiu da aba e virou tela do menu (/comercial-orcamentos/catalogo).
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FileDown, FileText, Plus, Search } from "lucide-react";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
-import CatalogoPrecos from "@/components/orcamentos/CatalogoPrecos";
 import { COR_SITUACAO } from "@/components/orcamentos/estilos";
 import { useOrcamentos } from "@/lib/hooks/useOrcamentos";
 import { buscar } from "@/lib/busca/texto";
@@ -28,9 +28,9 @@ export default function OrcamentosPage() {
 function Conteudo() {
   const params = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
-  const aba = params.get("aba") === "catalogo" ? "catalogo" : "lista";
-  const trocar = (a: string) => router.replace(a === "lista" ? pathname : `${pathname}?aba=${a}`, { scroll: false });
+  // Link antigo (aba do catálogo): leva para a tela nova.
+  const antigoCatalogo = params.get("aba") === "catalogo";
+  useEffect(() => { if (antigoCatalogo) router.replace("/comercial-orcamentos/catalogo"); }, [antigoCatalogo, router]);
 
   return (
     <div className="space-y-4">
@@ -41,7 +41,7 @@ function Conteudo() {
             Orçamentos
           </h1>
           <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
-            Plano Essencial, treinamentos e serviços avulsos no padrão de cada marca (Chabra, Holos e JCN). Os preços vêm do catálogo e podem ser
+            Plano Essencial, grupo de empresas, valor por vida, inclusão do Designado CIPA, treinamentos, serviços avulsos e tabela de exames, no padrão de cada marca (Chabra, Holos e JCN). Os preços vêm do catálogo e podem ser
             trocados em cada orçamento; o que já foi enviado não muda — alterar cria uma versão nova.
           </p>
         </div>
@@ -49,15 +49,7 @@ function Conteudo() {
           <Plus className="size-4" /> Novo orçamento
         </Link>
       </div>
-      <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-sm font-medium" role="tablist">
-        {([["lista", "Orçamentos"], ["catalogo", "Catálogo de preços"]] as const).map(([k, r]) => (
-          <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => trocar(k)}
-            className={cn("rounded-md px-3 py-1.5", aba === k ? "bg-white text-marca-primary shadow-sm" : "text-gray-600 hover:text-gray-900")}>
-            {r}
-          </button>
-        ))}
-      </div>
-      {aba === "lista" ? <Lista /> : <CatalogoPrecos />}
+      {antigoCatalogo ? <LoadingSkeleton /> : <Lista />}
     </div>
   );
 }

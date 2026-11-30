@@ -130,6 +130,9 @@ export interface LinhaIntervencaoOferta {
   metodo?: MetodoTexto | null;
   /** 0.3.247: esta intervenção foi vendida sozinha. */
   venda?: VendaFeita;
+  /** 0.3.343 (cartão do grupo): as empresas do grupo em que a intervenção está e as que já têm a venda registrada. */
+  empresas?: string[];
+  vendidaEm?: string[];
 }
 
 export interface Oportunidade {
@@ -152,6 +155,9 @@ export interface Oportunidade {
   plano?: PlanoDoVendedor | null;
   /** v323: o vendedor marcou como vendido. Ainda sem documento, a situação vira "vendida". */
   venda?: VendaFeita;
+  /** 0.3.343 (cartão do grupo): as empresas em que o serviço está e as que já têm a venda do serviço registrada. */
+  empresas?: string[];
+  vendidaEm?: string[];
 }
 
 export const SETOR_EMPRESA_TODA = "Empresa toda";
@@ -203,6 +209,8 @@ export interface EmpresaComercial {
   parecerEquipe?: string | null;
   /** v0.3.290 (banco v356): o que veio da Conciliação foi liberado pelo grupo de empresas, com este nome. */
   liberadaPeloGrupo?: string | null;
+  /** 0.3.343: cartão do GRUPO (o que a Conciliação por grupo liberou, vendido ao grupo); `empresa.idEmpresa` = "grupo:<id>". */
+  grupo?: { idGrupo: string; empresas: { idEmpresa: string; nome: string; cnpj: string | null }[] };
 }
 
 const FASE: Record<string, "realizada" | "andamento"> = {

@@ -5,16 +5,18 @@
 // conhecimento. Rascunho grava e gera o PDF; enviado/decidido fica só leitura (alterar = versão nova).
 // Fase 2 (0.3.340, banco v376): grupo de empresas, valor por vida, inclusão do Designado CIPA e tabela de exames
 // (documento próprio ou anexo dos outros modelos) — as seções estão em SecoesFase2.tsx.
+// 0.3.342 (banco v377): o campo Modelo também lista os modelos prontos do Catálogo de modelos (aplicar preenche tudo,
+// menos o cliente), e "Salvar como modelo" grava o orçamento da tela como modelo pronto.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, FileDown, Loader2, Plus, Save, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, FileDown, LayoutTemplate, Loader2, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useComercial } from "@/lib/hooks/useComercial";
-import { useCatalogoPrecos, useSalvarOrcamento } from "@/lib/hooks/useOrcamentos";
+import { useCatalogoPrecos, useModelosProntos, useSalvarModeloPronto, useSalvarOrcamento } from "@/lib/hooks/useOrcamentos";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import {
   A_VENDER,
@@ -27,6 +29,8 @@ import {
   TITULO_CIPA,
   aceitaAnexoExames,
   cipaVazia,
+  dadosDoModelo,
+  modeloComNome,
   ehMensal,
   essencialVazio,
   examesVazios,
@@ -45,22 +49,27 @@ import {
   type ItemOrcamento,
   type ModeloOrcamento,
   type OpcaoCipa,
+  type ModeloPronto,
   type Orcamento,
   type OportunidadeSugestao,
 } from "@/lib/orcamentos/modelo";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import { cn, formatCNPJ } from "@/lib/utils";
 import { inp, rot } from "./estilos";
+import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
 
 
-export default function OrcamentoEditor({ existente, empresaInicial }: { existente?: Orcamento | null; empresaInicial?: string | null }) {
+export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null }) {
   const router = useRouter();
   const somenteLeitura = !!existente && existente.situacao !== "rascunho";
   const { data: empresas = [] } = useEmpresas();
   const { data: comercial = [], isLoading: carregandoComercial } = useComercial();
   const { data: catalogo = [], isLoading: carregandoCatalogo } = useCatalogoPrecos();
   const salvar = useSalvarOrcamento();
+  const { data: modelosProntos = [] } = useModelosProntos();
+  const salvarModelo = useSalvarModeloPronto();
+  const [salvarComo, setSalvarComo] = useState<{ nome: string; descricao: string } | null>(null);
 
   const [idEmpresa, setIdEmpresa] = useState<string | null>(existente?.id_empresa ?? empresaInicial ?? null);
   const empresa = empresas.find((e) => e.id_empresa === idEmpresa) ?? null;
@@ -80,9 +89,10 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
   const [tabelaExames, setTabelaExames] = useState(existente?.dados.tabelaExames ?? examesVazios());
   const [anexarExames, setAnexarExames] = useState(!!existente?.dados.anexarExames);
 
-  // As oportunidades a vender da empresa (o que o Comercial já indicou).
+  // As oportunidades a vender da empresa (o que o Comercial já indicou). 0.3.343: vindo do cartão do grupo (?grupo=…), as do grupo.
+  const cartaoGrupo = grupoInicial && !existente ? comercial.find((x) => x.grupo?.idGrupo === grupoInicial) : undefined;
   const oportunidades = useMemo<OportunidadeSugestao[]>(() => {
-    const c = comercial.find((x) => x.empresa.idEmpresa === idEmpresa);
+    const c = cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa);
     return (c?.oportunidades ?? [])
       .filter((o) => A_VENDER.includes(o.situacao))
       .map((o) => ({
@@ -90,15 +100,16 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
         nomeProduto: NOME_PRODUTO[o.produto],
         detalhes: o.detalhes,
         setores: o.setores,
-        intervencoes: o.intervencoes?.filter((i) => !i.venda).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade })),
+        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade })),
       }));
-  }, [comercial, idEmpresa]);
+  }, [comercial, idEmpresa, cartaoGrupo]);
 
   const [modelo, setModelo] = useState<ModeloOrcamento>(existente?.modelo ?? "essencial");
   // Na primeira vez que a empresa vem do cartão (Oportunidades), já sugere o modelo e os itens.
   const [sugeriu, setSugeriu] = useState(!!existente);
-  if (!sugeriu && empresaInicial && !carregandoComercial && !carregandoCatalogo && oportunidades.length > 0) {
+  if (!sugeriu && (empresaInicial || cartaoGrupo) && !carregandoComercial && !carregandoCatalogo && oportunidades.length > 0) {
     setSugeriu(true);
+    if (cartaoGrupo && !cliente.trim()) setCliente(cartaoGrupo.empresa.nome);
     const m = modeloSugerido(oportunidades);
     setModelo(m);
     setItens(sugerirItens(oportunidades, catalogo));
@@ -118,6 +129,35 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
     setCliente(empresa.razao_social || empresa.nome_empresa);
     setCnpj(empresa.cnpj ? formatCNPJ(empresa.cnpj) : "");
   }
+
+  // Modelo pronto (Catálogo de modelos): preenche tipo, marca e conteúdo; o cliente e a data ficam.
+  const aplicarModelo = (mp: ModeloPronto) => {
+    const d = dadosDoModelo(mp, data);
+    setModelo(mp.modelo);
+    if (cidade === MARCAS[marca].cidadePadrao) setCidade(MARCAS[mp.marca].cidadePadrao);
+    setMarca(mp.marca);
+    setEssencial(d.essencial ?? essencialVazio());
+    setGrupo(d.grupo ?? grupoVazio());
+    setVida(d.vida ?? vidaVazia());
+    setCipa(d.cipa ?? cipaVazia());
+    setTabelaExames(d.tabelaExames ?? examesVazios());
+    setAnexarExames(!!d.anexarExames);
+    setItens(d.itens ?? []);
+    setPagamento(d.pagamento ?? "");
+    setObservacoes(d.observacoes ?? "");
+    if (d.funcionarios != null) setFuncionarios(d.funcionarios);
+    toast.success(`Modelo "${mp.nome}" aplicado`);
+  };
+  // Vindo do Catálogo de modelos (?modelo=…): aplica uma vez, quando os modelos chegam (depois do render: o aviso é um toast).
+  const [aplicouInicial, setAplicouInicial] = useState(!!existente || !modeloInicial);
+  const modeloInicialPronto = aplicouInicial ? undefined : modelosProntos.find((x) => x.id_modelo === modeloInicial);
+  useEffect(() => {
+    if (!modeloInicialPronto) return;
+    setAplicouInicial(true);
+    setSugeriu(true);
+    aplicarModelo(modeloInicialPronto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeloInicialPronto]);
 
   const trocarModelo = (m: ModeloOrcamento) => {
     setModelo(m);
@@ -189,8 +229,17 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
         </label>
         <label className="block">
           <span className={rot}>Modelo</span>
-          <select value={modelo} disabled={somenteLeitura} onChange={(e) => trocarModelo(e.target.value as ModeloOrcamento)} className={cn(inp, "mt-1")}>
+          <select value={modelo} disabled={somenteLeitura} className={cn(inp, "mt-1")} onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith("pronto:")) { const mp = modelosProntos.find((x) => x.id_modelo === v.slice(7)); if (mp) aplicarModelo(mp); return; }
+            trocarModelo(v as ModeloOrcamento);
+          }}>
             {(Object.keys(ROTULO_MODELO) as ModeloOrcamento[]).map((m) => <option key={m} value={m}>{ROTULO_MODELO[m]}</option>)}
+            {modelosProntos.some((x) => x.ativo) && (
+              <optgroup label="Modelos prontos (Catálogo de modelos)">
+                {modelosProntos.filter((x) => x.ativo).map((x) => <option key={x.id_modelo} value={`pronto:${x.id_modelo}`}>{x.nome} · {ROTULO_MODELO[x.modelo]}</option>)}
+              </optgroup>
+            )}
           </select>
         </label>
         <label className="block md:col-span-2">
@@ -325,6 +374,44 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
         </label>
       </section>
 
+      {salvarComo && (() => {
+        const igual = salvarComo.nome.trim() ? modeloComNome(modelosProntos, salvarComo.nome) : undefined;
+        const gravarModelo = () => salvarModelo
+          .mutateAsync({ id_modelo: igual?.id_modelo ?? null, nome: salvarComo.nome, descricao: salvarComo.descricao, marca, modelo, dados, ativo: true })
+          .then(() => { toast.success(igual ? "Modelo substituído" : "Modelo salvo no Catálogo de modelos"); setSalvarComo(null); })
+          .catch(() => undefined);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-label="Salvar como modelo">
+            <div className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-base font-semibold text-gray-900">Salvar como modelo</h2>
+                <button type="button" onClick={() => setSalvarComo(null)} aria-label="Fechar" className="rounded p-1 text-gray-400 hover:bg-gray-100"><X className="size-4" /></button>
+              </div>
+              <p className="text-xs text-gray-500">
+                Grava {ROTULO_MODELO[modelo]} na marca {MARCAS[marca].nome}, com os valores, serviços e textos da tela. Não guarda o cliente nem a data
+                {modelo === "grupo" ? " (no grupo, as empresas ficam de fora)" : ""}.
+              </p>
+              <label className="block">
+                <span className={rot}>Nome do modelo</span>
+                <input autoFocus value={salvarComo.nome} onChange={(e) => setSalvarComo({ ...salvarComo, nome: e.target.value })} placeholder="Ex.: Essencial até 20 funcionários + NR-01" className={cn(inp, "mt-1")} />
+              </label>
+              <label className="block">
+                <span className={rot}>Descrição (opcional)</span>
+                <input value={salvarComo.descricao} onChange={(e) => setSalvarComo({ ...salvarComo, descricao: e.target.value })} className={cn(inp, "mt-1")} />
+              </label>
+              {igual && <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">Já existe o modelo &quot;{igual.nome}&quot;: ele será substituído por este.</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setSalvarComo(null)} className="rounded-md px-3 py-2 text-sm text-gray-600 hover:underline">Cancelar</button>
+                <button type="button" disabled={!salvarComo.nome.trim() || salvarModelo.isPending} onClick={gravarModelo}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
+                  {salvarModelo.isPending ? <Loader2 className="size-4 animate-spin" /> : <LayoutTemplate className="size-4" />} {igual ? "Substituir modelo" : "Salvar modelo"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Rodapé fixo: total, pendências e ações */}
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
         <div className="text-sm">
@@ -341,6 +428,10 @@ export default function OrcamentoEditor({ existente, empresaInicial }: { existen
           <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="size-3.5" />{faltam.join(" ")}</span>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={() => setSalvarComo({ nome: "", descricao: "" })} title="Grava este orçamento no Catálogo de modelos (sem o cliente e sem a data)"
+            className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            <LayoutTemplate className="size-4" /> Salvar como modelo
+          </button>
           {existente && (
             <a href={`/api/pdf/orcamento/${encodeURIComponent(existente.id_orcamento)}`} target="_blank" rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">

@@ -12,8 +12,9 @@ import Link from "next/link";
 import PessoaComFoto from "@/components/ui/PessoaComFoto";
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { rotuloMes, type MetodoTexto, type PlanoDoVendedor } from "@/lib/comercial/plano";
-import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Phone, Search, Undo2 } from "lucide-react";
+import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
 import { useComercial, useDesfazerVenda, useRegistrarVenda } from "@/lib/hooks/useComercial";
+import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import Modal from "@/components/ui/Modal";
 import BotaoCadastroEmpresa from "@/components/comercial/BotaoCadastroEmpresa";
 import { ConfirmHost, confirmar } from "@/components/ui/confirm";
@@ -131,6 +132,7 @@ export default function ComercialPage() {
           unidadeDe(c.empresa.idUnidade),
           c.empresa.municipio ?? "",
           nomeGrupoDe(c.empresa.idEmpresa),
+          ...(c.grupo?.empresas.flatMap((x) => [x.nome, x.cnpj ?? ""]) ?? []),
         ]).itens
       : lista;
     return porBusca
@@ -394,16 +396,30 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
         className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-gray-50"
       >
         {aberta ? <ChevronDown className="size-4 shrink-0 text-gray-500" /> : <ChevronRight className="size-4 shrink-0 text-gray-500" />}
-        <Building2 className="size-5 shrink-0 text-amber-700" />
+        {c.grupo ? <Network className="size-5 shrink-0 text-violet-700" /> : <Building2 className="size-5 shrink-0 text-amber-700" />}
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-gray-900">{e.nome}</span>
+          <span className="block text-sm font-semibold text-gray-900">
+            {e.nome}
+            {c.grupo && (
+              // 0.3.343 (pedido do João): o que a Conciliação por grupo liberou é vendido ao grupo — um cartão só.
+              <span className="ml-2 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 align-middle text-[11px] font-medium text-violet-900">
+                Grupo de empresas · {c.grupo.empresas.length} empresa{c.grupo.empresas.length !== 1 ? "s" : ""}
+              </span>
+            )}
+          </span>
           <span className="flex flex-wrap items-center gap-x-3 text-xs text-gray-500">
-            <span>{e.cnpj ? formatCNPJ(e.cnpj) : "—"}</span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="size-3" />
-              {unidade || "Sem unidade"}
-              {regiao && <span className="text-gray-400">· {regiao}</span>}
-            </span>
+            {c.grupo ? (
+              <span className="truncate">Conciliação por grupo · {c.grupo.empresas.slice(0, 3).map((x) => x.nome).join(", ")}{c.grupo.empresas.length > 3 ? ` e mais ${c.grupo.empresas.length - 3}` : ""}</span>
+            ) : (
+              <>
+                <span>{e.cnpj ? formatCNPJ(e.cnpj) : "—"}</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="size-3" />
+                  {unidade || "Sem unidade"}
+                  {regiao && <span className="text-gray-400">· {regiao}</span>}
+                </span>
+              </>
+            )}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
@@ -446,12 +462,26 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
                 Inspeção {c.inspecao.idInspecao} concluída {c.inspecao.concluidaEm ? fmtData(c.inspecao.concluidaEm) : ""}
               </span>
             )}
-            {/* 0.3.339 (pedido do usuário): o orçamento já vem com a empresa e os serviços a vender. */}
-            <Link href={`/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}
+            {/* 0.3.339 (pedido do usuário): o orçamento já vem com a empresa e os serviços a vender (0.3.343: ou com o grupo). */}
+            <Link href={c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}
               className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90">
               <FileText className="size-3.5" /> Gerar orçamento
             </Link>
           </div>
+
+          {c.grupo && (
+            <div className="rounded-xl border border-violet-100 bg-violet-50/40 px-3 py-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-violet-900">Empresas do grupo ({c.grupo.empresas.length})</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {c.grupo.empresas.map((x) => (
+                  <li key={x.idEmpresa} className="rounded-full border border-violet-200 bg-white px-2 py-0.5 text-[11px] text-gray-700">
+                    {x.nome}{x.cnpj ? <span className="text-gray-400"> · {formatCNPJ(x.cnpj)}</span> : null}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px] text-gray-500">A venda marcada aqui vale para o grupo: é registrada em todas as empresas em que o serviço está.</p>
+            </div>
+          )}
 
           {/* Um serviço por linha, com a origem da indicação. 0.3.329 (pedido do João): cada serviço é um cartão com sombra, como as
               intervenções; os títulos usam a mesma grade dos cartões. */}
@@ -521,13 +551,13 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
           {c.oportunidades
             .filter((o) => o.produto === "Intervenção psicossocial" && o.intervencoes?.length)
             .map((o) => (
-              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} />
+              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} nomesEmpresas={c.grupo ? new Map(c.grupo.empresas.map((x) => [x.idEmpresa, x.nome])) : undefined} />
             ))}
 
       {c.liberadaPeloGrupo && (
         // 0.3.290 (banco v356): a Conciliação foi feita e liberada pelo grupo de empresas; aqui ficam só os setores desta.
         <p className="mt-3 inline-flex rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-medium text-violet-900">
-          Liberada pelo grupo {c.liberadaPeloGrupo}
+          {c.grupo ? "Conciliação liberada para o grupo" : `Liberada pelo grupo ${c.liberadaPeloGrupo}`}
         </p>
       )}
       {c.parecerEquipe && (
@@ -648,7 +678,7 @@ const COLS_SERVICO = "grid grid-cols-[14rem_11rem_10rem_minmax(16rem,1fr)_10rem_
 const COLS_CARTAO = "grid grid-cols-[minmax(14rem,1fr)_7rem_12rem_10rem_13rem]";
 const COL_LADO = "w-44 shrink-0";
 
-function TabelaIntervencoes({ idEmpresa, o }: { idEmpresa: string; o: Oportunidade }) {
+function TabelaIntervencoes({ idEmpresa, o, nomesEmpresas }: { idEmpresa: string; o: Oportunidade; nomesEmpresas?: Map<string, string> }) {
   // 0.3.329 (pedido do João): ver por setor ou por risco, como na Conciliação por grupo; cada intervenção é um cartão com sombra
   // (efeito de profundidade) e o método no rodapé dele.
   const [por, setPor] = useState<"setor" | "risco">("setor");
@@ -673,7 +703,7 @@ function TabelaIntervencoes({ idEmpresa, o }: { idEmpresa: string; o: Oportunida
           <p className="text-xs text-violet-900">
             <strong>Vendida como serviço inteiro.</strong> A venda cobre todas as intervenções abaixo. Para vender uma a uma, desfaça-a.
           </p>
-          <Venda idEmpresa={idEmpresa} produto={o.produto} nome="O serviço Intervenção psicossocial" venda={o.venda} podeVender={false} />
+          <Venda idEmpresa={idEmpresa} desfazerEm={o.empresas ? o.vendidaEm : undefined} produto={o.produto} nome="O serviço Intervenção psicossocial" venda={o.venda} podeVender={false} />
         </div>
       )}
       <div className="min-w-[66rem] bg-slate-50/70 pb-4">
@@ -709,13 +739,23 @@ function TabelaIntervencoes({ idEmpresa, o }: { idEmpresa: string; o: Oportunida
                 </div>
                 <div className="flex-1 space-y-3">
                   {b.linhas.map((l) => {
-                    const st = SITUACAO[l.venda || o.venda ? "vendida" : "aberta"];
+                    // 0.3.343: no cartão do grupo, a linha está em várias empresas; só fica vendida quando todas têm a venda.
+                    const faltam = l.empresas ? empresasSemVenda(l) : [];
+                    const vendaLinha = l.empresas ? (faltam.length === 0 ? l.venda : undefined) : l.venda;
+                    const st = SITUACAO[vendaLinha || o.venda ? "vendida" : "aberta"];
                     return (
                       // Cada intervenção é um cartão com sombra, que sobe um pouco ao passar o mouse.
                       <article key={l.idItem}
                         className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-md ring-1 ring-black/5 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg">
                         <div className={cn(COLS_CARTAO, "items-center text-center text-sm text-gray-700")}>
-                          <p className="px-3 py-2.5 font-semibold text-gray-900">{l.intervencao}</p>
+                          <p className="px-3 py-2.5 font-semibold text-gray-900">
+                            {l.intervencao}
+                            {l.empresas && nomesEmpresas && (
+                              <span className="block text-[11px] font-normal text-gray-500" title={l.empresas.map((id) => nomesEmpresas.get(id) ?? id).join("\n")}>
+                                {l.empresas.length === nomesEmpresas.size ? "Todas as empresas do grupo" : `${l.empresas.length} de ${nomesEmpresas.size} empresas`}
+                              </span>
+                            )}
+                          </p>
                           <p className="px-3 py-2.5">{l.modalidade ?? "—"}</p>
                           <p className="px-3 py-2.5">{l.responsavel ?? "—"}</p>
                           <div className="flex h-full items-center justify-center bg-amber-50/70 px-3 py-2.5">
@@ -724,10 +764,15 @@ function TabelaIntervencoes({ idEmpresa, o }: { idEmpresa: string; o: Oportunida
                             </span>
                           </div>
                           <div className="flex h-full items-center justify-center bg-amber-50/70 px-3 py-2.5">
-                            {!l.venda && o.venda ? (
+                            {!vendaLinha && o.venda ? (
                               <span className="text-xs text-violet-900">Coberta pela venda do serviço inteiro (acima)</span>
                             ) : (
-                              <Venda idEmpresa={idEmpresa} produto={o.produto} idItem={l.idItem} nome={l.intervencao} venda={l.venda} podeVender />
+                              <div>
+                                <Venda idEmpresa={l.empresas ? faltam : idEmpresa} desfazerEm={l.empresas ? l.vendidaEm : undefined} produto={o.produto} idItem={l.idItem} nome={l.intervencao} venda={vendaLinha} podeVender />
+                                {l.empresas && !vendaLinha && (l.vendidaEm?.length ?? 0) > 0 && (
+                                  <p className="mt-1 text-[11px] text-violet-900">Já vendida em {l.vendidaEm!.length} de {l.empresas.length} empresas</p>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -894,21 +939,26 @@ function VendaDoServico({ idEmpresa, oportunidade: o }: { idEmpresa: string; opo
       </p>
     );
   }
+  // 0.3.343: no cartão do grupo, registra nas empresas que ainda não têm a venda; desfaz nas que têm.
   return (
-    <Venda idEmpresa={idEmpresa} produto={o.produto} nome={NOME_PRODUTO[o.produto]} venda={o.venda} podeVender={A_VENDER.includes(o.situacao)} />
+    <Venda idEmpresa={o.empresas ? empresasSemVenda(o) : idEmpresa} desfazerEm={o.empresas ? o.vendidaEm : undefined} produto={o.produto} nome={NOME_PRODUTO[o.produto]} venda={o.venda} podeVender={A_VENDER.includes(o.situacao)} />
   );
 }
 
 /** "Marcar como vendido"; depois da venda, quem vendeu e o desfazer (v323). Com idItem, uma intervenção só (v329). */
 function Venda({
   idEmpresa,
+  desfazerEm,
   produto,
   idItem,
   nome,
   venda,
   podeVender,
 }: {
-  idEmpresa: string;
+  /** 0.3.343: várias empresas no cartão do grupo (registra em todas). */
+  idEmpresa: string | string[];
+  /** Onde desfazer (o cartão do grupo: as empresas que têm a venda). Sem isso, `idEmpresa`. */
+  desfazerEm?: string[];
   produto: Produto;
   idItem?: string;
   nome: string;
@@ -942,7 +992,7 @@ function Venda({
                 confirmLabel: "Desfazer",
                 variant: "danger",
               });
-              if (ok) desfazer.mutate({ idEmpresa, produto, idItem });
+              if (ok) desfazer.mutate({ idEmpresa: desfazerEm ?? idEmpresa, produto, idItem });
             }}
             className="mt-1 inline-flex items-center gap-1 font-medium underline disabled:opacity-60"
           >
@@ -952,7 +1002,7 @@ function Venda({
       </div>
     );
   }
-  if (!podeVender) return null;
+  if (!podeVender || (Array.isArray(idEmpresa) && idEmpresa.length === 0)) return null;
   return (
     <>
       <button
@@ -986,6 +1036,7 @@ function Venda({
           <div className="space-y-2 text-sm">
             <p className="text-gray-700">
               <strong>{nome}</strong> sai do &quot;a vender&quot; e aparece para a equipe técnica em Consolidação › Vendas.
+              {Array.isArray(idEmpresa) && idEmpresa.length > 1 && <> A venda é registrada nas {idEmpresa.length} empresas do grupo.</>}
             </p>
             <label htmlFor={idObs} className="block text-xs font-semibold text-gray-600">
               Observação para a equipe (opcional)

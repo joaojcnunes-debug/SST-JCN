@@ -10,8 +10,10 @@ import { mensagemErro } from "@/lib/errors";
 import { useUserStore } from "@/lib/store";
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import {
+  dadosParaModelo,
   totalOrcamento,
   type DadosOrcamento,
+  type ModeloPronto,
   type ModeloOrcamento,
   type Orcamento,
   type PrecoCatalogo,
@@ -24,6 +26,67 @@ const sb = () => createSupabaseBrowserClient() as any;
 
 const CHAVE_CATALOGO = ["comercial-catalogo-precos"];
 const CHAVE_ORCAMENTOS = ["comercial-orcamentos"];
+const CHAVE_MODELOS = ["comercial-modelos-orcamento"];
+
+// ── Catálogo de modelos prontos (0.3.342, banco v377) ──
+
+export function useModelosProntos() {
+  return useQuery({
+    queryKey: CHAVE_MODELOS,
+    queryFn: async (): Promise<ModeloPronto[]> => {
+      const { data, error } = await sb().from("comercial_modelos_orcamento").select("*").order("ordem").order("nome");
+      if (error) throw error;
+      return ((data ?? []) as ModeloPronto[]).map((m) => ({ ...m, dados: (m.dados ?? { data: "" }) as DadosOrcamento }));
+    },
+  });
+}
+
+export interface ModeloParaGravar {
+  /** Com id, substitui o modelo (mesmo nome ou edição); sem id, cria. */
+  id_modelo?: string | null;
+  nome: string;
+  descricao?: string | null;
+  /** Só o nome, a descrição e o ativo (edição no catálogo): o conteúdo fica como está. */
+  soCabecalho?: boolean;
+  marca?: MarcaOrcamento;
+  modelo?: ModeloOrcamento;
+  dados?: DadosOrcamento;
+  ativo?: boolean;
+}
+
+export function useSalvarModeloPronto() {
+  const qc = useQueryClient();
+  const nome = useUserStore((s) => s.user?.nome ?? null);
+  return useMutation({
+    mutationFn: async (m: ModeloParaGravar) => {
+      const cabecalho = { nome: m.nome.trim(), descricao: m.descricao?.trim() || null, ativo: m.ativo ?? true, atualizado_por: nome };
+      const campos = m.soCabecalho
+        ? cabecalho
+        : { ...cabecalho, marca: m.marca, modelo: m.modelo, dados: dadosParaModelo(m.dados ?? { data: "" }) };
+      const r = m.id_modelo
+        ? await sb().from("comercial_modelos_orcamento").update(campos).eq("id_modelo", m.id_modelo)
+        : await sb().from("comercial_modelos_orcamento").insert({ ...campos, criado_por: nome });
+      if (r.error) {
+        if (String(r.error.message).includes("ux_comercial_modelos_orcamento_nome")) throw new Error("Já existe um modelo com esse nome.");
+        throw r.error;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_MODELOS }),
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao gravar o modelo")),
+  });
+}
+
+export function useExcluirModeloPronto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await sb().from("comercial_modelos_orcamento").delete().eq("id_modelo", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_MODELOS }),
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao excluir o modelo")),
+  });
+}
 
 export function useCatalogoPrecos() {
   return useQuery({

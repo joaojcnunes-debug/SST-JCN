@@ -42,6 +42,8 @@ const ROUTE_LABELS: Record<string, string> = {
   calendario:            "Calendário",
   comercial:             "Oportunidades",
   "comercial-orcamentos": "Orçamentos",
+  catalogo:              "Catálogo de preços",
+  modelos:               "Catálogo de modelos",
   novo:                  "Novo",
   intervencoes:          "Intervenções",
   vendas:                "Vendas",

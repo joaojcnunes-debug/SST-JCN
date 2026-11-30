@@ -580,6 +580,42 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
   return out;
 }
 
+// ── Catálogo de modelos prontos (0.3.342, banco v377) ──
+
+/** Um modelo pronto (comercial_modelos_orcamento): um orçamento preenchido que a equipe reaproveita. */
+export interface ModeloPronto {
+  id_modelo: string;
+  nome: string;
+  descricao: string | null;
+  marca: MarcaOrcamento;
+  modelo: ModeloOrcamento;
+  dados: DadosOrcamento;
+  ativo: boolean;
+  ordem: number;
+  criado_por: string | null;
+  atualizado_em: string;
+}
+
+/**
+ * O que o modelo pronto guarda: o conteúdo do orçamento sem a data e sem o que é de um cliente — as empresas (e o
+ * valor) do grupo e o vínculo dos itens com as intervenções de uma empresa (`idItem`).
+ */
+export function dadosParaModelo(d: DadosOrcamento): DadosOrcamento {
+  const out: DadosOrcamento = { ...d, data: "" };
+  if (out.grupo) out.grupo = { ...out.grupo, empresas: [], valorGrupo: 0 };
+  if (out.itens) out.itens = out.itens.map((i) => { const c = { ...i }; delete c.idItem; return c; });
+  return out;
+}
+
+/** O conteúdo de um orçamento novo a partir do modelo pronto: a data de hoje e ids novos nos itens. */
+export function dadosDoModelo(m: Pick<ModeloPronto, "dados">, hoje: string): DadosOrcamento {
+  const d = m.dados ?? { data: hoje };
+  return { ...d, data: hoje, ...(d.itens ? { itens: d.itens.map((i) => ({ ...i, id: novoIdItem() })) } : {}) };
+}
+
+/** O modelo pronto com o mesmo nome (sem diferença de maiúsculas e espaços), para substituir em vez de duplicar. */
+export const modeloComNome = (lista: readonly ModeloPronto[], nome: string) => lista.find((m) => norm(m.nome) === norm(nome));
+
 /** O modelo que combina com as oportunidades: só treinamentos → Treinamentos; senão, Avulso. */
 export function modeloSugerido(oportunidades: readonly Pick<OportunidadeSugestao, "produto">[]): "treinamentos" | "avulso" {
   return oportunidades.length > 0 && oportunidades.every((o) => o.produto === "Treinamentos NR") ? "treinamentos" : "avulso";
