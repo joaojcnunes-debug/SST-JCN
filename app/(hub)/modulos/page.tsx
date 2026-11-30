@@ -316,21 +316,6 @@ function formatarDataExtenso(d: Date): string {
   return `${DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
 }
 
-function diferencaTexto(iso: string): string {
-  const agora = Date.now();
-  const data = new Date(iso).getTime();
-  const diff = agora - data;
-  const min = Math.floor(diff / 60_000);
-  if (min < 1) return "agora";
-  if (min < 60) return `há ${min} min`;
-  const horas = Math.floor(min / 60);
-  if (horas < 24) return `há ${horas}h`;
-  const dias = Math.floor(horas / 24);
-  if (dias < 30) return `há ${dias}d`;
-  const meses = Math.floor(dias / 30);
-  return `há ${meses}mês${meses > 1 ? "es" : ""}`;
-}
-
 function InicioContent() {
   const router = useRouter();
   const searchParams = useSearchParams();

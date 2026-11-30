@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-catalogo-modelos",
+    data: "2026-11-30",
+    tipo: "novidade",
+    titulo: "Orçamentos: Catálogo de modelos prontos",
+    texto:
+      "Monte um orçamento uma vez e reaproveite: \"Salvar como modelo\" grava o tipo, a marca, os valores, os serviços e os textos " +
+      "(sem o cliente e sem a data) no novo Catálogo de modelos, no menu de Orçamentos. No próximo orçamento, escolha o modelo pronto no " +
+      "campo Modelo (ou clique em Usar no catálogo) e só complete o cliente. Salvar com o mesmo nome substitui o modelo; no catálogo dá " +
+      "para renomear, desativar e excluir.",
+    onde: "Comercial › Orçamentos › Catálogo de modelos",
+    versoes: ["0.3.342"],
+  },
+  {
     id: "comercial-dois-cards",
     data: "2026-11-30",
     tipo: "melhoria",

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  dadosDoModelo,
+  dadosParaModelo,
+  modeloComNome,
   categoriaDoExame,
   cipaVazia,
   condicoesCipa,
@@ -175,4 +178,28 @@ test("Paginar exames: 2 colunas por página, categoria longa continua na coluna 
   assert.deepEqual(dois[0].map((c) => c.map((g) => g.categoria)), [["Complementares"], ["Laboratoriais"]]);
   assert.equal(p.flat(2).reduce((s, g) => s + g.exames.length, 0), 30);
   assert.equal(paginarExames([], 12, 20).length, 1);
+});
+
+// ── Catálogo de modelos prontos (0.3.342) ──
+
+test("Modelo pronto: guarda sem data nem dados do cliente; ao usar, data de hoje e ids novos", () => {
+  const d = {
+    data: "2026-11-27",
+    funcionarios: 20,
+    grupo: { empresas: [emp("A", 160, 10)], valorGrupo: 390, anexoDistribuicao: true },
+    itens: [{ id: "IT1", descricao: "Intervenção X", quantidade: 1, unidade: "unidade", valor: 100, produto: "Intervenção psicossocial", idItem: "ITEM-EMPRESA" }],
+  };
+  const g = dadosParaModelo(d);
+  assert.equal(g.data, "");
+  assert.equal(g.funcionarios, 20);
+  assert.deepEqual(g.grupo, { empresas: [], valorGrupo: 0, anexoDistribuicao: true });
+  assert.equal("idItem" in g.itens![0], false);
+  assert.equal(g.itens![0].produto, "Intervenção psicossocial");
+  assert.equal(d.grupo.empresas.length, 1, "não mexe no original");
+  const u = dadosDoModelo({ dados: g }, "2026-11-30");
+  assert.equal(u.data, "2026-11-30");
+  assert.notEqual(u.itens![0].id, "IT1");
+  const lista = [{ id_modelo: "M1", nome: "Essencial até 20 func.", descricao: null, marca: "chabra" as const, modelo: "essencial" as const, dados: g, ativo: true, ordem: 0, criado_por: null, atualizado_em: "" }];
+  assert.equal(modeloComNome(lista, "  essencial ATÉ 20 func. ")?.id_modelo, "M1");
+  assert.equal(modeloComNome(lista, "Outro"), undefined);
 });

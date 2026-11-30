@@ -8,7 +8,7 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { FileText, Grid3x3, Handshake, Home, Tags } from "lucide-react";
+import { FileText, Grid3x3, Handshake, Home, LayoutTemplate, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -34,6 +34,8 @@ const ORCAMENTOS: NavSection[] = [
     items: [
       { href: "/comercial-orcamentos", label: "Orçamentos", icon: FileText },
       { href: "/comercial-orcamentos/catalogo", label: "Catálogo de preços", icon: Tags },
+      // 0.3.342 (pedido do João): modelos prontos para reaproveitar, como o catálogo de preços.
+      { href: "/comercial-orcamentos/modelos", label: "Catálogo de modelos", icon: LayoutTemplate },
     ],
   },
   NAVEGACAO,
