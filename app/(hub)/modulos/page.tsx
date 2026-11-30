@@ -35,18 +35,20 @@ import {
   Gauge,
   Handshake,
   Network,
+  FileText,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUserStore } from "@/lib/store";
 import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import { useHomeStats, type ModuloStats } from "@/lib/hooks/useHomeStats";
 import { useComercial } from "@/lib/hooks/useComercial";
+import { useOrcamentos } from "@/lib/hooks/useOrcamentos";
 import { useMeuPapelGestao } from "@/lib/hooks/useGestaoAcesso";
 import { vePresencaAuditoria } from "@/lib/hooks/useUsuario";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { ModuloPermitido } from "@/lib/supabase/types";
-import { cartaoBloqueado } from "@/lib/acesso/telas-modulo";
+import { cartaoBloqueado, telaBloqueada } from "@/lib/acesso/telas-modulo";
 import { podeGerirUsuarios } from "@/lib/usuarios/gestao-supervisor";
 
 type Categoria = "seguranca" | "psicossocial" | "interno";
@@ -332,7 +334,9 @@ function diferencaTexto(iso: string): string {
 function InicioContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const categoriaAtiva = (searchParams.get("c") as Categoria) || null;
+  // 0.3.341: "?c=comercial" abre os 2 cards do Comercial (Oportunidades e Orçamentos); não é uma categoria de módulos.
+  const verComercial = searchParams.get("c") === "comercial";
+  const categoriaAtiva = verComercial ? null : (searchParams.get("c") as Categoria) || null;
   const user = useUserStore((s) => s.user);
   const logout = useUserStore((s) => s.logout);
   const { data: configs } = useConfiguracoes();
@@ -525,7 +529,9 @@ function InicioContent() {
           </p>
           {temCards && (
             <p className="mt-3 text-sm text-white/80 sm:text-base">
-              {categoriaAtiva
+              {verComercial
+                ? "Comercial"
+                : categoriaAtiva
                 ? CATEGORIES.find((c) => c.id === categoriaAtiva)?.label
                 : "Selecione uma área para acessar"}
             </p>
@@ -547,6 +553,8 @@ function InicioContent() {
               Admin: <span className="font-mono">sst.jcnconsultoria@gmail.com</span>
             </p>
           </div>
+        ) : verComercial && modulosPermitidos.has("comercial") ? (
+          <ComercialCards />
         ) : categoriaAtiva === null ? (
           /* ── Nível 1: seleção de categoria ── */
           (() => {
@@ -753,6 +761,7 @@ function EmpresaDirectCard() {
  * Comercial (2026-10-05) direto na tela principal, como Empresas: o que as
  * AEPs entregues indicaram e a empresa ainda não contratou (AET, DRPS/
  * Questionário). Mostra quantas oportunidades estão em aberto.
+ * 0.3.341: abre os 2 cards do Comercial (Oportunidades e Orçamentos).
  */
 function ComercialDirectCard() {
   const accent = "#B45309";
@@ -763,7 +772,7 @@ function ComercialDirectCard() {
   );
   return (
     <Link
-      href="/comercial"
+      href="/modulos?c=comercial"
       className="group flex w-full flex-col gap-4 glass tilt-3d sheen reveal-up rounded-2xl p-6 text-left"
     >
       <div className="flex items-start gap-4">
@@ -776,7 +785,7 @@ function ComercialDirectCard() {
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold text-gray-900">Comercial</h2>
           <p className="mt-0.5 line-clamp-2 text-xs text-gray-500">
-            Oportunidades de venda das AEPs entregues: AET e DRPS/Questionário
+            Oportunidades de venda e orçamentos no padrão de cada marca
           </p>
         </div>
       </div>
@@ -797,6 +806,64 @@ function ComercialDirectCard() {
         />
       </div>
     </Link>
+  );
+}
+
+/**
+ * Módulos › Comercial (0.3.341, pedido do João): os 2 cards do Comercial. Oportunidades (com a Matriz AIHA) e
+ * Orçamentos (com o Catálogo de preços), cada um com o seu menu. Some o card cujas telas estão todas bloqueadas
+ * no Visualizar por tela.
+ */
+function ComercialCards() {
+  const router = useRouter();
+  const user = useUserStore((s) => s.user);
+  const { data: lista, isLoading } = useComercial();
+  const { data: orcamentos, isLoading: carregandoOrc } = useOrcamentos();
+  const abertas = (lista ?? []).reduce(
+    (n, c) => n + c.oportunidades.filter((o) => o.situacao === "aberta" || o.situacao === "revisao").length,
+    0,
+  );
+  const rascunhos = (orcamentos ?? []).filter((o) => o.situacao === "rascunho").length;
+  const enviados = (orcamentos ?? []).filter((o) => o.situacao === "enviado").length;
+  const verOportunidades = !(telaBloqueada(user, "/comercial") && telaBloqueada(user, "/comercial-matriz-aiha"));
+  const verOrcamentos = !telaBloqueada(user, "/comercial-orcamentos");
+  const accent = "#B45309";
+  const cards = [
+    verOportunidades && (
+      <HubCard key="oportunidades" href="/comercial" title="Oportunidades" accent={accent} icon={<Handshake className="size-12" />}
+        description="O que as AEPs e conciliações indicaram para vender (AET, DRPS/Questionário, treinamentos, intervenções) e a Matriz AIHA"
+        staticLabel={isLoading ? "Carregando..." : abertas > 0 ? `${abertas} oportunidade${abertas !== 1 ? "s" : ""} a vender` : "Nenhuma a vender"} />
+    ),
+    verOrcamentos && (
+      <HubCard key="orcamentos" href="/comercial-orcamentos" title="Orçamentos" accent="#0F766E" icon={<FileText className="size-12" />}
+        description="Plano Essencial, grupo de empresas, valor por vida, CIPA, treinamentos, avulso e tabela de exames, com o catálogo de preços"
+        staticLabel={carregandoOrc ? "Carregando..." : rascunhos + enviados > 0
+          ? [rascunhos ? `${rascunhos} em rascunho` : null, enviados ? `${enviados} enviado${enviados !== 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")
+          : "Nenhum em andamento"} />
+    ),
+  ].filter(Boolean);
+  return (
+    <div className="w-full max-w-6xl">
+      <button
+        type="button"
+        onClick={() => router.push("/modulos")}
+        className="mb-6 flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/25"
+      >
+        <ArrowLeft className="size-4" />
+        Voltar às categorias
+      </button>
+      <div className="mb-6 flex items-center gap-3">
+        <div className="h-px flex-1 bg-white/20" />
+        <div className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 backdrop-blur">
+          <span className="text-white/70"><Handshake className="size-4" /></span>
+          <span className="text-xs font-bold uppercase tracking-widest text-white/80">Comercial</span>
+        </div>
+        <div className="h-px flex-1 bg-white/20" />
+      </div>
+      <div className={cn("grid gap-5", cards.length === 1 ? "mx-auto max-w-sm grid-cols-1" : "mx-auto max-w-3xl grid-cols-1 sm:grid-cols-2")}>
+        {cards}
+      </div>
+    </div>
   );
 }
 

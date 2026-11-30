@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-dois-cards",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Comercial em 2 cards: Oportunidades e Orçamentos",
+    texto:
+      "O card Comercial, em Módulos, agora abre 2 cards. Oportunidades leva às Oportunidades e à Matriz AIHA e mostra quantas estão a vender. " +
+      "Orçamentos leva aos Orçamentos e ao Catálogo de preços e mostra quantos estão em rascunho e quantos foram enviados. " +
+      "Cada um tem o seu menu, e o Catálogo de preços virou item do menu de Orçamentos.",
+    onde: "Módulos › Comercial",
+    versoes: ["0.3.341"],
+  },
+  {
     id: "comercial-orcamentos-fase2",
     data: "2026-11-27",
     tipo: "novidade",
