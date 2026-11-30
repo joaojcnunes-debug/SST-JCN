@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aep-iniciar-concluir-revisao",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "AEP: Iniciar, Concluir e Nova revisão, como na inspeção",
+    texto:
+      "A AEP ganhou o mesmo jeito de trabalhar da inspeção. No topo: Iniciar/Pausar para contar o tempo de trabalho (sem o play, " +
+      "quem faz a AEP não edita), Concluir com confirmação (quem concluiu pode desfazer em até 10 minutos; depois, o supervisor " +
+      "reabre), Histórico e Copiar para outra empresa. A Nova Análise agora tem 3 passos (Empresa, Tipo e Dados) e permite começar " +
+      "em branco, por uma nova revisão de uma AEP anterior da empresa ou por cópia de outra empresa. Cada AEP mostra o número da revisão.",
+    onde: "AEP › Análises",
+    versoes: ["0.3.346"],
+  },
+  {
     id: "aep-pagina-unica",
     data: "2026-11-30",
     tipo: "melhoria",

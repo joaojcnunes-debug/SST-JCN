@@ -2664,6 +2664,10 @@ export interface AepRelatorio {
   /** v270: liberação para o Comercial. */
   liberado_comercial_em?: string | null;
   liberado_comercial_por?: string | null;
+  /** v378: nº da revisão na empresa (preenchido pelo banco), quando e quem concluiu. */
+  revisao?: number | null;
+  concluido_em?: string | null;
+  concluido_por?: string | null;
   id_relatorio: string;
   id_empresa: string;
   status: StatusAEP;

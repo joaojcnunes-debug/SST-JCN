@@ -37,7 +37,7 @@ import {
   Users,
 } from "lucide-react";
 import { BotaoPausar, ListaSessoes } from "@/components/inspecoes/SessaoDocumento";
-import { ehFonteComercial, useAgora, useIniciarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
+import { ehFonteCampo, ehFonteComercial, ehFonteLaudo, useAgora, useIniciarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
 import { corAvatar } from "@/lib/hooks/useGestao";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import {
@@ -102,6 +102,7 @@ const gravar = (k: string, v: string) => {
 /** Na Conciliação, os motivos falam dela, não de documento. */
 const rotuloMotivo = (motivo: keyof typeof ROTULO_MOTIVO, fonte: FonteSessao) => {
   if (fonte === "campo") return rotuloMotivoCampo(motivo);
+  if (ehFonteLaudo(fonte)) return rotuloMotivoCampo(motivo, fonte === "aep" ? "AEP" : "AET");
   if (!ehFonteComercial(fonte)) return ROTULO_MOTIVO[motivo];
   if (motivo === "CONCLUIDO") return "Liberado para o Comercial";
   if (motivo === "TROCA") return "Iniciou outra conciliação";
@@ -136,10 +137,12 @@ export default function PainelTempoDocumento({
   fonte?: FonteSessao;
 }) {
   const conciliacao = ehFonteComercial(fonte);
-  const campo = fonte === "campo";
+  // 0.3.346: AEP e AET contam como o campo (deslocamento à parte), com os textos do laudo.
+  const campo = ehFonteCampo(fonte);
+  const laudo = ehFonteLaudo(fonte) ? (fonte === "aep" ? "AEP" : "AET") : null;
   // Onde o painel está: textos das dicas e chaves das preferências (o do campo guarda as suas, à parte).
-  const ondeTexto = conciliacao ? "a conciliação" : campo ? "a inspeção" : "o documento";
-  const sufixo = campo ? ".campo" : "";
+  const ondeTexto = conciliacao ? "a conciliação" : laudo ? `a ${laudo}` : campo ? "a inspeção" : "o documento";
+  const sufixo = laudo ? ".laudo" : campo ? ".campo" : "";
   // O cronômetro anda de segundo em segundo só enquanto há alguém trabalhando.
   const algumAberto = sessoes.some((s) => !s.fim);
   const agora = useAgora(algumAberto ? 1000 : 30_000);
@@ -271,7 +274,7 @@ export default function PainelTempoDocumento({
     sub = podeApontar ? "Aperte Iniciar para começar a contar o seu tempo" : "Nenhuma sessão de trabalho ainda";
     Icone = CalendarClock;
   } else {
-    titulo = conciliacao ? "Liberado para o Comercial" : campo ? "Inspeção concluída" : "Documento entregue";
+    titulo = conciliacao ? "Liberado para o Comercial" : laudo ? `${laudo} concluída` : campo ? "Inspeção concluída" : "Documento entregue";
     grande = fmtDuracao(r.trabalhadoMs);
     const palavra = conciliacao ? "Liberado" : campo ? "Concluída" : "Concluído";
     sub = `${concluidaEm ? `${palavra} em ${diaHora(ms(concluidaEm))}` : palavra} · tempo trabalhado no total`;
@@ -351,7 +354,7 @@ export default function PainelTempoDocumento({
         >
           <span className="inline-flex items-center gap-1.5">
             <PictureInPicture2 className="size-3.5 text-gray-400" />
-            Tempo {conciliacao ? "da conciliação" : campo ? "de campo" : "do documento"} no canto da tela · {titulo.toLowerCase()} · trabalhado {fmtDuracao(r.trabalhadoMs)}
+            Tempo {conciliacao ? "da conciliação" : laudo ? `da ${laudo}` : campo ? "de campo" : "do documento"} no canto da tela · {titulo.toLowerCase()} · trabalhado {fmtDuracao(r.trabalhadoMs)}
           </span>
           <button type="button" onClick={() => mudarModo("painel")} className="font-medium text-marca-primary hover:underline">
             Mostrar aqui

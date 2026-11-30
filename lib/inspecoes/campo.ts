@@ -23,11 +23,14 @@ export const MOTIVOS_PAUSA_CAMPO: { valor: MotivoPausaCampo; rotulo: string }[] 
   { valor: "FIM_EXPEDIENTE", rotulo: "Fim do expediente" },
 ];
 
-/** Rótulo do motivo do fim numa sessão de campo (o "CONCLUIDO" aqui é a inspeção, não o documento). */
-export function rotuloMotivoCampo(m: MotivoFim | null): string {
+/**
+ * Rótulo do motivo do fim numa sessão de campo (o "CONCLUIDO" aqui é a inspeção, não o documento). 0.3.346: também na
+ * AEP e na AET (`doc` = "AEP"/"AET"; a troca é começar outro laudo).
+ */
+export function rotuloMotivoCampo(m: MotivoFim | null, doc: "Inspeção" | "AEP" | "AET" = "Inspeção"): string {
   if (!m) return "";
-  if (m === "CONCLUIDO") return "Inspeção concluída";
-  if (m === "TROCA") return "Iniciou outra inspeção";
+  if (m === "CONCLUIDO") return `${doc} concluída`;
+  if (m === "TROCA") return doc === "Inspeção" ? "Iniciou outra inspeção" : "Começou outro laudo";
   if (m === "INATIVIDADE") return "Pausa automática (30 min sem atividade)";
   return MOTIVOS_PAUSA_CAMPO.find((x) => x.valor === m)?.rotulo ?? m;
 }

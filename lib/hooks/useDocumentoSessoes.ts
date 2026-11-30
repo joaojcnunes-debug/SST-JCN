@@ -22,8 +22,8 @@ export const CHAVE_SESSOES = "documento-sessoes";
  * De onde vêm as sessões: o documento da inspeção (v311) ou o atendimento de Consolidação ›
  * Liberar para o Comercial (v321, por empresa). As contas e a tela são as mesmas.
  */
-export type FonteSessao = "documento" | "comercial" | "comercial-grupo" | "campo";
-const RPC_SESSAO: Record<FonteSessao, { iniciar: string; pausar: string; atividade: string; param: string }> = {
+export type FonteSessao = "documento" | "comercial" | "comercial-grupo" | "campo" | "aep" | "aet";
+const RPC_SESSAO: Record<FonteSessao, { iniciar: string; pausar: string; atividade: string; param: string; extra?: Record<string, string> }> = {
   documento: { iniciar: "documento_sessao_iniciar", pausar: "documento_sessao_pausar", atividade: "documento_sessao_atividade", param: "p_id_inspecao" },
   comercial: { iniciar: "comercial_sessao_iniciar", pausar: "comercial_sessao_pausar", atividade: "comercial_sessao_atividade", param: "p_id_empresa" },
   // v0.3.290 (banco v356): o atendimento da Conciliação por grupo.
@@ -35,7 +35,15 @@ const RPC_SESSAO: Record<FonteSessao, { iniciar: string; pausar: string; ativida
   },
   // 0.3.314 (banco v364): o tempo de campo do técnico na inspeção (campo_sessoes).
   campo: { iniciar: "campo_sessao_iniciar", pausar: "campo_sessao_pausar", atividade: "campo_sessao_atividade", param: "p_id_inspecao" },
+  // 0.3.346 (banco v378): o tempo de trabalho na AEP e na AET (laudo_sessoes), com o módulo junto.
+  aep: { iniciar: "laudo_sessao_iniciar", pausar: "laudo_sessao_pausar", atividade: "laudo_sessao_atividade", param: "p_id_relatorio", extra: { p_modulo: "aep" } },
+  aet: { iniciar: "laudo_sessao_iniciar", pausar: "laudo_sessao_pausar", atividade: "laudo_sessao_atividade", param: "p_id_relatorio", extra: { p_modulo: "aet" } },
 };
+/** 0.3.346: AEP e AET apontam tempo como o campo (motivos com deslocamento, painel com o indicador dele). */
+export const ehFonteLaudo = (f: FonteSessao): f is "aep" | "aet" => f === "aep" || f === "aet";
+export const ehFonteCampo = (f: FonteSessao) => f === "campo" || ehFonteLaudo(f);
+/** Os parâmetros da chamada: o id (com o nome que a função espera) e, no laudo, o módulo. */
+const paramsSessao = (fonte: FonteSessao, id: string) => ({ [RPC_SESSAO[fonte].param]: id, ...(RPC_SESSAO[fonte].extra ?? {}) });
 /** O atendimento do Comercial (da empresa ou do grupo): os textos falam da conciliação, não de documento. */
 export const ehFonteComercial = (f: FonteSessao) => f === "comercial" || f === "comercial-grupo";
 // `id_inspecao` é o nome do campo em SessaoDocumento; no atendimento ele guarda a empresa.
@@ -177,7 +185,7 @@ export function useMinhasSessoesHoje(idUsuario: string | null | undefined) {
 function useInvalidar() {
   const qc = useQueryClient();
   return () => {
-    for (const k of [CHAVE_SESSOES, "campo-sessoes", "inspecao", "inspecoes-atribuidas", "inspecoes-lista", "inspecoes-counts", "comercial-dados"]) {
+    for (const k of [CHAVE_SESSOES, "campo-sessoes", "laudo-sessoes", "aep-relatorio", "aet-relatorio", "inspecao", "inspecoes-atribuidas", "inspecoes-lista", "inspecoes-counts", "comercial-dados"]) {
       qc.invalidateQueries({ queryKey: [k] });
     }
   };
@@ -199,7 +207,7 @@ export function useIniciarSessao(fonte: FonteSessao = "documento") {
         return true;
       };
       if (fonte === "campo" && typeof navigator !== "undefined" && !navigator.onLine && guardar()) return "local";
-      const { data, error } = await sb().rpc(rpc.iniciar, { [rpc.param]: idInspecao });
+      const { data, error } = await sb().rpc(rpc.iniciar, paramsSessao(fonte, idInspecao));
       if (error) {
         if (fonte === "campo" && ehFalhaDeRede(error, typeof navigator === "undefined" || navigator.onLine) && guardar()) return "local";
         throw error;
@@ -229,7 +237,7 @@ export function usePausarSessao(fonte: FonteSessao = "documento") {
         return true;
       };
       if (fonte === "campo" && typeof navigator !== "undefined" && !navigator.onLine && guardar()) return "local";
-      const { error } = await sb().rpc(rpc.pausar, { [rpc.param]: idInspecao, p_motivo: motivo });
+      const { error } = await sb().rpc(rpc.pausar, { ...paramsSessao(fonte, idInspecao), p_motivo: motivo });
       if (error) {
         if (fonte === "campo" && ehFalhaDeRede(error, typeof navigator === "undefined" || navigator.onLine) && guardar()) return "local";
         throw error;
@@ -272,11 +280,12 @@ export function useCorrecoesSessoes(idInspecao: string, ativo: boolean, fonte: F
     queryKey: [CHAVE_SESSOES, "correcoes", fonte, idInspecao],
     enabled: ativo && !!idInspecao,
     queryFn: async () => {
-      const { data, error } = await sb()
-        .from(fonte === "campo" ? "campo_sessoes_correcoes" : "documento_sessoes_correcoes")
-        .select("*")
-        .eq("id_inspecao", idInspecao)
-        .order("corrigido_em", { ascending: false });
+      // 0.3.346: no laudo, as correções ficam em laudo_sessoes_correcoes (módulo + id_relatorio).
+      let q = sb()
+        .from(ehFonteLaudo(fonte) ? "laudo_sessoes_correcoes" : fonte === "campo" ? "campo_sessoes_correcoes" : "documento_sessoes_correcoes")
+        .select("*");
+      q = ehFonteLaudo(fonte) ? q.eq("modulo", fonte).eq("id_relatorio", idInspecao) : q.eq("id_inspecao", idInspecao);
+      const { data, error } = await q.order("corrigido_em", { ascending: false });
       if (error) throw error;
       return (data ?? []) as CorrecaoSessao[];
     },
@@ -288,7 +297,7 @@ export function useCorrigirSessao(fonte: FonteSessao = "documento") {
   const invalidar = useInvalidar();
   return useMutation({
     mutationFn: async (p: { idSessao: string; inicio: string; fim: string; justificativa: string }) => {
-      const { error } = await sb().rpc(fonte === "campo" ? "campo_sessao_corrigir" : "documento_sessao_corrigir", {
+      const { error } = await sb().rpc(ehFonteLaudo(fonte) ? "laudo_sessao_corrigir" : fonte === "campo" ? "campo_sessao_corrigir" : "documento_sessao_corrigir", {
         p_id_sessao: p.idSessao,
         p_inicio: p.inicio,
         p_fim: p.fim,
@@ -321,7 +330,7 @@ export function useAtividadeSessao(idInspecao: string, ativa: boolean, fonte: Fo
       if (agora - ultimo.current < 120_000) return;
       ultimo.current = agora;
       sb()
-        .rpc(RPC_SESSAO[fonte].atividade, { [RPC_SESSAO[fonte].param]: idInspecao })
+        .rpc(RPC_SESSAO[fonte].atividade, paramsSessao(fonte, idInspecao))
         .then(({ data, error }: { data: boolean | null; error: unknown }) => {
           if (!error && data === false) invalidarRef.current();
         });

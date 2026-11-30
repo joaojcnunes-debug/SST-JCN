@@ -4,7 +4,8 @@ import Dica from "@/components/ui/Dica";
 import { DICAS_AEP_IDENTIFICACAO } from "@/lib/dicas/aep";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, Copy, Save, Sparkles } from "lucide-react";
+import { useAepRelatorios, STATUS_LABEL_AEP } from "@/lib/hooks/useAep";
 import {
   useCriarAepNoModulo,
   useInspecoesComAep,
@@ -17,9 +18,25 @@ import ProfissionalSelect from "@/components/ui/ProfissionalSelect";
 import { useEmpresa } from "@/lib/hooks/useEmpresas";
 import { montarEnderecoEmpresa } from "@/lib/textos-padrao/variaveis";
 
+// 0.3.346 (pedido do usuário): criar a AEP como a inspeção, em 3 passos — Empresa, Tipo (Em branco, Nova revisão ou Cópia
+// de outra empresa) e Dados. Na revisão e na cópia, a AEP nova começa com os setores, o checklist de gestão e as
+// considerações finais da AEP escolhida (useCriarAepNoModulo, `copiaDe`).
+type Passo = 1 | 2 | 3;
+type TipoCriacaoAep = "BRANCO" | "REVISAO" | "COPIA_EMPRESA";
+
+const TIPOS: { valor: TipoCriacaoAep; titulo: string; texto: string; icone: typeof Sparkles }[] = [
+  { valor: "BRANCO", titulo: "Em branco", texto: "Começar do zero, sem dados prévios.", icone: Sparkles },
+  { valor: "REVISAO", titulo: "Nova revisão", texto: "Copia os setores, o checklist e a conclusão de uma AEP anterior desta mesma empresa.", icone: Copy },
+  { valor: "COPIA_EMPRESA", titulo: "Cópia de outra empresa", texto: "Importa os setores, o checklist e a conclusão de uma AEP de outra empresa.", icone: Building2 },
+];
+
 export default function AepNovoPage() {
   const router = useRouter();
   const criar = useCriarAepNoModulo();
+  const [passo, setPasso] = useState<Passo>(1);
+  const [tipo, setTipo] = useState<TipoCriacaoAep>("BRANCO");
+  const [empresaOrigem, setEmpresaOrigem] = useState<string | null>(null);
+  const [aepOrigem, setAepOrigem] = useState("");
 
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const { data: empresa } = useEmpresa(empresaId);
@@ -69,7 +86,9 @@ export default function AepNovoPage() {
     e.preventDefault();
     if (!empresaId || !responsavel.trim()) return;
     if (vinculo === "existente" && !idInspecao) return;
+    if (tipo !== "BRANCO" && !aepOrigem) return;
     const result = await criar.mutateAsync({
+      copiaDe: tipo === "BRANCO" ? null : aepOrigem,
       vinculo,
       id_inspecao: vinculo === "existente" ? idInspecao : null,
       revisao_nova: proximaRevisao,
@@ -98,16 +117,51 @@ export default function AepNovoPage() {
         </div>
       </div>
 
+      <Etapas passo={passo} />
+
+      {passo === 1 && (
+        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">
+              <Dica texto={DICAS_AEP_IDENTIFICACAO.empresa}>Empresa destino</Dica>
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">Em qual empresa esta nova AEP será criada?</p>
+          </div>
+          <EmpresaSelect value={empresaId} onChange={handleEmpresaChange} modulo="aep" allowAll placeholder="Selecione a empresa..." />
+          <div className="flex justify-end">
+            <BotaoProximo disabled={!empresaId} onClick={() => setPasso(2)} />
+          </div>
+        </div>
+      )}
+
+      {passo === 2 && empresaId && (
+        <EscolhaTipo
+          empresaId={empresaId}
+          tipo={tipo}
+          setTipo={(t) => {
+            setTipo(t);
+            setAepOrigem("");
+          }}
+          empresaOrigem={empresaOrigem}
+          setEmpresaOrigem={(id) => {
+            setEmpresaOrigem(id);
+            setAepOrigem("");
+          }}
+          aepOrigem={aepOrigem}
+          setAepOrigem={setAepOrigem}
+          voltar={() => setPasso(1)}
+          avancar={() => setPasso(3)}
+        />
+      )}
+
+      {passo === 3 && (
       <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700"><Dica texto={DICAS_AEP_IDENTIFICACAO.empresa}>Empresa</Dica> *</label>
-          <EmpresaSelect
-            value={empresaId}
-            onChange={handleEmpresaChange}
-            modulo="aep"
-            allowAll
-            placeholder="Selecione a empresa..."
-          />
+          <h2 className="text-base font-semibold text-gray-900">Dados da AEP</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            {empresa?.nome_empresa ?? "—"}
+            {tipo !== "BRANCO" && <span className="text-gray-500"> · {tipo === "REVISAO" ? "nova revisão" : "cópia de outra empresa"}</span>}
+          </p>
         </div>
 
         {empresaId && (
@@ -254,17 +308,151 @@ export default function AepNovoPage() {
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={
-            !empresaId || !responsavel.trim() || (vinculo === "existente" && !idInspecao) || criar.isPending
-          }
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Save className="size-4" />
-          {criar.isPending ? "Criando..." : "Criar e continuar"}
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => setPasso(2)} className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Voltar
+          </button>
+          <button
+            type="submit"
+            disabled={
+              !empresaId || !responsavel.trim() || (vinculo === "existente" && !idInspecao) || (tipo !== "BRANCO" && !aepOrigem) || criar.isPending
+            }
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Save className="size-4" />
+            {criar.isPending ? "Criando..." : "Criar AEP"}
+          </button>
+        </div>
       </form>
+      )}
+    </div>
+  );
+}
+
+function Etapas({ passo }: { passo: Passo }) {
+  const nomes = ["Empresa", "Tipo", "Dados"];
+  return (
+    <ol className="flex items-center justify-center gap-3 text-sm">
+      {nomes.map((n, i) => {
+        const num = (i + 1) as Passo;
+        const feito = num < passo;
+        const atual = num === passo;
+        return (
+          <li key={n} className="flex items-center gap-3">
+            {i > 0 && <span className="h-px w-8 bg-gray-300" aria-hidden />}
+            <span className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full border text-xs font-bold",
+                  atual ? "border-sky-600 bg-sky-600 text-white" : feito ? "border-sky-600 text-sky-700" : "border-gray-300 text-gray-400",
+                )}
+              >
+                {num}
+              </span>
+              <span className={cn("font-medium", atual || feito ? "text-gray-900" : "text-gray-400")}>{n}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function BotaoProximo({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Próximo <ChevronRight className="size-4" />
+    </button>
+  );
+}
+
+/** Passo 2: Em branco, Nova revisão (AEP anterior desta empresa) ou Cópia de outra empresa. */
+function EscolhaTipo(p: {
+  empresaId: string;
+  tipo: TipoCriacaoAep;
+  setTipo: (t: TipoCriacaoAep) => void;
+  empresaOrigem: string | null;
+  setEmpresaOrigem: (id: string | null) => void;
+  aepOrigem: string;
+  setAepOrigem: (id: string) => void;
+  voltar: () => void;
+  avancar: () => void;
+}) {
+  const idOrigem = p.tipo === "REVISAO" ? p.empresaId : p.tipo === "COPIA_EMPRESA" ? p.empresaOrigem : null;
+  const { data: aeps = [], isLoading } = useAepRelatorios(idOrigem ?? "__nenhuma__");
+  const lista = idOrigem ? aeps : [];
+  return (
+    <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
+      <h2 className="text-base font-semibold text-gray-900">Como criar?</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {TIPOS.map((t) => {
+          const Icone = t.icone;
+          const ativo = p.tipo === t.valor;
+          return (
+            <button
+              key={t.valor}
+              type="button"
+              onClick={() => p.setTipo(t.valor)}
+              aria-pressed={ativo}
+              className={cn(
+                "rounded-xl border p-4 text-left transition",
+                ativo ? "border-sky-500 bg-sky-50 ring-1 ring-sky-500" : "border-gray-200 hover:bg-gray-50",
+              )}
+            >
+              <Icone className="size-5 text-sky-700" />
+              <p className="mt-2 font-semibold text-gray-900">{t.titulo}</p>
+              <p className="mt-0.5 text-xs text-gray-600">{t.texto}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {p.tipo === "COPIA_EMPRESA" && (
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Empresa de origem</label>
+          <EmpresaSelect value={p.empresaOrigem} onChange={p.setEmpresaOrigem} modulo="aep" allowAll placeholder="De qual empresa copiar..." />
+        </div>
+      )}
+
+      {p.tipo !== "BRANCO" && idOrigem && (
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">AEP de origem</label>
+          {isLoading ? (
+            <p className="text-sm text-gray-500">Carregando…</p>
+          ) : lista.length === 0 ? (
+            <p className="text-sm text-amber-700">
+              {p.tipo === "REVISAO" ? "Esta empresa ainda não tem AEP. Escolha Em branco." : "Esta empresa não tem AEP para copiar."}
+            </p>
+          ) : (
+            <select
+              value={p.aepOrigem}
+              onChange={(e) => p.setAepOrigem(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            >
+              <option value="">Selecione a AEP...</option>
+              {lista.map((a) => (
+                <option key={a.id_relatorio} value={a.id_relatorio}>
+                  {a.revisao ? `Rev. ${a.revisao} · ` : ""}
+                  {a.data_elaboracao ? fmtData(a.data_elaboracao) : "sem data"} · {STATUS_LABEL_AEP[a.status]} · {(a.setores ?? []).length} setor(es)
+                  {a.responsavel_elaboracao ? ` · ${a.responsavel_elaboracao}` : ""}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={p.voltar} className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          Voltar
+        </button>
+        <BotaoProximo disabled={p.tipo !== "BRANCO" && !p.aepOrigem} onClick={p.avancar} />
+      </div>
     </div>
   );
 }

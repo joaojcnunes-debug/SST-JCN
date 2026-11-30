@@ -19,7 +19,12 @@ import { montarEnderecoEmpresa } from "@/lib/textos-padrao/variaveis";
 import type { StatusAEP } from "@/lib/supabase/types";
 
 /** `embutido`: dentro da aba AEP da inspeção — sem o "voltar para a lista do módulo". */
-export default function AepDadosPage({ idRelatorio, embutido = false }: { idRelatorio: string; embutido?: boolean }) {
+/**
+ * `naPagina` (0.3.346): dentro da página única da AEP (AepEditor). O cabeçalho dela já tem o Histórico, o Levar para o
+ * campo e o Concluir/Reabrir; aqui saem esses três e o campo Status (senão um Salvar daqui, com o status antigo na tela,
+ * desfaria o Concluir do topo).
+ */
+export default function AepDadosPage({ idRelatorio, embutido = false, naPagina = false }: { idRelatorio: string; embutido?: boolean; naPagina?: boolean }) {
   const router = useRouter();
   const { data: rel, isLoading } = useAepRelatorio(idRelatorio);
   const salvar  = useSalvarAep();
@@ -79,7 +84,7 @@ export default function AepDadosPage({ idRelatorio, embutido = false }: { idRela
         data_validade:          validade || null,
         endereco_empresa:       endereco.trim() || null,
         conclusao:              conclusao.trim(),
-        status,
+        ...(naPagina ? {} : { status }),
       });
       // Salvo: a tela não tem mais edição pendente, então o relatório recarregado pode repor os campos.
       ultimoCarregado.current = atualRef.current;
@@ -115,12 +120,12 @@ export default function AepDadosPage({ idRelatorio, embutido = false }: { idRela
           <h1 className="text-xl font-bold text-gray-900">Dados da Análise</h1>
           <p className="text-sm text-gray-500">{empresa?.nome_empresa ?? "—"}</p>
         </div>
-        <BotaoHistoricoDocumento docTabela="aep_relatorios" docId={idRelatorio} className="ml-auto" />
+        {!naPagina && <BotaoHistoricoDocumento docTabela="aep_relatorios" docId={idRelatorio} className="ml-auto" />}
       </div>
 
       {/* Levar para o campo — tela de entrada da análise. A coleta acontece na
           aba Setores, já sem sinal. */}
-      <LevarParaCampo idDocumento={idRelatorio} dados={rel} rotulo="AEP" />
+      {!naPagina && <LevarParaCampo idDocumento={idRelatorio} dados={rel} rotulo="AEP" />}
 
       <form onSubmit={handleSalvar} className="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
 
@@ -135,36 +140,38 @@ export default function AepDadosPage({ idRelatorio, embutido = false }: { idRela
           />
         </div>
 
-        {/* Status */}
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
-          <div className="flex gap-2">
-            {(["RASCUNHO", "EM_ANDAMENTO", "CONCLUIDO"] as StatusAEP[]).map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={!canEdit}
-                onClick={() => setStatus(s)}
-                className={[
-                  "rounded-lg border px-4 py-2 text-sm font-semibold transition",
-                  status === s
-                    ? s === "CONCLUIDO"
-                      ? "border-emerald-500 bg-emerald-600 text-white"
-                      : s === "EM_ANDAMENTO"
-                        ? "border-yellow-400 bg-yellow-50 text-yellow-800"
-                        : "border-gray-400 bg-gray-100 text-gray-800"
-                    : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50",
-                ].join(" ")}
-              >
-                {s === "RASCUNHO" ? "Rascunho" : s === "EM_ANDAMENTO" ? "Em andamento" : "Concluído"}
-              </button>
-            ))}
+        {/* Status (fora da página única: lá é o Concluir/Reabrir do topo) */}
+        {!naPagina && (
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
+            <div className="flex gap-2">
+              {(["RASCUNHO", "EM_ANDAMENTO", "CONCLUIDO"] as StatusAEP[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setStatus(s)}
+                  className={[
+                    "rounded-lg border px-4 py-2 text-sm font-semibold transition",
+                    status === s
+                      ? s === "CONCLUIDO"
+                        ? "border-emerald-500 bg-emerald-600 text-white"
+                        : s === "EM_ANDAMENTO"
+                          ? "border-yellow-400 bg-yellow-50 text-yellow-800"
+                          : "border-gray-400 bg-gray-100 text-gray-800"
+                      : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50",
+                  ].join(" ")}
+                >
+                  {s === "RASCUNHO" ? "Rascunho" : s === "EM_ANDAMENTO" ? "Em andamento" : "Concluído"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-gray-500">
+              Rascunho = aberta; Em andamento = em elaboração; Concluído = enviado ao cliente. AEP sem inspeção entra na Sinalização Psicossocial ao ser concluída; com
+              inspeção, quando o documento da inspeção for concluído pelo associado.
+            </p>
           </div>
-          <p className="mt-1 text-[11px] text-gray-500">
-            Rascunho = aberta; Em andamento = em elaboração; Concluído = enviado ao cliente. AEP sem inspeção entra na Sinalização Psicossocial ao ser concluída; com
-            inspeção, quando o documento da inspeção for concluído pelo associado.
-          </p>
-        </div>
+        )}
 
         {/* Responsável */}
         <div>

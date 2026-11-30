@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Clock, Loader2, Pause, Play } from "lucide-react";
 import Modal from "@/components/ui/Modal";
-import { useCorrecoesSessoes, useCorrigirSessao, useIniciarSessao, usePausarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
+import { ehFonteCampo, ehFonteLaudo, useCorrecoesSessoes, useCorrigirSessao, useIniciarSessao, usePausarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
 import {
   MOTIVOS_PAUSA,
   ROTULO_MOTIVO,
@@ -111,7 +111,7 @@ export function BotaoPausar({
       {aberto && (
         <span className="absolute right-0 z-20 mt-1 block w-60 rounded-lg border border-gray-200 bg-white py-1 text-left shadow-lg">
           {/* 0.3.314: no tempo de campo, os motivos do campo (com o deslocamento). */}
-          {(fonte === "campo" ? MOTIVOS_PAUSA_CAMPO : MOTIVOS_PAUSA).map((m) => (
+          {(ehFonteCampo(fonte) ? MOTIVOS_PAUSA_CAMPO : MOTIVOS_PAUSA).map((m) => (
             <button
               key={m.valor}
               type="button"
@@ -197,7 +197,13 @@ export function ListaSessoes({
                     </td>
                     <td className="py-1 pr-3 font-medium text-gray-700">{fmtDuracao(duracao(s, agora))}</td>
                     <td className="py-1 pr-3 text-gray-500">
-                      {s.motivo_fim ? (fonte === "campo" ? rotuloMotivoCampo(s.motivo_fim) : ROTULO_MOTIVO[s.motivo_fim]) : "—"}
+                      {s.motivo_fim
+                        ? ehFonteLaudo(fonte)
+                          ? rotuloMotivoCampo(s.motivo_fim, fonte === "aep" ? "AEP" : "AET")
+                          : fonte === "campo"
+                            ? rotuloMotivoCampo(s.motivo_fim)
+                            : ROTULO_MOTIVO[s.motivo_fim]
+                        : "—"}
                       {s.corrigida && (
                         <span
                           className="ml-1 rounded bg-amber-50 px-1 text-[10px] font-medium text-amber-700"
