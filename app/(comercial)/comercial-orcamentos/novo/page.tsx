@@ -25,7 +25,7 @@ function Conteudo() {
     <div className="space-y-4">
       <Link href="/comercial-orcamentos" className="inline-flex items-center gap-1 text-sm text-gray-600 hover:underline"><ArrowLeft className="size-4" /> Orçamentos</Link>
       <h1 className="text-xl font-bold text-gray-900">Novo orçamento</h1>
-      <OrcamentoEditor empresaInicial={empresa} modeloInicial={params.get("modelo")} />
+      <OrcamentoEditor empresaInicial={empresa} grupoInicial={params.get("grupo")} modeloInicial={params.get("modelo")} />
     </div>
   );
 }

@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-cartao-do-grupo",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Oportunidades: conciliação por grupo num cartão só, do grupo",
+    texto:
+      "Quando a conciliação é liberada pelo grupo de empresas, as intervenções aparecem num cartão do grupo, e não mais repetidas " +
+      "em cada empresa: o Comercial vende ao grupo. O cartão lista as empresas do grupo e mostra, em cada intervenção, em quantas " +
+      "empresas ela está. Marcar como vendido registra a venda em todas essas empresas. \"Gerar orçamento\" no cartão do grupo já " +
+      "traz o nome do grupo e as intervenções. As oportunidades próprias de cada empresa (inspeção, AEP) continuam no cartão dela.",
+    onde: "Comercial › Oportunidades",
+    versoes: ["0.3.343"],
+  },
+  {
     id: "comercial-catalogo-modelos",
     data: "2026-11-30",
     tipo: "novidade",

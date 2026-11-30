@@ -56,10 +56,11 @@ import {
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import { cn, formatCNPJ } from "@/lib/utils";
 import { inp, rot } from "./estilos";
+import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
 
 
-export default function OrcamentoEditor({ existente, empresaInicial, modeloInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; modeloInicial?: string | null }) {
+export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null }) {
   const router = useRouter();
   const somenteLeitura = !!existente && existente.situacao !== "rascunho";
   const { data: empresas = [] } = useEmpresas();
@@ -88,9 +89,10 @@ export default function OrcamentoEditor({ existente, empresaInicial, modeloInici
   const [tabelaExames, setTabelaExames] = useState(existente?.dados.tabelaExames ?? examesVazios());
   const [anexarExames, setAnexarExames] = useState(!!existente?.dados.anexarExames);
 
-  // As oportunidades a vender da empresa (o que o Comercial já indicou).
+  // As oportunidades a vender da empresa (o que o Comercial já indicou). 0.3.343: vindo do cartão do grupo (?grupo=…), as do grupo.
+  const cartaoGrupo = grupoInicial && !existente ? comercial.find((x) => x.grupo?.idGrupo === grupoInicial) : undefined;
   const oportunidades = useMemo<OportunidadeSugestao[]>(() => {
-    const c = comercial.find((x) => x.empresa.idEmpresa === idEmpresa);
+    const c = cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa);
     return (c?.oportunidades ?? [])
       .filter((o) => A_VENDER.includes(o.situacao))
       .map((o) => ({
@@ -98,15 +100,16 @@ export default function OrcamentoEditor({ existente, empresaInicial, modeloInici
         nomeProduto: NOME_PRODUTO[o.produto],
         detalhes: o.detalhes,
         setores: o.setores,
-        intervencoes: o.intervencoes?.filter((i) => !i.venda).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade })),
+        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade })),
       }));
-  }, [comercial, idEmpresa]);
+  }, [comercial, idEmpresa, cartaoGrupo]);
 
   const [modelo, setModelo] = useState<ModeloOrcamento>(existente?.modelo ?? "essencial");
   // Na primeira vez que a empresa vem do cartão (Oportunidades), já sugere o modelo e os itens.
   const [sugeriu, setSugeriu] = useState(!!existente);
-  if (!sugeriu && empresaInicial && !carregandoComercial && !carregandoCatalogo && oportunidades.length > 0) {
+  if (!sugeriu && (empresaInicial || cartaoGrupo) && !carregandoComercial && !carregandoCatalogo && oportunidades.length > 0) {
     setSugeriu(true);
+    if (cartaoGrupo && !cliente.trim()) setCliente(cartaoGrupo.empresa.nome);
     const m = modeloSugerido(oportunidades);
     setModelo(m);
     setItens(sugerirItens(oportunidades, catalogo));

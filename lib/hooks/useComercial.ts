@@ -6,6 +6,7 @@
 // Desde a v321/v322 também traz as conciliações fechadas, os atendimentos e as intervenções de
 // Consolidação › Liberar para o Comercial, que lê daqui e grava pelas funções do banco.
 
+import { cartoesDoVendedor } from "@/lib/comercial/grupo-vendedor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -108,7 +109,9 @@ export function useComercial() {
   return useDadosComercial<EmpresaComercial[]>((d) => {
     const e = efetivos(d);
     // 0.3.328: o método de cada intervenção e o Plano de intervenções vão junto para o vendedor.
-    return anexarPlanos(aplicarVendas(visaoDoVendedor(d.lista, e.atendimentos, e.indicadas, e.conciliacoes), d.vendas), e.indicadas, d.planos, d.metodos, d.grupos, d.metodosIntervencao);
+    const porEmpresa = anexarPlanos(aplicarVendas(visaoDoVendedor(d.lista, e.atendimentos, e.indicadas, e.conciliacoes), d.vendas), e.indicadas, d.planos, d.metodos, d.grupos, d.metodosIntervencao);
+    // 0.3.343: o que a Conciliação por grupo liberou vai para um cartão do grupo (vendido ao grupo), não por empresa.
+    return cartoesDoVendedor(porEmpresa, d.grupos);
   });
 }
 
@@ -170,21 +173,47 @@ export function useVendasComercial() {
   });
 }
 
-/** idItem: venda de uma intervenção psicossocial só (v329); sem ele, o serviço inteiro. */
+/**
+ * Grava a venda (ou o desfazer) em uma ou várias empresas. 0.3.343: o cartão do grupo vende ao grupo, e a venda continua
+ * guardada por empresa — então uma chamada por empresa, com um aviso só no fim.
+ */
+function useVendaEmEmpresas<V extends { idEmpresa: string | string[] }>(rpc: string, params: (v: V, idEmpresa: string) => object, sucesso: (n: number) => string, falha: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => {
+      const ids = Array.isArray(v.idEmpresa) ? v.idEmpresa : [v.idEmpresa];
+      for (const id of ids) {
+        const { error } = await sb().rpc(rpc, params(v, id));
+        if (error) throw error;
+      }
+      return ids.length;
+    },
+    onSuccess: (n: number) => {
+      qc.invalidateQueries({ queryKey: [CHAVE] });
+      toast.success(sucesso(n));
+    },
+    onError: (e: Error) => {
+      qc.invalidateQueries({ queryKey: [CHAVE] });
+      toast.error(mensagemErro(e, falha));
+    },
+  });
+}
+
+/** idItem: venda de uma intervenção psicossocial só (v329); sem ele, o serviço inteiro. Várias empresas: o cartão do grupo. */
 export function useRegistrarVenda() {
-  return useGravar<{ idEmpresa: string; produto: string; observacao: string | null; idItem?: string }>(
+  return useVendaEmEmpresas<{ idEmpresa: string | string[]; produto: string; observacao: string | null; idItem?: string }>(
     "comercial_venda_registrar",
-    (d) => ({ p_id_empresa: d.idEmpresa, p_produto: d.produto, p_observacao: d.observacao, p_id_item: d.idItem ?? null }),
-    () => "Venda registrada",
+    (d, id) => ({ p_id_empresa: id, p_produto: d.produto, p_observacao: d.observacao, p_id_item: d.idItem ?? null }),
+    (n) => (n > 1 ? `Venda registrada nas ${n} empresas do grupo` : "Venda registrada"),
     "Falha ao registrar a venda",
   );
 }
 
 export function useDesfazerVenda() {
-  return useGravar<{ idEmpresa: string; produto: string; idItem?: string }>(
+  return useVendaEmEmpresas<{ idEmpresa: string | string[]; produto: string; idItem?: string }>(
     "comercial_venda_desfazer",
-    (d) => ({ p_id_empresa: d.idEmpresa, p_produto: d.produto, p_id_item: d.idItem ?? null }),
-    () => "Venda desfeita",
+    (d, id) => ({ p_id_empresa: id, p_produto: d.produto, p_id_item: d.idItem ?? null }),
+    (n) => (n > 1 ? `Venda desfeita nas ${n} empresas do grupo` : "Venda desfeita"),
     "Falha ao desfazer a venda",
   );
 }
