@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-exportar-cartao",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Oportunidades: exportar o cartão em Excel e PDF",
+    texto:
+      "Ao abrir uma empresa (ou o cartão do grupo) nas Oportunidades, os botões \"Exportar Excel\" e \"Exportar PDF\" baixam o que " +
+      "aparece no cartão: os serviços indicados, as intervenções psicossociais com o método, o plano de intervenções e o parecer da " +
+      "equipe. O Excel vem em abas (Resumo, Serviços, Intervenções e Plano); o PDF sai em A4, pronto para enviar ao cliente ou à equipe.",
+    onde: "Comercial › Oportunidades",
+    versoes: ["0.3.344"],
+  },
+  {
     id: "comercial-cartao-do-grupo",
     data: "2026-11-30",
     tipo: "melhoria",

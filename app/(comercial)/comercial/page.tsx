@@ -12,7 +12,9 @@ import Link from "next/link";
 import PessoaComFoto from "@/components/ui/PessoaComFoto";
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { rotuloMes, type MetodoTexto, type PlanoDoVendedor } from "@/lib/comercial/plano";
-import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
+import toast from "react-hot-toast";
+import { dadosDoCartao, nomeArquivoCartao, planilhaDoCartao } from "@/lib/comercial/exportar-cartao";
+import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileDown, FileSpreadsheet, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
 import { useComercial, useDesfazerVenda, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import Modal from "@/components/ui/Modal";
@@ -462,9 +464,12 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
                 Inspeção {c.inspecao.idInspecao} concluída {c.inspecao.concluidaEm ? fmtData(c.inspecao.concluidaEm) : ""}
               </span>
             )}
+            {/* 0.3.344 (pedido do usuário): o cartão aberto exporta em Excel e PDF. */}
+            <span className="ml-auto" />
+            <ExportarCartao c={c} unidade={unidade} />
             {/* 0.3.339 (pedido do usuário): o orçamento já vem com a empresa e os serviços a vender (0.3.343: ou com o grupo). */}
             <Link href={c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90">
+              className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90">
               <FileText className="size-3.5" /> Gerar orçamento
             </Link>
           </div>
@@ -601,6 +606,50 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
         </div>
       )}
     </li>
+  );
+}
+
+/** 0.3.344: Excel (montado aqui, exceljs) e PDF (rota /api/pdf/oportunidade) do cartão aberto, com o que a tela mostra. */
+function ExportarCartao({ c, unidade }: { c: EmpresaComercial; unidade: string }) {
+  const [gerando, setGerando] = useState<"xlsx" | "pdf" | null>(null);
+  const baixar = (blob: Blob, nome: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  async function exportar(tipo: "xlsx" | "pdf") {
+    setGerando(tipo);
+    try {
+      const d = dadosDoCartao(c, unidade);
+      if (tipo === "xlsx") {
+        const buf = await planilhaDoCartao(d);
+        baixar(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${nomeArquivoCartao(d)}.xlsx`);
+      } else {
+        const res = await fetch("/api/pdf/oportunidade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Falha ao gerar o PDF");
+        baixar(await res.blob(), `${nomeArquivoCartao(d)}.pdf`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao exportar");
+    } finally {
+      setGerando(null);
+    }
+  }
+  const cls = "inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60";
+  return (
+    <>
+      <button type="button" className={cls} disabled={!!gerando} onClick={() => exportar("xlsx")} title="Baixar o cartão em Excel: serviços, intervenções com o método, plano e parecer">
+        {gerando === "xlsx" ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5 text-emerald-700" />} Exportar Excel
+      </button>
+      <button type="button" className={cls} disabled={!!gerando} onClick={() => exportar("pdf")} title="Baixar o cartão em PDF: serviços, intervenções com o método, plano e parecer">
+        {gerando === "pdf" ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5 text-red-700" />} Exportar PDF
+      </button>
+    </>
   );
 }
 
