@@ -5,10 +5,8 @@ import {
   BookOpen,
   Brain,
   ClipboardCheck,
-  ClipboardList,
   ClipboardPen,
   HelpCircle,
-  Info,
   LayoutDashboard,
   List,
   Plus,
@@ -35,7 +33,8 @@ export default function AetLayout({ children }: { children: ReactNode }) {
   const isAdmin = ehSupervisor(user); // v229: configuração do módulo é de quem supervisiona
   const pathname = usePathname();
 
-  const match = pathname.match(/\/aet\/([^/]+)\//);
+  // 0.3.347: o editor é /aet/<id> (sem barra no fim); o laudo continua em /aet/<id>/laudo.
+  const match = pathname.match(/^\/aet\/([^/]+)/);
   const idRelatorio = match?.[1];
   const isConfigPage = ["dashboard", "novo", "formulario-branco", "texto-padrao", "owas-config", "perfis-owas", "13fatores-config", "ajuda"].includes(idRelatorio ?? "");
 
@@ -70,12 +69,9 @@ export default function AetLayout({ children }: { children: ReactNode }) {
       base.push({
         label: "Laudo Atual",
         items: [
-          // `/aet/[id]` redireciona para `/dados`, mas o item nunca esteve no
-          // menu — quem saísse dali não tinha como voltar, e a Validade do
-          // Documento (que só existe nessa tela) ficava inalcançável.
-          { href: `/aet/${idRelatorio}/dados`,        label: "Dados do Laudo",    icon: Info },
-          { href: `/aet/${idRelatorio}/setores`,      label: "Setores / Riscos",  icon: ClipboardCheck },
-          { href: `/aet/${idRelatorio}/plano-acao`,   label: "Plano de Ação",     icon: ClipboardList },
+          // 0.3.347 (pedido do usuário): Dados, Setores / Riscos, Análise, Psicossocial e Plano de ação são abas de uma
+          // página só (/aet/<id>), como na inspeção.
+          { href: `/aet/${idRelatorio}`,              label: "Editar laudo",      icon: ClipboardCheck },
           { href: `/aet/${idRelatorio}/laudo`,        label: "Laudo / Imprimir",  icon: Printer, variant: "report" as const },
         ],
       });

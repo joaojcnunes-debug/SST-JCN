@@ -19,7 +19,12 @@ import Link from "next/link";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function AetDadosPage({ idRelatorio }: { idRelatorio: string }) {
+/**
+ * `naPagina` (0.3.347): dentro da página única da AET (AetEditor). O cabeçalho dela já tem o Histórico, o Levar para o
+ * campo e o Concluir/Reabrir; aqui saem esses três e o campo Status (senão um Salvar daqui, com o status antigo na tela,
+ * desfaria o Concluir do topo).
+ */
+export default function AetDadosPage({ idRelatorio, naPagina = false }: { idRelatorio: string; naPagina?: boolean }) {
   const { data: rel, isLoading } = useAetRelatorio(idRelatorio);
   const { data: empresa } = useEmpresa(rel?.id_empresa ?? null);
   const salvar = useSalvarAet();
@@ -35,9 +40,11 @@ export default function AetDadosPage({ idRelatorio }: { idRelatorio: string }) {
     data_validade: string;
     status: "RASCUNHO" | "CONCLUIDO";
   }) {
+    // Na página única, o status é o do Concluir/Reabrir do topo: não vai junto.
+    const { status, ...resto } = patch;
     salvar.mutate(
       // data_validade é coluna `date`: "" → null.
-      { id: idRelatorio, patch: { ...patch, data_validade: patch.data_validade || null } },
+      { id: idRelatorio, patch: { ...resto, ...(naPagina ? {} : { status }), data_validade: patch.data_validade || null } },
       {
         onSuccess: () => toast.success("Dados salvos"),
         onError: (e: Error) => toast.error(mensagemErro(e)),
@@ -49,14 +56,14 @@ export default function AetDadosPage({ idRelatorio }: { idRelatorio: string }) {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-lg font-semibold text-gray-900">Dados Gerais</h1>
-        <BotaoHistoricoDocumento docTabela="aet_relatorios" docId={idRelatorio} />
+        {!naPagina && <BotaoHistoricoDocumento docTabela="aet_relatorios" docId={idRelatorio} />}
       </div>
 
       {/* Levar para o campo — esta é a tela de entrada do laudo (a raiz
           redireciona para cá), então é aqui que a decisão de copiar para o
           aparelho tem que caber. A coleta acontece na aba Setores, já sem
           sinal. */}
-      <LevarParaCampo idDocumento={idRelatorio} dados={rel} rotulo="AET" />
+      {!naPagina && <LevarParaCampo idDocumento={idRelatorio} dados={rel} rotulo="AET" />}
 
       {/* Seção 1 – Caracterização */}
       <CaracterizacaoCard
@@ -65,6 +72,7 @@ export default function AetDadosPage({ idRelatorio }: { idRelatorio: string }) {
         canEdit={canEdit}
         salvando={salvar.isPending}
         onSalvar={salvarCaracterizacao}
+        semStatus={naPagina}
       />
 
       {/* As Seções 2–12 ficavam aqui, mas o laudo e o PDF montam esses capítulos a partir do
@@ -89,7 +97,10 @@ function CaracterizacaoCard({
   canEdit,
   salvando,
   onSalvar,
+  semStatus = false,
 }: {
+  /** 0.3.347: na página única o Status sai daqui (é o Concluir/Reabrir do topo). */
+  semStatus?: boolean;
   rel: import("@/lib/supabase/types").AetRelatorio | undefined;
   empresa: { nome_empresa: string; cnpj: string | null } | null | undefined;
   canEdit: boolean;
@@ -232,7 +243,7 @@ function CaracterizacaoCard({
               className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-marca-primary focus:outline-none disabled:bg-gray-100"
             />
           </div>
-          <div>
+          {!semStatus && (<div>
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               <Dica texto={DICAS_AET_IDENTIFICACAO.status}>Status</Dica>
             </label>
@@ -245,7 +256,7 @@ function CaracterizacaoCard({
               <option value="RASCUNHO">Rascunho</option>
               <option value="CONCLUIDO">Concluído</option>
             </select>
-          </div>
+          </div>)}
         </div>
       </div>
 
