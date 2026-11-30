@@ -6,6 +6,7 @@ import { mensagemErro } from "@/lib/errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { excluirComLixeiraPorId } from "@/lib/hooks/useLixeira";
 import { useUserStore } from "@/lib/store";
+import { gerarId } from "@/lib/utils";
 import { PERGUNTAS_DEFAULT } from "@/lib/aet/perguntas-default";
 import { CHECKLIST_PERGUNTAS_PADRAO, OWAS_SELECTS_PADRAO, SLUGS_CHECKLIST_PADRAO, mesclarChecklist, paraOBanco, type ChecklistLinhaBanco } from "@/lib/aet/checklist";
 import { ordensParaSalvar } from "@/lib/aet/ordem-perguntas";
@@ -142,14 +143,33 @@ export function useCriarAet() {
       registro_profissional: string;
       endereco_empresa: string;
       data_elaboracao: string | null;
+      /**
+       * 0.3.347: Nova revisão ou Cópia de outra empresa — a AET de origem. A nova começa com os setores, as
+       * considerações finais e os textos dela, mais o plano de ação (aet_acoes) e as respostas dos 13 fatores
+       * (aet_laudo_qps_respostas), em Rascunho. Os ids de setor dentro do JSON continuam valendo (como na cópia da
+       * inspeção, lib/inspecoes/copiar-ergonomia.ts).
+       */
+      copiaDe?: string | null;
     }): Promise<AetRelatorio> => {
       const supabase = createSupabaseBrowserClient();
+      // aet_acoes / aet_laudo_qps_respostas não estão inteiras no tipo `Database`.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const sb = supabase as any;
+      const { copiaDe, ...campos } = payload;
       const { data: { user: authUser } } = await supabase.auth.getUser();
+      let origem: { setores: unknown; consideracoes_finais: string | null; textos_secoes: unknown } | null = null;
+      if (copiaDe) {
+        const { data: o, error: e } = await sb.from("aet_relatorios").select("setores, consideracoes_finais, textos_secoes").eq("id_relatorio", copiaDe).maybeSingle();
+        if (e) throw e;
+        if (!o) throw new Error("A AET de origem não foi encontrada.");
+        origem = o;
+      }
       const row = {
-        ...payload,
+        ...campos,
         status: "RASCUNHO" as StatusAET,
-        setores: [],
-        consideracoes_finais: "",
+        setores: origem?.setores ?? [],
+        consideracoes_finais: origem?.consideracoes_finais ?? "",
+        ...(origem ? { textos_secoes: origem.textos_secoes ?? null } : {}),
         usuario: authUser?.id ?? null,
       };
       const { data, error } = await supabase
@@ -158,7 +178,29 @@ export function useCriarAet() {
         .select("*, empresas(nome_empresa, cnpj)")
         .single();
       if (error) throw error;
-      return data as unknown as AetRelatorio;
+      const nova = data as unknown as AetRelatorio;
+      if (copiaDe) {
+        const agora = new Date().toISOString();
+        const [acoes, qps] = await Promise.all([
+          sb.from("aet_acoes").select("*").eq("id_relatorio", copiaDe),
+          sb.from("aet_laudo_qps_respostas").select("*").eq("id_relatorio", copiaDe),
+        ]);
+        if (acoes.error) throw acoes.error;
+        if (qps.error) throw qps.error;
+        const novasAcoes = ((acoes.data ?? []) as Record<string, unknown>[]).map((a) => ({
+          ...a, id_acao: gerarId("AAC"), id_relatorio: nova.id_relatorio, created_at: agora, updated_at: agora,
+        }));
+        const novasQps = ((qps.data ?? []) as Record<string, unknown>[]).map((r) => ({ ...r, id_relatorio: nova.id_relatorio, updated_at: agora }));
+        if (novasAcoes.length) {
+          const { error: e } = await sb.from("aet_acoes").insert(novasAcoes);
+          if (e) throw new Error(`A AET foi criada, mas o plano de ação não foi copiado: ${e.message}`);
+        }
+        if (novasQps.length) {
+          const { error: e } = await sb.from("aet_laudo_qps_respostas").insert(novasQps);
+          if (e) throw new Error(`A AET foi criada, mas as respostas dos 13 fatores não foram copiadas: ${e.message}`);
+        }
+      }
+      return nova;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["aet-relatorios"] });

@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aet-pagina-unica-iniciar-concluir",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "AET: página única com Iniciar, Concluir e Nova revisão, como a AEP",
+    texto:
+      "A AET agora é editada numa página só, com as abas Dados do laudo, Setores / Riscos, Análise, Psicossocial e Plano de ação, " +
+      "e o mesmo topo da inspeção e da AEP: Iniciar/Pausar o tempo de trabalho, Concluir (com desfazer em até 10 minutos), " +
+      "Reabrir, Histórico, Copiar para outra empresa, Visualizar laudo e Imprimir (PDF). O Novo Laudo tem 3 passos e permite " +
+      "começar em branco, por uma nova revisão ou por cópia de outra empresa, levando junto o plano de ação e os 13 fatores.",
+    onde: "AET › Laudos",
+    versoes: ["0.3.347"],
+  },
+  {
     id: "aep-iniciar-concluir-revisao",
     data: "2026-11-30",
     tipo: "melhoria",

@@ -193,7 +193,7 @@ export default function AetListPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
                           <Link
-                            href={`/aet/${r.id_relatorio}/setores`}
+                            href={`/aet/${r.id_relatorio}`}
                             className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
                             title="Editar setores e riscos"
                           >

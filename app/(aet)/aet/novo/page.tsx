@@ -9,16 +9,36 @@ import toast from "react-hot-toast";
 import { mensagemErro } from "@/lib/errors";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import ProfissionalSelect from "@/components/ui/ProfissionalSelect";
-import { useCriarAet } from "@/lib/hooks/useAet";
+import { useAetRelatorios, useCriarAet } from "@/lib/hooks/useAet";
+import { fmtData } from "@/lib/utils";
+import {
+  BotaoProximo,
+  EscolhaTipoLaudo,
+  EtapasLaudo,
+  botaoVoltar,
+  empresaDaOrigem,
+  type PassoLaudo,
+  type TipoCriacaoLaudo,
+} from "@/components/laudos/AssistenteLaudo";
 import { useEmpresa } from "@/lib/hooks/useEmpresas";
 import { montarEnderecoEmpresa } from "@/lib/textos-padrao/variaveis";
 
+// 0.3.347 (pedido do usuário): criar a AET como a inspeção, em 3 passos — Empresa, Tipo (Em branco, Nova revisão ou Cópia
+// de outra empresa) e Dados. Na revisão e na cópia, a AET nova começa com os setores, as considerações finais, os
+// textos, o plano de ação e as respostas dos 13 fatores da AET escolhida (useCriarAet, `copiaDe`).
 export default function NovoAetPage() {
   const router = useRouter();
   const criar = useCriarAet();
+  const [passo, setPasso] = useState<PassoLaudo>(1);
+  const [tipo, setTipo] = useState<TipoCriacaoLaudo>("BRANCO");
+  const [empresaOrigem, setEmpresaOrigem] = useState<string | null>(null);
+  const [aetOrigem, setAetOrigem] = useState("");
 
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const { data: empresa } = useEmpresa(empresaId);
+  // Passo Tipo: os laudos da empresa de origem (esta, na revisão; a escolhida, na cópia).
+  const idOrigem = empresaId ? empresaDaOrigem(tipo, empresaId, empresaOrigem) : null;
+  const { data: aetsOrigem = [], isLoading: carregandoOrigem } = useAetRelatorios(idOrigem ?? "__nenhuma__");
 
   const [form, setForm] = useState({
     responsavel_elaboracao: "",
@@ -67,6 +87,10 @@ export default function NovoAetPage() {
       toast.error("Informe o responsável pela elaboração.");
       return;
     }
+    if (tipo !== "BRANCO" && !aetOrigem) {
+      toast.error("Escolha a AET de origem.");
+      return;
+    }
 
     criar.mutate(
       {
@@ -76,11 +100,12 @@ export default function NovoAetPage() {
         registro_profissional: form.registro_profissional.trim(),
         endereco_empresa: form.endereco_empresa.trim(),
         data_elaboracao: form.data_elaboracao || null,
+        copiaDe: tipo === "BRANCO" ? null : aetOrigem,
       },
       {
         onSuccess: (r) => {
-          toast.success("Laudo criado!");
-          router.push(`/aet/${r.id_relatorio}/setores`);
+          toast.success(tipo === "BRANCO" ? "Laudo criado!" : "Laudo criado a partir da AET escolhida!");
+          router.push(`/aet/${r.id_relatorio}`);
         },
         onError: (e: Error) => toast.error(mensagemErro(e)),
       }
@@ -94,21 +119,64 @@ export default function NovoAetPage() {
           <ClipboardCheck className="size-5 text-marca-primary" />
           Novo Laudo AET
         </h1>
-        <p className="text-sm text-gray-500">
-          Preencha os dados iniciais para criar o laudo.
-        </p>
+        <p className="text-sm text-gray-500">Avaliação Ergonômica do Trabalho</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
-        {/* Empresa */}
-        <div>
-          <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-gray-500">
-            <Dica texto={DICAS_AET_IDENTIFICACAO.empresa}>Empresa</Dica> *
-          </label>
+      <EtapasLaudo passo={passo} />
+
+      {passo === 1 && (
+        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">
+              <Dica texto={DICAS_AET_IDENTIFICACAO.empresa}>Empresa destino</Dica>
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">Em qual empresa esta nova AET será criada?</p>
+          </div>
           <EmpresaSelect value={empresaId} onChange={handleEmpresaChange} modulo="sst" />
+          <div className="flex justify-end">
+            <BotaoProximo disabled={!empresaId} onClick={() => setPasso(2)} />
+          </div>
+        </div>
+      )}
+
+      {passo === 2 && empresaId && (
+        <EscolhaTipoLaudo
+          sigla="AET"
+          oQueCopia="os setores, o plano de ação, os 13 fatores e as considerações"
+          opcoes={
+            idOrigem
+              ? aetsOrigem.map((a) => ({
+                  id: a.id_relatorio,
+                  rotulo: `${a.revisao ? `Rev. ${a.revisao} · ` : ""}${a.data_elaboracao ? fmtData(a.data_elaboracao) : "sem data"} · ${a.status === "CONCLUIDO" ? "Concluído" : "Rascunho"} · ${(a.setores ?? []).length} setor(es)${a.responsavel_elaboracao ? ` · ${a.responsavel_elaboracao}` : ""}`,
+                }))
+              : null
+          }
+          carregando={carregandoOrigem}
+          tipo={tipo}
+          setTipo={(t) => {
+            setTipo(t);
+            setAetOrigem("");
+          }}
+          empresaOrigem={empresaOrigem}
+          setEmpresaOrigem={(id) => {
+            setEmpresaOrigem(id);
+            setAetOrigem("");
+          }}
+          origem={aetOrigem}
+          setOrigem={setAetOrigem}
+          voltar={() => setPasso(1)}
+          avancar={() => setPasso(3)}
+        />
+      )}
+
+      {passo === 3 && (
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm reveal-up">
+        <div>
+          <h2 className="text-base font-semibold text-gray-900">Dados da AET</h2>
+          {tipo !== "BRANCO" && <p className="mt-1 text-sm text-gray-500">{tipo === "REVISAO" ? "Nova revisão" : "Cópia de outra empresa"}</p>}
         </div>
 
-        {/* Campos revelados após selecionar empresa */}
+        {/* Campos do laudo */}
         {empresaId && (
           <>
             {/* Info da empresa */}
@@ -200,19 +268,21 @@ export default function NovoAetPage() {
           </>
         )}
 
-        <button
-          type="submit"
-          disabled={criar.isPending || !empresaId}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-marca-primary py-2 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50"
-        >
-          {criar.isPending ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <ClipboardCheck className="size-4" />
-          )}
-          {criar.isPending ? "Criando..." : "Criar Laudo"}
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => setPasso(2)} className={botaoVoltar}>
+            Voltar
+          </button>
+          <button
+            type="submit"
+            disabled={criar.isPending || !empresaId || (tipo !== "BRANCO" && !aetOrigem)}
+            className="flex items-center justify-center gap-2 rounded-md bg-marca-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50"
+          >
+            {criar.isPending ? <Loader2 className="size-4 animate-spin" /> : <ClipboardCheck className="size-4" />}
+            {criar.isPending ? "Criando..." : "Criar AET"}
+          </button>
+        </div>
       </form>
+      )}
     </div>
   );
 }

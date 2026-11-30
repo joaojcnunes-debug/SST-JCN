@@ -1,11 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { use } from "react";
-import AetAnaliseEditor from "@/components/aet/AetAnaliseEditor";
-
-// O editor mora em `components/aet/AetAnaliseEditor.tsx` para ser usado também na aba
-// AET da inspeção (v259).
-export default function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
-  const { idRelatorio } = use(params);
-  return <AetAnaliseEditor idRelatorio={idRelatorio} />;
+// 0.3.347: a AET é editada numa página só (/aet/<id>); este endereço antigo abre a aba "analise".
+export default async function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
+  const { idRelatorio } = await params;
+  redirect(`/aet/${encodeURIComponent(idRelatorio)}?aba=analise`);
 }

@@ -2851,6 +2851,10 @@ export interface AetRelatorio {
   updated_at: string | null;
   usuario: string | null;
   empresas?: { nome_empresa: string; cnpj: string | null } | null;
+  /** v378: nº da revisão na empresa (preenchido pelo banco), quando e quem concluiu. */
+  revisao?: number | null;
+  concluido_em?: string | null;
+  concluido_por?: string | null;
 }
 
 export interface AetTextoPadraoCapitulo {

@@ -39,12 +39,13 @@ const SUBABAS: Record<TipoErgo, Sub[]> = {
     { key: "setores", label: "Setores / Triagem", render: (id) => <AepSetoresEditor idRelatorio={id} /> },
     { key: "gestao", label: "Checklist de gestão", render: (id) => <AepChecklistGestao idRelatorio={id} /> },
   ],
+  // 0.3.347: a mesma ordem da página da AET — Dados primeiro.
   aet: [
+    { key: "dados", label: "Dados Gerais", render: (id) => <AetDadosEditor idRelatorio={id} /> },
     { key: "setores", label: "Setores", render: (id) => <AetSetoresEditor idRelatorio={id} /> },
     { key: "analise", label: "Análise", render: (id) => <AetAnaliseEditor idRelatorio={id} /> },
     { key: "psicossocial", label: "Psicossocial", render: (id) => <AetPsicossocialEditor idRelatorio={id} /> },
     { key: "plano", label: "Plano de Ação", render: (id) => <AetPlanoAcaoEditor idRelatorio={id} /> },
-    { key: "dados", label: "Dados Gerais", render: (id) => <AetDadosEditor idRelatorio={id} /> },
   ],
 };
 

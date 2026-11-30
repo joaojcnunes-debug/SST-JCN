@@ -71,7 +71,7 @@ function LaudoCard({ rel }: { rel: AetRelatorio }) {
 
   return (
     <Link
-      href={`/aet/${rel.id_relatorio}/setores`}
+      href={`/aet/${rel.id_relatorio}`}
       className="group flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:border-marca-primary/30 hover:shadow-md"
     >
       <div className="flex items-start justify-between gap-2">
