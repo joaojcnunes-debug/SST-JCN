@@ -16,6 +16,10 @@
  * Quem inclui: o Admin, direto; o técnico SUGERE (status 'pendente') e o
  * Admin aprova ou recusa. Só itens 'ativo' aparecem para seleção.
  *
+ * 0.3.348 (banco v379, pedido do usuário): o Admin BLOQUEIA uma opção que já foi usada e não deve ser escolhida de
+ * novo. A bloqueada sai da lista de seleção e do padrão, mas continua nos setores e laudos que já a marcaram (por isso
+ * bloquear, e não excluir: excluir tira a marcação de quem já usou). Desbloquear volta ao normal.
+ *
  * Única para o sistema (sem empresa): a AEP usa hoje, o DRPS/QPS podem usar
  * depois. Módulo PURO: tela, laudo, rota do PDF e inventário usam o mesmo.
  */
@@ -64,7 +68,10 @@ export const TOPICOS_DO_FATOR: TopicoBib[] = [
   "acao",
 ];
 
-export type StatusItem = "ativo" | "pendente" | "recusado";
+export type StatusItem = "ativo" | "pendente" | "recusado" | "bloqueado";
+
+/** Opções que contam onde já foram marcadas (a bloqueada continua valendo nos setores que a marcaram). */
+export const STATUS_MARCAVEL_ANTES: StatusItem[] = ["ativo", "bloqueado"];
 
 export interface ItemBiblioteca {
   id_item: string;
@@ -110,7 +117,7 @@ export function normalizarItem(raw: unknown): ItemBiblioteca | null {
     codigo: typeof r.codigo === "string" && r.codigo ? r.codigo : null,
     ordem: typeof r.ordem === "number" ? r.ordem : 0,
     padrao: r.padrao === true,
-    status: r.status === "pendente" || r.status === "recusado" ? r.status : "ativo",
+    status: r.status === "pendente" || r.status === "recusado" || r.status === "bloqueado" ? r.status : "ativo",
     sugerido_por: typeof r.sugerido_por === "string" ? r.sugerido_por : null,
     sugerido_em: typeof r.sugerido_em === "string" ? r.sugerido_em : null,
     revisado_por: typeof r.revisado_por === "string" ? r.revisado_por : null,
@@ -197,5 +204,5 @@ export const rotuloItem = (i: Pick<ItemBiblioteca, "codigo" | "texto">) => (i.co
 /** Já existe opção (qualquer status) com o mesmo texto no tópico? */
 export function existeNaBiblioteca(b: Biblioteca | null | undefined, fator: string, topico: TopicoBib, texto: string) {
   const t = texto.trim().toLowerCase();
-  return itensDe(b, fator, topico, ["ativo", "pendente", "recusado"]).find((i) => i.texto.trim().toLowerCase() === t) ?? null;
+  return itensDe(b, fator, topico, ["ativo", "pendente", "recusado", "bloqueado"]).find((i) => i.texto.trim().toLowerCase() === t) ?? null;
 }

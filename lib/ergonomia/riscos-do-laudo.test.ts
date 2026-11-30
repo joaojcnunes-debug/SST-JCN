@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { casarSetoresDoLaudo, laudoForaDoPgr, semelhancaSetor, chaveSetor, previaDoLaudo, riscosDoLaudo, tipoDaInspecao, type RiscoGravado, type SetorDoLaudo } from "./riscos-do-laudo";
+import { casarSetoresDoLaudo, laudoForaDoPgr, semelhancaSetor, chaveSetor, previaDoLaudo, riscosDoLaudo, tempoDaInspecao, tipoDaInspecao, type RiscoGravado, type SetorDoLaudo } from "./riscos-do-laudo";
+import { montarBiblioteca } from "@/lib/aep/biblioteca";
 
 const setorAep: SetorDoLaudo = {
   id: "s1",
@@ -27,7 +28,10 @@ test("riscosDoLaudo: riscos com nome e fatores organizacionais 'Sim' com AIHA", 
   const r = riscosDoLaudo("AEP", [setorAep]);
   assert.deepEqual(r.map((x) => x.chave), ["aep:s1:r1", "aep:s1:org:assedio"]);
   assert.equal(r[0].dados.nivel_risco, "Baixo");
-  assert.equal(r[0].dados.medidas_recomendadas, "Pausas");
+  // 0.3.348: em lista (JSON), como o editor de risco grava; o "igual" abaixo mostra que o texto solto antigo vale o mesmo.
+  assert.equal(r[0].dados.medidas_recomendadas, '["Pausas"]');
+  // Sem o contexto da AEP (checklist de gestão e biblioteca), o fator leva só o que levava antes.
+  assert.equal(r[1].dados.fonte_geradora, null);
   assert.equal(r[1].dados.tipo_risco, "Psicossocial");
   assert.equal(r[1].dados.agente, "Assédio de qualquer natureza no trabalho");
   assert.equal(r[1].dados.probabilidade, "Exposição elevada");
@@ -85,6 +89,65 @@ test("setor do laudo: igual vai direto, parecido vem para conferir, sem nenhum s
   assert.deepEqual(por["teste"].sugestao, { tipo: "criar", nome: "teste", descricao: null });
   assert.equal(semelhancaSetor("Adm", "Administrativo"), 0.9);
   assert.ok(semelhancaSetor("Teste", "Loja") < 0.8);
+});
+
+test("tempoDaInspecao: o tempo da AEP vira a opção da inspeção", () => {
+  assert.equal(tempoDaInspecao("Habitual e permanente"), "Permanente");
+  assert.equal(tempoDaInspecao("Habitual e intermitente"), "Intermitente");
+  assert.equal(tempoDaInspecao("Intermitente (durante processos de mudança)"), "Intermitente");
+  assert.equal(tempoDaInspecao("Eventual"), "Ocasional");
+  assert.equal(tempoDaInspecao("habitual"), "Habitual");
+  assert.equal(tempoDaInspecao("Outro texto"), "Outro texto");
+  assert.equal(tempoDaInspecao("  "), null);
+});
+
+test("fator da AEP leva o inventário inteiro para os campos do risco (0.3.348)", () => {
+  const biblioteca = montarBiblioteca(
+    [{ fator: "assedio", ordem: 1, meio_propagacao: "Relações interpessoais", situacao_padrao: "Normal", tempo_exposicao_padrao: "Habitual e permanente" }],
+    [
+      { id_item: "F1", fator: "assedio", topico: "fonte", texto: "Gestão autoritária", codigo: "1.4", status: "ativo" },
+      { id_item: "F2", fator: "assedio", topico: "fonte", texto: "Fonte bloqueada", codigo: "1.9", status: "bloqueado", padrao: true },
+      { id_item: "D1", fator: "assedio", topico: "descricao", texto: "Exposição a condutas abusivas.", status: "ativo", padrao: true },
+      { id_item: "N1", fator: "assedio", topico: "danos", texto: "Ansiedade", status: "ativo", padrao: true },
+      { id_item: "E1", fator: "assedio", topico: "evidencia", texto: "Relatos de humilhação", status: "ativo" },
+      { id_item: "M1", fator: "assedio", topico: "medida", texto: "Canal de denúncia", status: "ativo" },
+      { id_item: "R1", fator: "assedio", topico: "medida_recomendada", texto: "Política de prevenção", status: "ativo", padrao: true },
+      { id_item: "S1", fator: "assedio", topico: "sugestao", texto: "Treinar lideranças", status: "ativo", padrao: true },
+      { id_item: "A1", fator: "assedio", topico: "acao", texto: "Criar comitê", status: "ativo", padrao: true },
+      { id_item: "C1", fator: null, topico: "meio", texto: "Relações interpessoais", status: "ativo" },
+      { id_item: "C2", fator: null, topico: "situacao", texto: "Normal", status: "ativo" },
+      { id_item: "C3", fator: null, topico: "tempo", texto: "Habitual e permanente", status: "ativo" },
+    ],
+  );
+  const setor = {
+    ...setorAep,
+    inventario: { assedio: { sel: { fonte: ["F1", "F2"], evidencia: ["E1"], medida: ["M1"] }, extra: { acao: ["Ação manual"] } } },
+  } as SetorDoLaudo;
+  const [, fator] = riscosDoLaudo("AEP", [setor], { gestao: null, biblioteca });
+  assert.equal(fator.dados.fator_psicossocial, "Assédio de qualquer natureza no trabalho");
+  // A fonte bloqueada que o técnico já tinha marcado continua.
+  assert.deepEqual(JSON.parse(fator.dados.fonte_geradora!), ["1.9 — Fonte bloqueada", "1.4 — Gestão autoritária"]);
+  assert.deepEqual(fator.dados.meio_propagacao, ["Relações interpessoais"]);
+  assert.equal(fator.dados.situacao, "Normal");
+  assert.equal(fator.dados.tempo_exposicao, "Permanente");
+  assert.deepEqual(JSON.parse(fator.dados.medidas_adotadas!), ["Canal de denúncia"]);
+  assert.deepEqual(JSON.parse(fator.dados.medidas_recomendadas!), ["Política de prevenção"]);
+  assert.equal(fator.dados.descricao_risco, "Exposição a condutas abusivas.");
+  assert.equal(fator.dados.danos_saude, "Ansiedade");
+  assert.deepEqual(JSON.parse(fator.dados.evidencias!), ["Relatos de humilhação"]);
+  assert.deepEqual(JSON.parse(fator.dados.sugestoes_iniciais!), ["Treinar lideranças"]);
+  assert.deepEqual(JSON.parse(fator.dados.acoes_risco!), ["Criar comitê", "Ação manual"]);
+
+  // O risco trazido antes (só agente/nível) aparece como "atualizar", com os campos novos na lista do que muda.
+  const gravado: RiscoGravado = {
+    id_risco: "RSC-2", id_setor: "SET-1", origem_chave: "aep:s1:org:assedio", tipo_risco: "Psicossocial",
+    agente: "Assédio de qualquer natureza no trabalho", nivel_risco: "Alto", probabilidade: "Exposição elevada",
+    severidade: "Irreversíveis", medidas_recomendadas: null,
+  };
+  const p = previaDoLaudo("AEP", [setor], [{ id_setor: "SET-1", setor_ghe: "Administração" }], [gravado], { gestao: null, biblioteca });
+  const item = p.itens.find((i) => i.chave === "aep:s1:org:assedio")!;
+  assert.equal(item.situacao, "atualizar");
+  assert.ok(item.mudou.includes("fonte_geradora") && item.mudou.includes("descricao_risco") && !item.mudou.includes("nivel_risco"));
 });
 
 test("laudoForaDoPgr: só risco da AEP/AET Trivial ou Baixo", () => {

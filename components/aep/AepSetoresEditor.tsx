@@ -26,6 +26,7 @@ import { detalhesDoSetor, idsSelecionados, type DetalheFator } from "@/lib/aep/i
 import { medidasExistentesDoFator } from "@/lib/aep/checklist-gestao";
 import {
   ROTULO_TOPICO,
+  STATUS_MARCAVEL_ANTES,
   existeNaBiblioteca,
   itensDe,
   type Biblioteca,
@@ -911,6 +912,7 @@ function InventarioDoFator({
     const ja = existeNaBiblioteca(biblioteca, fator, t, texto);
     if (ja?.status === "pendente") return <span className="text-[9px] font-semibold text-amber-700">sugerido</span>;
     if (ja?.status === "ativo") return <span className="text-[9px] text-gray-400">já na biblioteca</span>;
+    if (ja?.status === "bloqueado") return <span className="text-[9px] text-gray-400" title="O Admin bloqueou esta opção na biblioteca">bloqueada na biblioteca</span>;
     return (
       <button
         type="button"
@@ -937,9 +939,10 @@ function InventarioDoFator({
     const ids = marcados(t);
     const opcoes: OpcaoMulti[] = [
       ...(opts.antes ?? []),
-      ...itensDe(biblioteca, fator, t).map((i) => ({
+      // 0.3.348: a opção bloqueada só aparece onde já estava marcada (dá para desmarcar, não para marcar de novo).
+      ...itensDe(biblioteca, fator, t, STATUS_MARCAVEL_ANTES).filter((i) => i.status === "ativo" || ids.includes(i.id_item)).map((i) => ({
         id: i.id_item,
-        rotulo: rotuloItem(i),
+        rotulo: i.status === "bloqueado" ? `${rotuloItem(i)} (bloqueada)` : rotuloItem(i),
         marcado: ids.includes(i.id_item),
         alternar: () => onSel(t, ids.includes(i.id_item) ? ids.filter((x) => x !== i.id_item) : [...ids, i.id_item]),
       })),

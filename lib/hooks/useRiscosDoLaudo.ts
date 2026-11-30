@@ -7,7 +7,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { gerarId } from "@/lib/utils";
-import { chaveSetor, type DestinoSetor, type ItemDoLaudo, type OrigemLaudo, type SetorDoLaudo } from "@/lib/ergonomia/riscos-do-laudo";
+import { montarBiblioteca } from "@/lib/aep/biblioteca";
+import { normalizarChecklistGestao } from "@/lib/aep/checklist-gestao";
+import {
+  chaveSetor,
+  type ContextoInventario,
+  type DestinoSetor,
+  type ItemDoLaudo,
+  type OrigemLaudo,
+  type SetorDoLaudo,
+} from "@/lib/ergonomia/riscos-do-laudo";
 
 // aep_relatorios/aet_relatorios e as colunas da v363 não estão todas no tipo `Database`.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,6 +26,8 @@ export interface LaudoComSetores {
   origem: OrigemLaudo;
   id_relatorio: string;
   setores: SetorDoLaudo[];
+  /** 0.3.348 (AEP): o checklist de gestão e a biblioteca, para levar o inventário de cada fator ao risco. */
+  ctx?: ContextoInventario;
 }
 
 /** A AEP e a AET desta inspeção (as que existirem), com os setores do laudo. */
@@ -33,11 +44,23 @@ export function useLaudosComSetores(idInspecao: string, habilitado: boolean) {
       for (const origem of ["AEP", "AET"] as const) {
         const { data, error } = await db()
           .from(`${origem.toLowerCase()}_relatorios`)
-          .select("id_relatorio, setores")
+          .select(origem === "AEP" ? "id_relatorio, setores, checklist_gestao" : "id_relatorio, setores")
           .eq("id_inspecao", idInspecao)
           .maybeSingle();
         if (error) throw error;
-        if (data) out.push({ origem, id_relatorio: data.id_relatorio, setores: (data.setores ?? []) as SetorDoLaudo[] });
+        if (!data) continue;
+        let ctx: ContextoInventario | undefined;
+        if (origem === "AEP") {
+          // O inventário de cada fator (fontes, meio, situação, tempo, medidas, descrição, danos…) sai da biblioteca.
+          const [f, i] = await Promise.all([
+            db().from("psi_biblioteca_fatores").select("fator, ordem, meio_propagacao, situacao_padrao, tempo_exposicao_padrao"),
+            db().from("psi_biblioteca_itens").select("*"),
+          ]);
+          if (f.error) throw f.error;
+          if (i.error) throw i.error;
+          ctx = { gestao: normalizarChecklistGestao(data.checklist_gestao), biblioteca: montarBiblioteca(f.data as unknown[], i.data as unknown[]) };
+        }
+        out.push({ origem, id_relatorio: data.id_relatorio, setores: (data.setores ?? []) as SetorDoLaudo[], ctx });
       }
       return out;
     },

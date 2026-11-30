@@ -112,6 +112,12 @@ interface FormState {
   medidas_adotadas_lista: string[];
   medidas_recomendadas_lista: string[];
   observacoes_risco: string;
+  // v379 (0.3.348): os campos do inventário da AEP. As listas ficam um item por linha na tela e em JSON no banco.
+  descricao_risco: string;
+  danos_saude: string;
+  evidencias_texto: string;
+  sugestoes_texto: string;
+  acoes_texto: string;
   respostas_custom: Record<string, string>;
   /**
    * EPIs/EPCs adicionados durante a CRIAÇÃO do risco. Ficam em buffer
@@ -170,10 +176,19 @@ function emptyForm(): FormState {
     medidas_adotadas_lista: [],
     medidas_recomendadas_lista: [],
     observacoes_risco: "",
+    descricao_risco: "",
+    danos_saude: "",
+    evidencias_texto: "",
+    sugestoes_texto: "",
+    acoes_texto: "",
     respostas_custom: {},
     epis_pendentes: [],
   };
 }
+
+/** Lista do banco (JSON de textos) ↔ um item por linha na tela. */
+const linhasDaLista = (raw: string | null | undefined) => parseMedidas(raw).join("\n");
+const listaDasLinhas = (texto: string) => stringifyMedidas(texto.split(/\r?\n/));
 
 export default function RiscoForm({
   open,
@@ -360,6 +375,11 @@ export default function RiscoForm({
         medidas_adotadas_lista: parseMedidas(risco.medidas_adotadas),
         medidas_recomendadas_lista: parseMedidas(risco.medidas_recomendadas),
         observacoes_risco: risco.observacoes_risco ?? "",
+        descricao_risco: risco.descricao_risco ?? "",
+        danos_saude: risco.danos_saude ?? "",
+        evidencias_texto: linhasDaLista(risco.evidencias),
+        sugestoes_texto: linhasDaLista(risco.sugestoes_iniciais),
+        acoes_texto: linhasDaLista(risco.acoes_risco),
         respostas_custom: (risco.respostas_custom ?? {}) as Record<
           string,
           string
@@ -525,6 +545,11 @@ export default function RiscoForm({
         medidas_adotadas: stringifyMedidas(form.medidas_adotadas_lista),
         medidas_recomendadas: stringifyMedidas(form.medidas_recomendadas_lista),
         observacoes_risco: form.observacoes_risco.trim() || null,
+        descricao_risco: form.descricao_risco.trim() || null,
+        danos_saude: form.danos_saude.trim() || null,
+        evidencias: listaDasLinhas(form.evidencias_texto),
+        sugestoes_iniciais: listaDasLinhas(form.sugestoes_texto),
+        acoes_risco: listaDasLinhas(form.acoes_texto),
         respostas_custom:
           Object.keys(form.respostas_custom).length > 0
             ? form.respostas_custom
@@ -1479,6 +1504,58 @@ export default function RiscoForm({
             idModelo={form.id_modelo || undefined}
           />
         )}
+
+        {/* v379 (0.3.348, pedido do usuário): os campos do inventário da AEP que o risco não tinha. Descrição e danos valem
+            para todo risco; evidências, sugestões e ações aparecem no psicossocial (ou quando já vieram preenchidas). */}
+        <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/40 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-700">Descrição do risco e danos à saúde</p>
+          <div className="grid gap-2 md:grid-cols-2">
+            <label className="block text-xs text-gray-600">
+              Descrição do risco
+              <textarea
+                value={form.descricao_risco}
+                onChange={(e) => setForm({ ...form, descricao_risco: e.target.value })}
+                rows={3}
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/30"
+              />
+            </label>
+            <label className="block text-xs text-gray-600">
+              Danos à saúde
+              <textarea
+                value={form.danos_saude}
+                onChange={(e) => setForm({ ...form, danos_saude: e.target.value })}
+                rows={3}
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/30"
+              />
+            </label>
+          </div>
+          {(isPsico || form.evidencias_texto.trim() || form.sugestoes_texto.trim() || form.acoes_texto.trim()) && (
+            <div className="grid gap-2 md:grid-cols-3">
+              {(
+                [
+                  ["evidencias_texto", "Evidências (sinais observados)"],
+                  ["sugestoes_texto", "Sugestões iniciais"],
+                  ["acoes_texto", "Ações"],
+                ] as const
+              ).map(([campo, rotulo]) => (
+                <label key={campo} className="block text-xs text-gray-600">
+                  {rotulo} <span className="text-gray-400">(um por linha)</span>
+                  <textarea
+                    value={form[campo]}
+                    onChange={(e) => setForm({ ...form, [campo]: e.target.value })}
+                    rows={4}
+                    className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/30"
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          {risco?.origem === "AEP" && (
+            <p className="text-[11px] text-gray-500">
+              Veio da AEP. Trazer os riscos da AEP de novo atualiza estes campos com o que estiver no laudo.
+            </p>
+          )}
+        </section>
 
         {/* Medidas (5º e 6º) — agora em listas com Adicionar/Editar/Excluir */}
         <MedidasInline

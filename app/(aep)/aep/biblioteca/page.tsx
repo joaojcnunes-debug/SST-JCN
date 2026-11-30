@@ -10,7 +10,7 @@
 import Dica from "@/components/ui/Dica";
 import { DICAS_BIBLIOTECA_AEP } from "@/lib/dicas/config";
 import { useMemo, useState } from "react";
-import { BookMarked, Check, ChevronDown, Inbox, Loader2, Plus, Trash2, X } from "lucide-react";
+import { BookMarked, Check, ChevronDown, Inbox, Loader2, Lock, LockOpen, Plus, Trash2, X } from "lucide-react";
 import {
   useAtualizarItemBiblioteca,
   useBibliotecaPsi,
@@ -23,6 +23,7 @@ import { useUserStore } from "@/lib/store";
 import { ITENS_ORGANIZACIONAL } from "@/lib/aep/checklist-itens";
 import {
   ROTULO_TOPICO,
+  STATUS_MARCAVEL_ANTES,
   TOPICOS_COMUNS,
   TOPICOS_DO_FATOR,
   fatoresComPadrao,
@@ -71,6 +72,21 @@ function LinhaItem({ b, item, isAdmin, mostrarPadrao }: { b: Biblioteca; item: I
       { onError: () => setTexto(item.texto) },
     );
   };
+  // 0.3.348 (pedido do usuário): bloquear a opção já usada para não ser escolhida de novo. Ela fica nos setores e laudos
+  // que já a marcaram (excluir tiraria a marcação deles).
+  const bloqueada = item.status === "bloqueado";
+  const alternarBloqueio = async () => {
+    if (!bloqueada) {
+      const ok = await confirmar({
+        title: "Bloquear esta opção?",
+        description: `"${item.texto.slice(0, 80)}" deixa de aparecer para escolher e não vem mais marcada por padrão. Nos setores e laudos que já a marcaram, ela continua. Dá para desbloquear depois.`,
+        confirmLabel: "Bloquear",
+        variant: "primary",
+      });
+      if (!ok) return;
+    }
+    atualizar.mutate({ id: item.id_item, patch: { status: bloqueada ? "ativo" : "bloqueado" } });
+  };
   const pedirExclusao = async () => {
     const ok = await confirmar({
       title: "Excluir esta opção?",
@@ -79,7 +95,7 @@ function LinhaItem({ b, item, isAdmin, mostrarPadrao }: { b: Biblioteca; item: I
     if (ok) excluir.mutate(item.id_item);
   };
   return (
-    <div className="flex items-start gap-2 py-1">
+    <div className={cn("flex items-start gap-2 py-1", bloqueada && "opacity-60")}>
       {item.topico === "fonte" &&
         (isAdmin ? (
           <input
@@ -113,17 +129,40 @@ function LinhaItem({ b, item, isAdmin, mostrarPadrao }: { b: Biblioteca; item: I
       ) : (
         <p className="min-w-0 flex-1 py-1 text-sm text-gray-800">{item.texto}</p>
       )}
+      {bloqueada && (
+        <span
+          className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-700"
+          title="Não aparece mais para escolher; onde já foi usada, continua"
+        >
+          <Lock className="size-3" /> bloqueada
+        </span>
+      )}
       {mostrarPadrao && (
-        <label className={cn("flex shrink-0 items-center gap-1 pt-1.5 text-[11px] text-gray-600", isAdmin && "cursor-pointer")} title="Já vem marcada no inventário">
+        <label className={cn("flex shrink-0 items-center gap-1 pt-1.5 text-[11px] text-gray-600", isAdmin && !bloqueada && "cursor-pointer")} title={bloqueada ? "Bloqueada: não vem marcada por padrão" : "Já vem marcada no inventário"}>
           <input
             type="checkbox"
-            disabled={!isAdmin}
+            disabled={!isAdmin || bloqueada}
             checked={item.padrao}
             onChange={(e) => atualizar.mutate({ id: item.id_item, patch: { padrao: e.target.checked } })}
             className="size-3 accent-sky-600"
           />
           <Dica texto={DICAS_BIBLIOTECA_AEP.padrao}>padrão</Dica>
         </label>
+      )}
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={alternarBloqueio}
+          disabled={atualizar.isPending}
+          className={cn(
+            "shrink-0 rounded p-1.5 disabled:opacity-50",
+            bloqueada ? "text-gray-700 hover:bg-emerald-50 hover:text-emerald-700" : "text-gray-400 hover:bg-amber-50 hover:text-amber-700",
+          )}
+          title={bloqueada ? "Desbloquear (volta a aparecer para escolher)" : "Bloquear (não aparece mais para escolher; onde já foi usada, continua)"}
+          aria-label={bloqueada ? "Desbloquear" : "Bloquear"}
+        >
+          {bloqueada ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
+        </button>
       )}
       {isAdmin && (
         <button
@@ -156,7 +195,10 @@ function ListaTopico({
   const incluir = useIncluirItemBiblioteca();
   const [novo, setNovo] = useState("");
   const comum = TOPICOS_COMUNS.includes(topico);
-  const itens = itensDe(b, fator ?? "", topico);
+  // 0.3.348: as bloqueadas continuam na lista (no fim), para o Admin poder desbloquear.
+  const todos = itensDe(b, fator ?? "", topico, STATUS_MARCAVEL_ANTES);
+  const itens = [...todos.filter((i) => i.status === "ativo"), ...todos.filter((i) => i.status === "bloqueado")];
+  const nBloqueadas = todos.filter((i) => i.status === "bloqueado").length;
   const enviar = () => {
     const t = novo.trim();
     if (!t) return;
@@ -165,7 +207,11 @@ function ListaTopico({
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-3">
       <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-600">
-        {ROTULO_TOPICO[topico]} <span className="font-normal normal-case text-gray-400">({itens.length})</span>
+        {ROTULO_TOPICO[topico]}{" "}
+        <span className="font-normal normal-case text-gray-400">
+          ({itens.length - nBloqueadas}
+          {nBloqueadas > 0 && ` + ${nBloqueadas} bloqueada${nBloqueadas > 1 ? "s" : ""}`})
+        </span>
       </p>
       <div className="divide-y divide-gray-100">
         {itens.map((i) => (
@@ -256,7 +302,7 @@ function Sugestoes({ b, isAdmin }: { b: Biblioteca; isAdmin: boolean }) {
   const quem = user?.nome ?? user?.email ?? "";
   const lista = isAdmin
     ? b.itens.filter((i) => i.status === "pendente")
-    : b.itens.filter((i) => i.sugerido_por === quem && i.status !== "ativo");
+    : b.itens.filter((i) => i.sugerido_por === quem && (i.status === "pendente" || i.status === "recusado"));
   if (lista.length === 0 && !isAdmin) return null;
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
@@ -314,7 +360,11 @@ export default function BibliotecaPsiPage() {
   const [aberto, setAberto] = useState<string | null>(null);
   const totais = useMemo(() => {
     const ativos = b?.itens.filter((i) => i.status === "ativo") ?? [];
-    return { ativos: ativos.length, pendentes: b?.itens.filter((i) => i.status === "pendente").length ?? 0 };
+    return {
+      ativos: ativos.length,
+      pendentes: b?.itens.filter((i) => i.status === "pendente").length ?? 0,
+      bloqueadas: b?.itens.filter((i) => i.status === "bloqueado").length ?? 0,
+    };
   }, [b]);
 
   return (
@@ -326,7 +376,8 @@ export default function BibliotecaPsiPage() {
         <p className="mt-1 max-w-4xl text-sm text-gray-500">
           Base de opções do inventário de risco da AEP: em cada tópico de cada fator, o técnico marca as opções daqui e
           inclui o que faltar. <strong>Padrão</strong> = a opção já vem marcada. Meio de propagação, situação e tempo de
-          exposição são listas comuns, com um padrão por fator.{" "}
+          exposição são listas comuns, com um padrão por fator. <strong>Bloqueada</strong> = a opção não aparece mais para
+          escolher, mas continua onde já foi usada.{" "}
           {isAdmin
             ? "Como Admin, você inclui, edita e exclui direto e aprova as sugestões dos técnicos."
             : "Você pode sugerir opções; elas entram depois que um Admin aprovar."}
@@ -334,6 +385,7 @@ export default function BibliotecaPsiPage() {
         {b && (
           <p className="mt-1 text-xs text-gray-400">
             {totais.ativos} opções ativas{totais.pendentes > 0 && ` · ${totais.pendentes} sugestão(ões) pendente(s)`}
+            {totais.bloqueadas > 0 && ` · ${totais.bloqueadas} bloqueada(s)`}
           </p>
         )}
       </div>

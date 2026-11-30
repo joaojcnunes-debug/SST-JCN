@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import NivelBadge from "@/components/riscos/NivelBadge";
 import { useAplicarRiscosDoLaudo, useLaudosComSetores } from "@/lib/hooks/useRiscosDoLaudo";
-import { casarSetoresDoLaudo, chaveSetor, previaDoLaudo, type DestinoSetor, type ItemDoLaudo, type RiscoGravado } from "@/lib/ergonomia/riscos-do-laudo";
+import { ROTULO_CAMPO, casarSetoresDoLaudo, chaveSetor, previaDoLaudo, type DestinoSetor, type ItemDoLaudo, type RiscoGravado } from "@/lib/ergonomia/riscos-do-laudo";
 import { useCatalogoSetoresEmpresa } from "@/lib/hooks/useAep";
 import { cn } from "@/lib/utils";
 import type { NivelRisco, Risco, Setor } from "@/lib/supabase/types";
@@ -45,7 +45,7 @@ export default function TrazerRiscosLaudoModal({
     () =>
       laudos.map((l) => ({
         origem: l.origem,
-        ...previaDoLaudo(l.origem, l.setores, setores, riscos as unknown as RiscoGravado[]),
+        ...previaDoLaudo(l.origem, l.setores, setores, riscos as unknown as RiscoGravado[], l.ctx),
       })),
     [laudos, setores, riscos],
   );
@@ -208,6 +208,19 @@ export default function TrazerRiscosLaudoModal({
                           {i.dados.probabilidade && ` · ${i.dados.probabilidade}`}
                           {i.dados.severidade && ` · ${i.dados.severidade}`}
                         </div>
+                        {/* 0.3.348: o que vai junto do fator da AEP e, no "atualiza", o que mudou no laudo. */}
+                        {i.situacao === "atualizar" && i.mudou.length > 0 ? (
+                          <div className="mt-0.5 text-[11px] text-amber-700">Muda: {i.mudou.map((c) => ROTULO_CAMPO[c]).join(", ")}</div>
+                        ) : i.situacao === "novo" && i.fator ? (
+                          <div className="mt-0.5 text-[11px] text-gray-500">
+                            Leva também:{" "}
+                            {(Object.keys(ROTULO_CAMPO) as (keyof typeof ROTULO_CAMPO)[])
+                              .filter((c) => !["tipo_risco", "agente", "nivel_risco", "probabilidade", "severidade"].includes(c))
+                              .filter((c) => { const v = i.dados[c]; return Array.isArray(v) ? v.length > 0 : !!v; })
+                              .map((c) => ROTULO_CAMPO[c])
+                              .join(", ") || "nada além do nível"}
+                          </div>
+                        ) : null}
                       </div>
                       {(() => {
                         // 0.3.331: o destino vem do quadro "Setores do laudo" (o risco já trazido fica onde está).
