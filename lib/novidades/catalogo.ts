@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aep-pagina-unica",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "AEP: edição numa página só, com abas",
+    texto:
+      "A AEP agora é editada numa página só, como a inspeção: as abas Dados / Conclusão, Setores / Triagem e Checklist de gestão, " +
+      "nessa ordem. Trocar de aba não perde o que ainda não foi salvo, e o Salvar de uma aba não apaga o que está sendo digitado " +
+      "em outra. No topo ficam \"Visualizar laudo\" e \"Imprimir (PDF)\". A aba AEP da inspeção segue a mesma ordem.",
+    onde: "AEP › Análises › Editar",
+    versoes: ["0.3.345"],
+  },
+  {
     id: "comercial-exportar-cartao",
     data: "2026-11-30",
     tipo: "melhoria",

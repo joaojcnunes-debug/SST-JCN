@@ -148,7 +148,7 @@ export default function AepListaPage() {
 
               <div className="flex gap-2 mt-auto pt-2 border-t border-gray-100">
                 <button
-                  onClick={() => router.push(`/aep/${rel.id_relatorio}/setores`)}
+                  onClick={() => router.push(`/aep/${rel.id_relatorio}`)}
                   className="flex-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                 >
                   Editar

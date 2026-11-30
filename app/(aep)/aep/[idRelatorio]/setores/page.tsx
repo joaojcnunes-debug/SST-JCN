@@ -1,11 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { use } from "react";
-import AepSetoresEditor from "@/components/aep/AepSetoresEditor";
-
-// O editor mora em `components/aep/AepSetoresEditor.tsx` para ser usado também na aba
-// AEP da inspeção (v259).
-export default function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
-  const { idRelatorio } = use(params);
-  return <AepSetoresEditor idRelatorio={idRelatorio} />;
+// 0.3.345: a AEP é editada numa página só (/aep/<id>); este endereço antigo abre a aba "setores".
+export default async function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
+  const { idRelatorio } = await params;
+  redirect(`/aep/${encodeURIComponent(idRelatorio)}?aba=setores`);
 }

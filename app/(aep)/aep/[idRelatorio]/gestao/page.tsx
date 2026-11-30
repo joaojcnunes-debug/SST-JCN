@@ -1,11 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { use } from "react";
-import AepChecklistGestao from "@/components/aep/AepChecklistGestao";
-
-// O checklist mora em `components/aep/AepChecklistGestao.tsx` para ser usado
-// também na aba AEP da inspeção.
-export default function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
-  const { idRelatorio } = use(params);
-  return <AepChecklistGestao idRelatorio={idRelatorio} />;
+// 0.3.345: a AEP é editada numa página só (/aep/<id>); este endereço antigo abre a aba "gestao".
+export default async function Page({ params }: { params: Promise<{ idRelatorio: string }> }) {
+  const { idRelatorio } = await params;
+  redirect(`/aep/${encodeURIComponent(idRelatorio)}?aba=gestao`);
 }

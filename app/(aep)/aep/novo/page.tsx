@@ -80,7 +80,7 @@ export default function AepNovoPage() {
       endereco_empresa: endereco.trim() || null,
       data_elaboracao: data || null,
     });
-    router.push(`/aep/${result.id_relatorio}/setores`);
+    router.push(`/aep/${result.id_relatorio}`);
   }
 
   return (

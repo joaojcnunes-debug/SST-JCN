@@ -5,7 +5,7 @@ import { DICAS_AEP_IDENTIFICACAO } from "@/lib/dicas/aep";
 import BotaoHistoricoDocumento from "@/components/auditoria/BotaoHistoricoDocumento";
 import { EditorSkeleton } from "@/components/ui/PageSkeletons";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import toast from "react-hot-toast";
@@ -37,8 +37,21 @@ export default function AepDadosPage({ idRelatorio, embutido = false }: { idRela
   const [conclusao,   setConclusao]   = useState("");
   const [status,      setStatus]      = useState<StatusAEP>("RASCUNHO");
 
+  // 0.3.345: na página única da AEP esta aba fica montada enquanto as outras salvam. Cada Salvar recarrega o relatório;
+  // antes, isso repunha os campos daqui e apagava o que ainda não tinha sido salvo. Agora só recarrega quando não há
+  // edição pendente (o que está na tela é o que veio do banco da última vez, ou o que esta aba acabou de salvar).
+  const atual = JSON.stringify([responsavel, titulo, registro, data, validade, endereco, conclusao, status]);
+  const atualRef = useRef(atual);
+  atualRef.current = atual;
+  const ultimoCarregado = useRef<string | null>(null);
+
   useEffect(() => {
     if (!rel) return;
+    if (ultimoCarregado.current !== null && ultimoCarregado.current !== atualRef.current) return;
+    ultimoCarregado.current = JSON.stringify([
+      rel.responsavel_elaboracao ?? "", rel.titulo_profissional ?? "", rel.registro_profissional ?? "", rel.data_elaboracao ?? "",
+      rel.data_validade ?? "", rel.endereco_empresa ?? "", rel.conclusao ?? "", rel.status,
+    ]);
     setResponsavel(rel.responsavel_elaboracao ?? "");
     setTitulo(rel.titulo_profissional     ?? "");
     setRegistro(rel.registro_profissional ?? "");
@@ -68,6 +81,8 @@ export default function AepDadosPage({ idRelatorio, embutido = false }: { idRela
         conclusao:              conclusao.trim(),
         status,
       });
+      // Salvo: a tela não tem mais edição pendente, então o relatório recarregado pode repor os campos.
+      ultimoCarregado.current = atualRef.current;
     } catch {
       // erro já tratado pelo hook
     }

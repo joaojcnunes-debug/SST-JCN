@@ -1,6 +1,6 @@
 {
   "name": "sst-jcn",
-  "version": "0.3.344",
+  "version": "0.3.345",
   "private": true,
   "scripts": {
     "dev": "next dev",
