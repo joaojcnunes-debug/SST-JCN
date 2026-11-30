@@ -23,7 +23,7 @@
 
 import { ITENS_ORGANIZACIONAL } from "@/lib/aep/checklist-itens";
 import { rotulosDosSinais } from "@/lib/aep/sinais-organizacional";
-import { idsPadrao, itensDe, rotuloItem, type Biblioteca, type TopicoBib } from "@/lib/aep/biblioteca";
+import { STATUS_MARCAVEL_ANTES, idsPadrao, itensDe, rotuloItem, type Biblioteca, type TopicoBib } from "@/lib/aep/biblioteca";
 import {
   SEM_MEDIDAS,
   lacunasDoFator,
@@ -90,6 +90,9 @@ export interface DetalheFator {
   meio: string;
   situacao: string;
   tempo: string;
+  /** 0.3.348: o meio e o tempo em lista (o risco da inspeção guarda o meio como lista e o tempo como uma opção). */
+  meios: string[];
+  tempos: string[];
   /** Lacunas do checklist de gestão + fontes marcadas + manuais. */
   fontes: string[];
   medidasExistentes: string[];
@@ -107,6 +110,7 @@ export interface DetalheFator {
 /**
  * Ids marcados no tópico: a seleção do técnico ou o padrão. Só opções que
  * ainda existem e estão ativas (item excluído/recusado some sozinho).
+ * 0.3.348: a opção BLOQUEADA continua onde o técnico já a marcou, mas não entra mais pelo padrão.
  */
 export function idsSelecionados(
   setor: SetorInventario,
@@ -114,7 +118,7 @@ export function idsSelecionados(
   topico: TopicoBib,
   biblioteca: Biblioteca | null | undefined,
 ): string[] {
-  const opcoes = itensDe(biblioteca, fator, topico);
+  const opcoes = itensDe(biblioteca, fator, topico, STATUS_MARCAVEL_ANTES);
   const sel = setor.inventario?.[fator]?.sel?.[topico];
   if (sel) return opcoes.filter((i) => sel.includes(i.id_item)).map((i) => i.id_item);
   if (topico === "fonte" && setor.fontes_geradoras?.[fator]?.length) {
@@ -136,12 +140,14 @@ export function detalhesDoSetor(
     const extra = setor.inventario?.[key]?.extra ?? {};
     const textos = (t: TopicoBib) => {
       const ids = idsSelecionados(setor, key, t, biblioteca);
-      const marcadas = itensDe(biblioteca, key, t)
+      const marcadas = itensDe(biblioteca, key, t, STATUS_MARCAVEL_ANTES)
         .filter((i) => ids.includes(i.id_item))
         .map(rotuloItem);
       return [...marcadas, ...(extra[t] ?? [])];
     };
     const perigo = textos("perigo");
+    const meios = textos("meio");
+    const tempos = textos("tempo");
     return {
       key,
       label: perigo.length ? perigo.join(" / ") : label,
@@ -151,9 +157,11 @@ export function detalhesDoSetor(
       ],
       descricao: textos("descricao").join(" "),
       danos: textos("danos").join("; "),
-      meio: textos("meio").join("; "),
+      meio: meios.join("; "),
       situacao: textos("situacao").join("; "),
-      tempo: textos("tempo").join("; "),
+      tempo: tempos.join("; "),
+      meios,
+      tempos,
       fontes: [...lacunas.map(rotuloLacuna), ...textos("fonte")],
       medidasExistentes: [...medidasExistentesDoFator(gestao, key).map((i) => `${i.codigo} — ${i.label}`), ...textos("medida")],
       medidasRecomendadas: textos("medida_recomendada"),

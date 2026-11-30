@@ -1545,6 +1545,37 @@ function RiscoCard({ risco, epis, perguntasMap }: { risco: Risco; epis: EpiEpc[]
           <Campo label="Fator psicossocial" valor={risco.fator_psicossocial} />
         )}
 
+        {/* v379 (0.3.348): descrição, danos, evidências, sugestões e ações (vêm da AEP; editáveis no risco). */}
+        {(risco.descricao_risco || risco.danos_saude) && (
+          <div className="space-y-0.5 text-[11px]">
+            {risco.descricao_risco && (
+              <p>
+                <strong className="text-gray-700">Descrição do risco:</strong> <span className="text-gray-800">{risco.descricao_risco}</span>
+              </p>
+            )}
+            {risco.danos_saude && (
+              <p>
+                <strong className="text-gray-700">Danos à saúde:</strong> <span className="text-gray-800">{risco.danos_saude}</span>
+              </p>
+            )}
+          </div>
+        )}
+        {(
+          [
+            ["Evidências", risco.evidencias],
+            ["Sugestões iniciais", risco.sugestoes_iniciais],
+            ["Ações", risco.acoes_risco],
+          ] as const
+        ).map(([rotulo, raw]) => {
+          const itens = parseMedidas(raw);
+          if (itens.length === 0) return null;
+          return (
+            <p key={rotulo} className="text-[11px]">
+              <strong className="text-gray-700">{rotulo}:</strong> <span className="text-gray-800">{itens.join("; ")}</span>
+            </p>
+          );
+        })}
+
         {/* Detalhes — Físico / Químico */}
         {detalhesTipo.length > 0 && (
           <div className="rounded border border-gray-200 bg-gray-50 p-2">

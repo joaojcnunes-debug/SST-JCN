@@ -119,7 +119,9 @@ export function useAtualizarItemBiblioteca() {
     // Recarrega também no erro: o rename pode ter gravado e só o padrão falhado.
     onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
     onSuccess: (status) => {
-      if (status === "ativo") toast.success("Sugestão aprovada");
+      // 0.3.348: o status também bloqueia (bloqueado) e desbloqueia (volta a ativo).
+      if (status === "bloqueado") toast.success("Opção bloqueada: não aparece mais para escolher; onde já foi usada, continua");
+      else if (status === "ativo") toast.success("Opção ativa na biblioteca");
       else if (status === "recusado") toast.success("Sugestão recusada");
     },
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao alterar a biblioteca")),

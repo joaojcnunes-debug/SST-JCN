@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { fatoresComPadrao, idsPadrao, montarBiblioteca } from "./biblioteca";
+import { existeNaBiblioteca, fatoresComPadrao, idsPadrao, itensDe, montarBiblioteca } from "./biblioteca";
+import { idsSelecionados } from "./inventario";
 
 const b = montarBiblioteca(
   [
@@ -32,5 +33,19 @@ describe("fatoresComPadrao", () => {
     assert.deepEqual(fatoresComPadrao(b, "perigo", "Assédio moral"), []);
     assert.deepEqual(fatoresComPadrao(b, "meio", "  "), []);
     assert.deepEqual(fatoresComPadrao(null, "meio", "Interação social"), []);
+  });
+});
+
+describe("opção bloqueada (0.3.348)", () => {
+  const bb = montarBiblioteca([], [
+    { id_item: "A", fator: "assedio", topico: "perigo", texto: "Ativa", status: "ativo", padrao: true },
+    { id_item: "B", fator: "assedio", topico: "perigo", texto: "Bloqueada", status: "bloqueado", padrao: true },
+  ]);
+  test("sai da seleção e do padrão, mas segue onde já foi marcada", () => {
+    assert.deepEqual(itensDe(bb, "assedio", "perigo").map((i) => i.id_item), ["A"]);
+    assert.deepEqual(idsPadrao(bb, "assedio", "perigo"), ["A"]);
+    assert.deepEqual(idsSelecionados({}, "assedio", "perigo", bb), ["A"]);
+    assert.deepEqual(idsSelecionados({ inventario: { assedio: { sel: { perigo: ["A", "B"] } } } }, "assedio", "perigo", bb), ["A", "B"]);
+    assert.equal(existeNaBiblioteca(bb, "assedio", "perigo", " bloqueada ")?.status, "bloqueado");
   });
 });

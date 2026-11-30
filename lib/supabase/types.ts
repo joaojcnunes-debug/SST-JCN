@@ -815,6 +815,12 @@ export interface Risco {
   // v363 (0.3.308): risco trazido da AEP/AET da inspeção — de onde veio e o item do laudo (único por inspeção).
   origem?: "AEP" | "AET" | null;
   origem_chave?: string | null;
+  // v379 (0.3.348): os campos do inventário da AEP que o risco não tinha. Listas em JSON de textos (como fonte_geradora).
+  descricao_risco?: string | null;
+  danos_saude?: string | null;
+  evidencias?: string | null;
+  sugestoes_iniciais?: string | null;
+  acoes_risco?: string | null;
   created_at?: string;
   updated_at?: string | null;
 }

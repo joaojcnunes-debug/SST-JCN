@@ -491,6 +491,13 @@ export default function PgrPage({ params }: Props) {
                   detalhes.push(["Fator psicossocial", r.fator_psicossocial]);
                 if (r.tipo_risco.startsWith("IAPAT") && r.pontuacao_iapat)
                   detalhes.push(["Pontuação IAPAT", r.pontuacao_iapat]);
+                // v379 (0.3.348): os campos do inventário da AEP.
+                if (r.descricao_risco) detalhes.push(["Descrição do risco", r.descricao_risco]);
+                if (r.danos_saude) detalhes.push(["Danos à saúde", r.danos_saude]);
+                for (const [rotulo, raw] of [["Evidências", r.evidencias], ["Sugestões iniciais", r.sugestoes_iniciais], ["Ações", r.acoes_risco]] as const) {
+                  const itens = parseMedidas(raw);
+                  if (itens.length) detalhes.push([rotulo, itens.join("; ")]);
+                }
 
                 // V3: respostas customizadas (perguntas configuráveis pelo Admin).
                 // Rótulo = texto da pergunta (0.3.229; antes saía a chave interna).

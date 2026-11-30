@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "biblioteca-bloquear-riscos-aep-completos",
+    data: "2026-11-30",
+    tipo: "melhoria",
+    titulo: "Biblioteca psicossocial: bloquear opção; Trazer riscos da AEP leva o inventário inteiro",
+    texto:
+      "Na biblioteca psicossocial, o Admin pode bloquear uma opção que não deve mais ser escolhida: ela some da lista e do padrão, " +
+      "mas continua nos setores e laudos que já a usaram. O Trazer riscos da AEP agora leva todo o inventário do fator para o risco " +
+      "da inspeção: fontes geradoras, meio de propagação, situação, tempo de exposição, medidas já adotadas e a adotar, e os campos " +
+      "novos do editor de risco (descrição do risco, danos à saúde, evidências, sugestões iniciais e ações), que também aparecem no " +
+      "relatório e no PGR. Sem setor na inspeção, a aba Riscos já mostra o botão Trazer riscos, que cria os setores do laudo.",
+    onde: "AEP › Biblioteca · Inspeções › Riscos",
+    versoes: ["0.3.348"],
+  },
+  {
     id: "aet-pagina-unica-iniciar-concluir",
     data: "2026-11-30",
     tipo: "melhoria",

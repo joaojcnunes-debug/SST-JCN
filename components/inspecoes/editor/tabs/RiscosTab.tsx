@@ -134,9 +134,33 @@ export default function RiscosTab({
 
 
   if (setores.length === 0) {
+    // 0.3.348: sem setor, mas com AEP/AET, o Trazer riscos já resolve — ele cria os setores do laudo (0.3.331).
+    const podeTrazer = temLaudo && !readOnly;
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        Adicione um setor antes de cadastrar riscos.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <span>
+          Adicione um setor antes de cadastrar riscos.
+          {podeTrazer && " Ou traga os riscos do laudo: os setores dele são criados aqui."}
+        </span>
+        {podeTrazer && (
+          <button
+            type="button"
+            onClick={() => setTrazendoLaudo(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 bg-white px-3 py-1.5 text-sm font-semibold text-sky-700 hover:bg-sky-50"
+          >
+            <ArrowDownToLine className="size-4" /> Trazer riscos da {aepDaInspecao && aetDaInspecao ? "AEP/AET" : aepDaInspecao ? "AEP" : "AET"}
+          </button>
+        )}
+        {trazendoLaudo && (
+          <TrazerRiscosLaudoModal
+            open={trazendoLaudo}
+            onClose={() => setTrazendoLaudo(false)}
+            idInspecao={idInspecao}
+            idEmpresa={idEmpresa}
+            setores={setores}
+            riscos={riscos}
+          />
+        )}
       </div>
     );
   }
