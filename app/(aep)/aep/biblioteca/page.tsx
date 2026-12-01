@@ -243,9 +243,58 @@ function ListaTopico({
   );
 }
 
+/** O padrão de meio/situação/tempo de UM fator: o Admin escolhe na lista comum; os demais só veem. */
+function SeletorPadrao({ b, fator, topico, isAdmin }: { b: Biblioteca; fator: string; topico: TopicoBib; isAdmin: boolean }) {
+  const definir = useDefinirPadraoComum();
+  const atual = padraoComum(b, fator, topico);
+  const opcoes = itensDe(b, fator, topico);
+  if (!isAdmin) return <span className="text-xs text-gray-600">{atual || "—"}</span>;
+  return (
+    <select
+      value={atual}
+      onChange={(e) => definir.mutate({ fator, topico: topico as "meio" | "situacao" | "tempo", texto: e.target.value })}
+      className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
+    >
+      {!opcoes.some((o) => o.texto === atual) && <option value={atual}>{atual || "—"}</option>}
+      {opcoes.map((o) => (
+        <option key={o.id_item} value={o.texto}>
+          {o.texto}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * 0.3.349 (pedido do usuário, 01/12/2026: "aqui não está aparecendo tempo de exposição e meio de propagação"): dentro de
+ * cada fator, o meio de propagação, a situação e o tempo de exposição dele (antes só na tabela de "Listas comuns").
+ * São os mesmos padrões da tabela: trocar aqui troca lá.
+ */
+function PadraoDoFator({ b, fator, isAdmin }: { b: Biblioteca; fator: string; isAdmin: boolean }) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-3">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-600">
+        <Dica texto={DICAS_BIBLIOTECA_AEP.padrao_fator}>Meio de propagação, situação e tempo de exposição</Dica>
+      </p>
+      <div className="grid gap-2 md:grid-cols-3">
+        {TOPICOS_COMUNS.map((t) => (
+          <label key={t} className="block text-[11px] text-gray-500">
+            {ROTULO_TOPICO[t]}
+            <div className="mt-0.5">
+              <SeletorPadrao b={b} fator={fator} topico={t} isAdmin={isAdmin} />
+            </div>
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-gray-400">
+        As opções vêm das listas comuns a todos os fatores (no topo). {isAdmin ? "Trocar aqui troca o padrão deste fator." : ""}
+      </p>
+    </div>
+  );
+}
+
 /** Padrão de meio/situação/tempo por fator (Admin escolhe na lista comum). */
 function PadroesComuns({ b, isAdmin }: { b: Biblioteca; isAdmin: boolean }) {
-  const definir = useDefinirPadraoComum();
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
       <table className="w-full min-w-[640px] text-sm">
@@ -263,30 +312,11 @@ function PadroesComuns({ b, isAdmin }: { b: Biblioteca; isAdmin: boolean }) {
           {ITENS_ORGANIZACIONAL.map(({ key, label }) => (
             <tr key={key} className="border-t border-gray-100">
               <td className="px-3 py-1.5 text-gray-800">{label}</td>
-              {TOPICOS_COMUNS.map((t) => {
-                const atual = padraoComum(b, key, t);
-                const opcoes = itensDe(b, key, t);
-                return (
-                  <td key={t} className="px-3 py-1.5">
-                    {isAdmin ? (
-                      <select
-                        value={atual}
-                        onChange={(e) => definir.mutate({ fator: key, topico: t as "meio" | "situacao" | "tempo", texto: e.target.value })}
-                        className="w-full rounded border border-gray-200 px-1.5 py-1 text-xs"
-                      >
-                        {!opcoes.some((o) => o.texto === atual) && <option value={atual}>{atual || "—"}</option>}
-                        {opcoes.map((o) => (
-                          <option key={o.id_item} value={o.texto}>
-                            {o.texto}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="text-xs text-gray-600">{atual || "—"}</span>
-                    )}
-                  </td>
-                );
-              })}
+              {TOPICOS_COMUNS.map((t) => (
+                <td key={t} className="px-3 py-1.5">
+                  <SeletorPadrao b={b} fator={key} topico={t} isAdmin={isAdmin} />
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -415,9 +445,15 @@ export default function BibliotecaPsiPage() {
             ...ITENS_ORGANIZACIONAL.map(({ key, label }, idx) => ({
               id: key,
               titulo: `${idx + 1}. ${label}`,
-              sub: TOPICOS_DO_FATOR.map((t) => `${itensDe(b, key, t).length} ${ROTULO_TOPICO[t].toLowerCase()}`).join(" · "),
+              // 0.3.349: o resumo mostra também o meio de propagação e o tempo de exposição do fator.
+              sub: [
+                `Meio: ${padraoComum(b, key, "meio") || "—"}`,
+                `Tempo: ${padraoComum(b, key, "tempo") || "—"}`,
+                ...TOPICOS_DO_FATOR.map((t) => `${itensDe(b, key, t).length} ${ROTULO_TOPICO[t].toLowerCase()}`),
+              ].join(" · "),
               corpo: (
                 <div className="space-y-3">
+                  <PadraoDoFator b={b} fator={key} isAdmin={isAdmin} />
                   {TOPICOS_DO_FATOR.map((t) => (
                     <ListaTopico key={t} b={b} fator={key} topico={t} isAdmin={isAdmin} podeSugerir={podeSugerir} />
                   ))}

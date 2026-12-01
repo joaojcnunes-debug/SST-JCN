@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "risco-psicossocial-listas-biblioteca",
+    data: "2026-12-01",
+    tipo: "melhoria",
+    titulo: "Risco psicossocial: meio de propagação, tempo de exposição e fator com as opções da biblioteca",
+    texto:
+      "No editor de risco, quando o tipo é Psicossocial, o meio de propagação e o tempo de exposição mostram as opções da " +
+      "biblioteca psicossocial (as mesmas da AEP), e o fator psicossocial sugere os 13 fatores da AEP. O Trazer riscos da AEP " +
+      "grava o tempo como está no laudo (por exemplo, \"Habitual e permanente\") e não preenche mais a situação, que fica para o " +
+      "técnico escolher (Controlada, Não controlada ou Em avaliação). O envio ao SGG continua entendendo o tempo. Na biblioteca " +
+      "psicossocial, cada fator mostra no resumo o meio de propagação e o tempo de exposição, e, aberto, o meio, a situação e o " +
+      "tempo dele (o Admin troca ali mesmo).",
+    onde: "Inspeções › Riscos · AEP › Biblioteca",
+    versoes: ["0.3.349"],
+  },
+  {
     id: "biblioteca-bloquear-riscos-aep-completos",
     data: "2026-11-30",
     tipo: "melhoria",

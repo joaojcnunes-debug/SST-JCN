@@ -33,7 +33,6 @@ import {
 import {
   PERGUNTAS_QUIMICAS,
   FATORES_ERGONOMICOS,
-  FATORES_PSICOSSOCIAIS,
   MEIOS_PROPAGACAO_DEFAULT,
   SITUACOES_DEFAULT,
   TEMPOS_EXPOSICAO_DEFAULT,
@@ -41,6 +40,9 @@ import {
 } from "@/lib/constants";
 import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import { opcoesDaLista } from "@/lib/riscos/listas";
+import { useBibliotecaPsi } from "@/lib/hooks/useBibliotecaPsi";
+import { itensDe } from "@/lib/aep/biblioteca";
+import { ITENS_ORGANIZACIONAL } from "@/lib/aep/checklist-itens";
 import type {
   CategoriaCatalogo,
   ItemCatalogoTipo,
@@ -502,6 +504,15 @@ export default function RiscoForm({
   const isErgo = form.tipo_risco === "Ergonômico";
   const isPsico = form.tipo_risco === "Psicossocial";
   const isIapat = form.tipo_risco.startsWith("IAPAT");
+
+  // 0.3.349 (decisão do usuário, 01/12/2026): no risco psicossocial, Meio de propagação e Tempo de exposição usam as
+  // listas da biblioteca psicossocial (as mesmas da AEP e do Trazer riscos), não as listas gerais do risco ("Corporal",
+  // "Permanente"…). Sem a biblioteca (fora do ar, offline), ficam as gerais. A Situação continua a geral (Controlada…):
+  // a "situação" da biblioteca (Normal / Emergência) é outra coisa e não vem para o risco.
+  const { data: bibliotecaPsi } = useBibliotecaPsi();
+  const listaPsi = (topico: "meio" | "tempo") => (isPsico ? itensDe(bibliotecaPsi, "", topico).map((i) => i.texto) : []);
+  const opcoesMeio = opcoesDaLista(listaPsi("meio"), opcoesDaLista(configs?.meios_propagacao, MEIOS_PROPAGACAO_DEFAULT), form.meio_propagacao);
+  const opcoesTempo = opcoesDaLista(listaPsi("tempo"), opcoesDaLista(configs?.tempos_exposicao, TEMPOS_EXPOSICAO_DEFAULT), form.tempo_exposicao);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -1032,7 +1043,7 @@ export default function RiscoForm({
         <SubGrid title="Caracterização da Exposição" cor="stone">
           <Field label="Meio de Propagação" dica={DICAS_RISCO.meio_propagacao}>
             <MeiosPropagacaoMultiSelect
-              options={opcoesDaLista(configs?.meios_propagacao, MEIOS_PROPAGACAO_DEFAULT, form.meio_propagacao)}
+              options={opcoesMeio}
               value={form.meio_propagacao}
               onChange={(meios) =>
                 setForm({ ...form, meio_propagacao: meios })
@@ -1062,7 +1073,7 @@ export default function RiscoForm({
               className={inputCls}
             >
               <option value="">—</option>
-              {opcoesDaLista(configs?.tempos_exposicao, TEMPOS_EXPOSICAO_DEFAULT, form.tempo_exposicao).map((t) => (
+              {opcoesTempo.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
@@ -1456,8 +1467,9 @@ export default function RiscoForm({
                 className={inputCls}
               />
               <datalist id="fatores-psico">
-                {FATORES_PSICOSSOCIAIS.map((f) => (
-                  <option key={f} value={f} />
+                {/* 0.3.349: os 13 fatores da AEP (o nome que o Trazer riscos grava). O campo segue aceitando texto livre. */}
+                {ITENS_ORGANIZACIONAL.map((f) => (
+                  <option key={f.key} value={f.label} />
                 ))}
               </datalist>
             </Field>

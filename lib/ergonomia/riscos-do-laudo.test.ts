@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { casarSetoresDoLaudo, laudoForaDoPgr, semelhancaSetor, chaveSetor, previaDoLaudo, riscosDoLaudo, tempoDaInspecao, tipoDaInspecao, type RiscoGravado, type SetorDoLaudo } from "./riscos-do-laudo";
+import { casarSetoresDoLaudo, laudoForaDoPgr, semelhancaSetor, chaveSetor, previaDoLaudo, riscosDoLaudo, tipoDaInspecao, type RiscoGravado, type SetorDoLaudo } from "./riscos-do-laudo";
+import { tempoBasico } from "@/lib/riscos/listas";
 import { montarBiblioteca } from "@/lib/aep/biblioteca";
 
 const setorAep: SetorDoLaudo = {
@@ -91,14 +92,14 @@ test("setor do laudo: igual vai direto, parecido vem para conferir, sem nenhum s
   assert.ok(semelhancaSetor("Teste", "Loja") < 0.8);
 });
 
-test("tempoDaInspecao: o tempo da AEP vira a opção da inspeção", () => {
-  assert.equal(tempoDaInspecao("Habitual e permanente"), "Permanente");
-  assert.equal(tempoDaInspecao("Habitual e intermitente"), "Intermitente");
-  assert.equal(tempoDaInspecao("Intermitente (durante processos de mudança)"), "Intermitente");
-  assert.equal(tempoDaInspecao("Eventual"), "Ocasional");
-  assert.equal(tempoDaInspecao("habitual"), "Habitual");
-  assert.equal(tempoDaInspecao("Outro texto"), "Outro texto");
-  assert.equal(tempoDaInspecao("  "), null);
+test("tempoBasico: o tempo da biblioteca vira a opção básica (a do envio ao SGG)", () => {
+  assert.equal(tempoBasico("Habitual e permanente"), "Permanente");
+  assert.equal(tempoBasico("Habitual e intermitente"), "Intermitente");
+  assert.equal(tempoBasico("Intermitente (durante processos de mudança)"), "Intermitente");
+  assert.equal(tempoBasico("Eventual"), "Ocasional");
+  assert.equal(tempoBasico("habitual"), "Habitual");
+  assert.equal(tempoBasico("Outro texto"), "Outro texto");
+  assert.equal(tempoBasico("  "), null);
 });
 
 test("fator da AEP leva o inventário inteiro para os campos do risco (0.3.348)", () => {
@@ -128,8 +129,9 @@ test("fator da AEP leva o inventário inteiro para os campos do risco (0.3.348)"
   // A fonte bloqueada que o técnico já tinha marcado continua.
   assert.deepEqual(JSON.parse(fator.dados.fonte_geradora!), ["1.9 — Fonte bloqueada", "1.4 — Gestão autoritária"]);
   assert.deepEqual(fator.dados.meio_propagacao, ["Relações interpessoais"]);
-  assert.equal(fator.dados.situacao, "Normal");
-  assert.equal(fator.dados.tempo_exposicao, "Permanente");
+  // 0.3.349: o tempo como está no laudo; a situação da biblioteca (Normal) não vem para o risco.
+  assert.equal(fator.dados.tempo_exposicao, "Habitual e permanente");
+  assert.equal("situacao" in fator.dados, false);
   assert.deepEqual(JSON.parse(fator.dados.medidas_adotadas!), ["Canal de denúncia"]);
   assert.deepEqual(JSON.parse(fator.dados.medidas_recomendadas!), ["Política de prevenção"]);
   assert.equal(fator.dados.descricao_risco, "Exposição a condutas abusivas.");
@@ -148,6 +150,11 @@ test("fator da AEP leva o inventário inteiro para os campos do risco (0.3.348)"
   const item = p.itens.find((i) => i.chave === "aep:s1:org:assedio")!;
   assert.equal(item.situacao, "atualizar");
   assert.ok(item.mudou.includes("fonte_geradora") && item.mudou.includes("descricao_risco") && !item.mudou.includes("nivel_risco"));
+
+  // 0.3.349: a situação que o técnico escolheu (ou o "Normal" trazido até a 0.3.348) não conta como mudança.
+  const atualizado = { ...gravado, ...item.dados, situacao: "Controlada" } as RiscoGravado;
+  const p2 = previaDoLaudo("AEP", [setor], [{ id_setor: "SET-1", setor_ghe: "Administração" }], [atualizado], { gestao: null, biblioteca });
+  assert.equal(p2.itens.find((i) => i.chave === "aep:s1:org:assedio")!.situacao, "igual");
 });
 
 test("laudoForaDoPgr: só risco da AEP/AET Trivial ou Baixo", () => {

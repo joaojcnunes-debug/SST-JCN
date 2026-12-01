@@ -38,6 +38,17 @@ test("D3.3: tempo ausente BLOQUEIA e nomeia o risco", () => {
   assert.match(r.impedimentos[0].motivo, /tempo de exposição/);
 });
 
+test("0.3.349: tempo escrito como a biblioteca psicossocial vira a opcao do SGG", () => {
+  const tipo = (t: string) => {
+    const r = montarPayloadSetor(arg([{ ...base, tempo_exposicao: t }])) as { payload: Record<string, unknown> };
+    return ((r.payload.riscos as Record<string, unknown>[])[0].tempo_exposicao as { tipo: string }).tipo;
+  };
+  assert.equal(tipo("Habitual e permanente"), "Permanente");
+  assert.equal(tipo("Habitual e intermitente"), "Habitual/Intermitente");
+  assert.equal(tipo("Eventual"), "Eventual/Ocasional");
+  assert.equal(tipo("Ocasional"), "Eventual/Ocasional");
+});
+
 test("meios de propagacao vao SEMPRE vazios (o SGG valida contra o AGENTE)", () => {
   // Medido 23/09: com o agente "Queda em mesmo nivel", D40035 para "Corporal",
   // "Nao Aplicavel" e "Contato fisico" -- os tres no catalogo global do SGG. Um
