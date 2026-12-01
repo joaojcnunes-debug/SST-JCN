@@ -1,4 +1,5 @@
 import { criterioNivel1, criterioNivel2, RotuloDesconhecido } from "./mapa-aiha";
+import { tempoBasico } from "../riscos/listas";
 
 export const DATA_ESTEIRA = "2000-01-01";
 export const VALIDADE_ESTEIRA = "2000-12-31";
@@ -62,7 +63,8 @@ function observacoes(r: RiscoPainel, caEpis: string[]): string {
 }
 
 export function montarRisco(r: RiscoPainel, caEpis: string[] = []) {
-  const tempo = TEMPO_SGG[(r.tempo_exposicao ?? "").trim()];
+  // 0.3.349: o psicossocial guarda o tempo como a biblioteca escreve ("Habitual e permanente"); vira a opção básica aqui.
+  const tempo = TEMPO_SGG[tempoBasico(r.tempo_exposicao) ?? ""];
   if (!tempo) throw new Error("tempo_exposicao ausente ou desconhecido");
   const meios = (r.meio_propagacao ?? [])
     .map((m) => MEIO_SGG[m.trim().toLowerCase()]).filter(Boolean) as string[];

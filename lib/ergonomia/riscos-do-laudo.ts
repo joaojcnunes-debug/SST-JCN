@@ -14,10 +14,15 @@
  * 0.3.348 (banco v379, pedido do usuário: "verificar se todas as informações do trazer os riscos da AEP para dentro do
  * inventário de risco na inspeção estão corretas e entrando no seu devido lugar"): o fator organizacional levava só o
  * agente, o nível, a probabilidade e a severidade. Agora leva o inventário inteiro do fator (lib/aep/inventario.ts):
- * fontes geradoras → Fonte geradora; meio de propagação → Meio; situação → Situação; tempo → Tempo de exposição
- * (na opção da inspeção); medidas existentes → Medidas já adotadas; medidas recomendadas → Medidas a adotar; o nome do
+ * fontes geradoras → Fonte geradora; meio de propagação → Meio; tempo → Tempo de exposição; medidas existentes → Medidas já adotadas; medidas recomendadas → Medidas a adotar; o nome do
  * fator → Fator psicossocial; e, nos campos novos do risco, descrição do risco, danos à saúde, evidências (sinais),
  * sugestões iniciais e ações.
+ *
+ * 0.3.349 (decisão do usuário, 01/12/2026, conferência editor de risco × biblioteca psicossocial):
+ *   - o tempo vai como está no laudo ("Habitual e permanente"), porque o editor do risco psicossocial passou a usar as
+ *     listas da biblioteca; a conversão para a opção básica ficou só no envio ao SGG (tempoBasico, lib/riscos/listas.ts);
+ *   - a SITUAÇÃO não vem mais: a da biblioteca (Normal / Emergência) não é a do risco (Controlada / Não controlada /
+ *     Em avaliação). O campo fica com o técnico; trazer de novo não compara nem mexe nele.
  */
 
 import { ITENS_ORGANIZACIONAL } from "@/lib/aep/checklist-itens";
@@ -67,7 +72,6 @@ export interface RiscoGravado {
   tecnica_utilizada?: string | null;
   fonte_geradora?: string | null;
   meio_propagacao?: string[] | null;
-  situacao?: string | null;
   tempo_exposicao?: string | null;
   medidas_adotadas?: string | null;
   fator_psicossocial?: string | null;
@@ -92,7 +96,6 @@ export interface DadosDoLaudo {
   // 0.3.348: o inventário do fator organizacional da AEP.
   fonte_geradora: string | null;
   meio_propagacao: string[] | null;
-  situacao: string | null;
   tempo_exposicao: string | null;
   medidas_adotadas: string | null;
   fator_psicossocial: string | null;
@@ -115,7 +118,6 @@ export const ROTULO_CAMPO: Record<keyof DadosDoLaudo, string> = {
   tecnica_utilizada: "técnica",
   fonte_geradora: "fontes geradoras",
   meio_propagacao: "meio de propagação",
-  situacao: "situação",
   tempo_exposicao: "tempo de exposição",
   medidas_adotadas: "medidas já adotadas",
   fator_psicossocial: "fator psicossocial",
@@ -183,7 +185,6 @@ const vazio = (s: string | null | undefined) => {
 const SEM_INVENTARIO = {
   fonte_geradora: null,
   meio_propagacao: null,
-  situacao: null,
   tempo_exposicao: null,
   medidas_adotadas: null,
   fator_psicossocial: null,
@@ -194,24 +195,6 @@ const SEM_INVENTARIO = {
   acoes_risco: null,
 } as const;
 
-/**
- * Tempo de exposição da AEP → a opção da inspeção (a que o PGR e o envio ao SGG entendem): "Habitual e permanente" →
- * Permanente; "Habitual e intermitente" e "Intermitente (…)" → Intermitente; "Eventual" → Ocasional. Texto que já é uma
- * opção da inspeção fica; o que não casa com nada fica como veio.
- */
-export function tempoDaInspecao(tempo: string | null | undefined): string | null {
-  const t = vazio(tempo);
-  if (!t) return null;
-  const k = chaveSetor(t);
-  const opcao = ["Ocasional", "Intermitente", "Permanente", "Habitual"].find((o) => chaveSetor(o) === k);
-  if (opcao) return opcao;
-  if (k.includes("permanente")) return "Permanente";
-  if (k.includes("intermitente")) return "Intermitente";
-  if (k.includes("eventual") || k.includes("ocasional")) return "Ocasional";
-  if (k.includes("habitual")) return "Habitual";
-  return t;
-}
-
 /** O inventário de UM fator da AEP nos campos do risco da inspeção. */
 export function inventarioNoRisco(fator: string, d: DetalheFator | undefined) {
   const nomeFator = ITENS_ORGANIZACIONAL.find((i) => i.key === fator)?.label ?? null;
@@ -221,8 +204,8 @@ export function inventarioNoRisco(fator: string, d: DetalheFator | undefined) {
     medidas_recomendadas: lista(d.medidasRecomendadas),
     fonte_geradora: lista(d.fontes),
     meio_propagacao: d.meios.length ? [...d.meios] : null,
-    situacao: vazio(d.situacao),
-    tempo_exposicao: tempoDaInspecao(d.tempos[0]),
+    // 0.3.349: o tempo como está no laudo; a situação não vem (ver o topo).
+    tempo_exposicao: vazio(d.tempos[0]),
     medidas_adotadas: lista(d.medidasExistentes),
     fator_psicossocial: nomeFator,
     descricao_risco: vazio(d.descricao),
@@ -299,7 +282,7 @@ export function riscosDoLaudo(
 
 const CAMPOS: (keyof DadosDoLaudo)[] = [
   "tipo_risco", "agente", "nivel_risco", "probabilidade", "severidade", "medidas_recomendadas", "concentracao_exposicao", "tecnica_utilizada",
-  "fonte_geradora", "meio_propagacao", "situacao", "tempo_exposicao", "medidas_adotadas", "fator_psicossocial",
+  "fonte_geradora", "meio_propagacao", "tempo_exposicao", "medidas_adotadas", "fator_psicossocial",
   "descricao_risco", "danos_saude", "evidencias", "sugestoes_iniciais", "acoes_risco",
 ];
 /** Campos em lista: comparados pelos itens (o texto solto antigo e o JSON de um item só valem o mesmo). */
