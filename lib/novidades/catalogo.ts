@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-produtos-formularios-sempre",
+    data: "2026-12-01",
+    tipo: "correcao",
+    titulo: "Gestão: produto novo aparece nos formulários; Produtos só na tela Produtos",
+    texto:
+      "Um produto incluído pelos Campos personalizados não ia para a pergunta Produtos dos formulários. Agora os " +
+      "formulários seguem a lista de Produtos sempre. Nos Campos personalizados, o campo Produtos fica só para ver, com o " +
+      "botão Gerenciar em Produtos: lá, incluir, renomear e excluir valem também para os formulários, os cartões e as automações.",
+    onde: "Gestão › Configurar › Campos personalizados · Gestão › Produtos",
+    versoes: ["0.3.350"],
+  },
+  {
     id: "risco-psicossocial-listas-biblioteca",
     data: "2026-12-01",
     tipo: "melhoria",

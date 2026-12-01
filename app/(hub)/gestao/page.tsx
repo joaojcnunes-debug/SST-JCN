@@ -1442,6 +1442,7 @@ export default function GestaoChabraPage() {
           idQuadro={quadro.id_quadro}
           campos={campos}
           podeEditar={podeEditar}
+          onProdutos={souGestor ? () => { setCamposOpen(false); setProdutosOpen(true); } : undefined}
         />
       )}
 
