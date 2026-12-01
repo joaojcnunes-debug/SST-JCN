@@ -4,7 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useUserStore } from "@/lib/store";
-import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow } from "lucide-react";
 import {
   useSalvarEspaco, useExcluirEspaco, useSalvarPasta, useExcluirPasta,
   useCriarQuadro, useRenomearQuadro, useExcluirQuadro, DIAS_LIXEIRA,
@@ -33,6 +33,7 @@ export default function GestaoSidebar({
   onAcessos,
   onLixeira,
   onProdutos,
+  onCompartilhar,
 }: {
   espacos: GestaoEspaco[];
   pastas: GestaoPasta[];
@@ -55,6 +56,8 @@ export default function GestaoSidebar({
   onLixeira?: () => void;
   /** "Produtos" (v363): só gestor — criar, renomear e excluir os produtos da Gestão. */
   onProdutos?: () => void;
+  /** 0.3.351: compartilhar um espaço ou pasta (só gestor). */
+  onCompartilhar?: (tipo: "space" | "folder", id: string) => void;
 }) {
   // 11/11: página Automações — só a função T.I.
   // JCN: além da função TI (do Painel), o perfil Admin também vê o atalho Automações.
@@ -198,6 +201,7 @@ export default function GestaoSidebar({
               <Nome editando={editando === `e:${esp.id}`} onFim={() => setEditando(null)} nome={esp.nome} onSalvar={(v) => salvarEspaco.mutate({ id: esp.id, nome: v })} className="font-semibold text-white/90" />
               {podeEditar && (
                 <AcoesBtn>
+                  {onCompartilhar && <button type="button" title="Compartilhar o espaço (quem tem acesso)" onClick={(e) => { e.stopPropagation(); onCompartilhar("space", esp.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Share2 className="size-3.5" /></button>}
                   <button type="button" title="Nova pasta" onClick={(e) => { e.stopPropagation(); salvarPasta.mutate({ id_espaco: esp.id, nome: "Nova pasta" }); }} className="rounded p-0.5 text-white/40 hover:text-white"><Plus className="size-3.5" /></button>
                   <button type="button" title="Renomear" onClick={(e) => { e.stopPropagation(); setEditando(`e:${esp.id}`); }} className="rounded p-0.5 text-white/40 hover:text-white"><Pencil className="size-3.5" /></button>
                   <button type="button" title="Excluir espaço" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ title: `Excluir espaço "${esp.nome}"?` })) excluirEspaco.mutate(esp.id); }} className="rounded p-0.5 text-white/30 hover:text-red-300"><Trash2 className="size-3.5" /></button>
@@ -230,6 +234,7 @@ export default function GestaoSidebar({
                         <Nome editando={editando === `p:${pa.id}`} onFim={() => setEditando(null)} nome={pa.nome} onSalvar={(v) => salvarPasta.mutate({ id: pa.id, nome: v })} className="font-medium text-white/80" />
                         {podeEditar && (
                           <AcoesBtn>
+                            {onCompartilhar && <button type="button" title="Compartilhar a pasta (quem tem acesso)" onClick={(e) => { e.stopPropagation(); onCompartilhar("folder", pa.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Share2 className="size-3.5" /></button>}
                             <button type="button" title="Nova lista" onClick={(e) => { e.stopPropagation(); novaLista(esp.id, pa.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Plus className="size-3.5" /></button>
                             <button type="button" title="Renomear" onClick={(e) => { e.stopPropagation(); setEditando(`p:${pa.id}`); }} className="rounded p-0.5 text-white/40 hover:text-white"><Pencil className="size-3.5" /></button>
                             <button type="button" title="Excluir pasta" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ title: `Excluir pasta "${pa.nome}"?` })) excluirPasta.mutate(pa.id); }} className="rounded p-0.5 text-white/30 hover:text-red-300"><Trash2 className="size-3.5" /></button>

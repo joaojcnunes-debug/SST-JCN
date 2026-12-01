@@ -154,3 +154,69 @@ export function planoCopia(origem: string, alvos: string[], grants: GrantPessoa[
   }
   return passos;
 }
+
+// ── Compartilhar a partir do recurso (Etapa 1 de Membros e acessos, 0.3.351) ──────────────────────
+
+/**
+ * A cadeia de um recurso, do mais específico ao mais geral: lista › pasta › espaço. É por ela que o acesso desce
+ * (dar acesso no espaço vale para as pastas e listas dele). Recurso que não está na árvore (apagado, ou Meu Quadro)
+ * devolve só ele mesmo.
+ */
+export function cadeiaDoRecurso(arv: NoEspaco[], tipo: TipoRecurso, id: string): { tipo: TipoRecurso; id: string; nome: string }[] {
+  for (const e of arv) {
+    const esp = ehGrupoSemEspaco(e) ? [] : [{ tipo: "space" as const, id: e.id, nome: e.nome }];
+    if (tipo === "space" && e.id === id && !ehGrupoSemEspaco(e)) return esp;
+    for (const pa of e.pastas) {
+      const pasta = { tipo: "folder" as const, id: pa.id, nome: pa.nome };
+      if (tipo === "folder" && pa.id === id) return [pasta, ...esp];
+      const l = pa.listas.find((x) => x.id === id);
+      if (tipo === "list" && l) return [{ tipo: "list", id: l.id, nome: l.nome }, pasta, ...esp];
+    }
+    const l = e.listas.find((x) => x.id === id);
+    if (tipo === "list" && l) return [{ tipo: "list", id: l.id, nome: l.nome }, ...esp];
+  }
+  return [{ tipo, id, nome: id }];
+}
+
+/** As listas que um recurso cobre: a própria lista, as da pasta, ou todas as do espaço (soltas e nas pastas). */
+export function listasCobertas(arv: NoEspaco[], tipo: TipoRecurso, id: string): NoLista[] {
+  for (const e of arv) {
+    if (tipo === "space" && e.id === id) return [...e.listas, ...e.pastas.flatMap((p) => p.listas)];
+    for (const pa of e.pastas) {
+      if (tipo === "folder" && pa.id === id) return pa.listas;
+      const l = pa.listas.find((x) => x.id === id);
+      if (tipo === "list" && l) return [l];
+    }
+    const l = e.listas.find((x) => x.id === id);
+    if (tipo === "list" && l) return [l];
+  }
+  return [];
+}
+
+export interface GrantEquipe { id: string; id_equipe?: string | null; recurso_tipo?: string | null; recurso_id?: string | null; restritivo?: boolean | null }
+
+/**
+ * As equipes que alcançam um recurso: concedidas nele mesmo ("aqui") ou num recurso acima dele na cadeia ("herdado
+ * do espaço X"). Uma equipe concedida em mais de um nível aparece uma vez, com a concessão mais específica.
+ */
+export function equipesDoRecurso(
+  arv: NoEspaco[],
+  tipo: TipoRecurso,
+  id: string,
+  grants: GrantEquipe[],
+): { id_equipe: string; grant: GrantEquipe; aqui: boolean; de: { tipo: TipoRecurso; id: string; nome: string } }[] {
+  const cadeia = cadeiaDoRecurso(arv, tipo, id);
+  const out = new Map<string, { id_equipe: string; grant: GrantEquipe; aqui: boolean; de: { tipo: TipoRecurso; id: string; nome: string } }>();
+  cadeia.forEach((r, i) => {
+    for (const g of grants) {
+      if (!g.id_equipe || g.restritivo || g.recurso_tipo !== r.tipo || g.recurso_id !== r.id || out.has(g.id_equipe)) continue;
+      out.set(g.id_equipe, { id_equipe: g.id_equipe, grant: g, aqui: i === 0, de: r });
+    }
+  });
+  return [...out.values()];
+}
+
+/** "herdado do espaço SST" / "herdado da pasta Serra" — o texto de onde vem uma concessão de cima. */
+export function rotuloHeranca(r: { tipo: TipoRecurso; nome: string }): string {
+  return `herdado ${r.tipo === "space" ? "do espaço" : r.tipo === "folder" ? "da pasta" : "da lista"} ${r.nome}`;
+}

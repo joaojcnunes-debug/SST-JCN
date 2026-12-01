@@ -57,6 +57,9 @@ import FormulariosManagerModal from "@/components/gestao/FormulariosManagerModal
 import ModelosManagerModal from "@/components/gestao/ModelosManagerModal";
 import CalendarioModal from "@/components/gestao/CalendarioModal";
 import MembrosModal from "@/components/gestao/MembrosModal";
+import CompartilharModal from "@/components/gestao/acessos/CompartilharModal";
+import MembrosDaLista from "@/components/gestao/acessos/MembrosDaLista";
+import type { TipoRecurso } from "@/lib/gestao/acessos";
 import { useMeuPapelGestao, useMeuNivel, nivelPodeEditar, nivelPodeComentar, nivelVeTodas, useColaboradores, useEquipes, useEquipeMembros } from "@/lib/hooks/useGestaoAcesso";
 import ColaboradoresView from "@/components/gestao/ColaboradoresView";
 import TarefaCard from "@/components/gestao/TarefaCard";
@@ -225,6 +228,8 @@ export default function GestaoChabraPage() {
   // "Compartilhar" abre o mesmo modal; desde a v0.3.910 na aba Equipes, com esta lista já marcada
   // (antes abria em "Por lista", que saiu)
   const [membrosFoco, setMembrosFoco] = useState<string | null>(null);
+  // 0.3.351 (Etapa 1 de Membros e acessos): o Compartilhar abre a partir da lista, pasta ou espaço.
+  const [compartilhar, setCompartilhar] = useState<{ tipo: TipoRecurso; id: string } | null>(null);
   const [quadroAgrupar, setQuadroAgrupar] = useState<"status" | "responsavel" | "prioridade" | "etiqueta">("status");
   // Filtro "Mostrar": só tarefas (padrão), só subtarefas ou as duas. Com subtarefas o volume cresce
   // muito (milhares no Psicossocial), então cada coluna mostra LIMITE_COL por vez ("Mostrar mais").
@@ -826,7 +831,7 @@ export default function GestaoChabraPage() {
       </Link>
       <div className="flex-1 overflow-y-auto px-2 py-2">
         <p className="mb-1 px-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/30">Espaços</p>
-        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosOpen(true); aoNavegar(); } : undefined} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} />
+        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosOpen(true); aoNavegar(); } : undefined} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
       </div>
       <div className="space-y-0.5 border-t border-white/[0.09] p-2">
         {user?.perfil === "Admin" && (
@@ -1019,6 +1024,11 @@ export default function GestaoChabraPage() {
             <h1 className="text-2xl font-bold text-gray-900">{quadro?.nome ?? "Gestão JCN Consultoria"}</h1>
             <p className="text-sm text-gray-500">{items.length} tarefa(s) nesta lista</p>
           </div>
+          {quadro && (
+            <div className="ml-auto">
+              <MembrosDaLista idQuadro={quadro.id_quadro} onClick={souGestor ? () => setCompartilhar({ tipo: "list", id: quadro.id_quadro }) : undefined} />
+            </div>
+          )}
         </div>
 
         {/* Seletor de lista (mobile, já que a árvore fica oculta em telas pequenas) */}
@@ -1066,7 +1076,7 @@ export default function GestaoChabraPage() {
             </button>
           )}
           {souGestor && quadro && (
-            <button type="button" onClick={() => { setMembrosFoco(quadro.id_quadro); setMembrosOpen(true); }} title="Dar acesso a esta lista por equipe" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">
+            <button type="button" onClick={() => setCompartilhar({ tipo: "list", id: quadro.id_quadro })} title="Quem tem acesso a esta lista e de onde vem; dar acesso a uma equipe" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">
               <Share2 className="size-4" /> Compartilhar
             </button>
           )}
@@ -1522,6 +1532,14 @@ export default function GestaoChabraPage() {
       )}
 
       <MembrosModal open={membrosOpen} onClose={() => setMembrosOpen(false)} quadroFoco={membrosFoco} />
+      {souGestor && (
+        <CompartilharModal
+          open={!!compartilhar}
+          onClose={() => setCompartilhar(null)}
+          recurso={compartilhar}
+          onAbrirCompleto={() => { setMembrosFoco(compartilhar?.tipo === "list" ? compartilhar.id : null); setCompartilhar(null); setMembrosOpen(true); }}
+        />
+      )}
       {souGestor && <ProdutosModal open={produtosOpen} onClose={() => setProdutosOpen(false)} />}
       <LixeiraModal open={lixeiraOpen} onClose={() => setLixeiraOpen(false)}
         onAbrirQuadro={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); }} />

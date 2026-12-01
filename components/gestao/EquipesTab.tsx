@@ -12,7 +12,7 @@ import PessoasPicker from "@/components/gestao/acessos/PessoasPicker";
 import RecursoPicker from "@/components/gestao/acessos/RecursoPicker";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
-import { lerChave, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
+import { lerChave, listasCobertas, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
 import { rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 
 const inputCls = "rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-marca-primary focus:outline-none";
@@ -212,8 +212,17 @@ export default function EquipesTab({
                 return (
                   <div key={a.id} className="flex items-center gap-2 rounded-md px-1 py-1">
                     <Icone className="size-3.5 shrink-0 text-marca-primary" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-gray-800" title={r.caminho}>
-                      {r.caminho} <span className="text-[10px] text-gray-400">{ROTULO_TIPO[a.recurso_tipo as TipoRecurso]}</span>
+                    <span className="min-w-0 flex-1 text-sm text-gray-800" title={r.caminho}>
+                      <span className="block truncate">{r.caminho} <span className="text-[10px] text-gray-400">{ROTULO_TIPO[a.recurso_tipo as TipoRecurso]}</span></span>
+                      {/* 0.3.351: o acesso no espaço ou na pasta desce para as listas dele — mostra quais. */}
+                      {a.recurso_tipo !== "list" && (() => {
+                        const ls = listasCobertas(d.arvore, a.recurso_tipo as TipoRecurso, a.recurso_id!);
+                        return (
+                          <span className="block truncate text-[11px] text-gray-400" title={ls.map((l) => l.nome).join(", ")}>
+                            {ls.length ? `vale para ${ls.length} lista(s): ${ls.map((l) => l.nome).join(", ")}` : "sem listas ainda"}
+                          </span>
+                        );
+                      })()}
                     </span>
                     <button type="button" disabled={pendente} title="Remover acesso" onClick={() => removerAcesso(a, r.caminho)} className="flex size-7 shrink-0 items-center justify-center rounded-md text-gray-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"><Trash2 className="size-4" /></button>
                   </div>
