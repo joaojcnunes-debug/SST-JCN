@@ -94,7 +94,8 @@ export const ROTULO_TIPO: Record<TipoRecurso, string> = { space: "Espaço", fold
 // ── Acesso efetivo (RPC gestao_acessos_efetivos) ─────────────────────────────────
 
 export interface OrigemAcesso {
-  tipo: "gestor" | "direto" | "equipe";
+  /** v383 (0.3.354): "aberta" = lista ou espaço aberto para toda a Gestão. */
+  tipo: "gestor" | "direto" | "equipe" | "aberta";
   equipe?: string | null;
   recurso?: TipoRecurso;
   nome_recurso?: string | null;
@@ -110,17 +111,19 @@ const ESPEC: Record<TipoRecurso, number> = { list: 3, folder: 2, space: 1 };
  * menor ficam "sem efeito". Restritivo é teto e sempre conta.
  */
 export function origensComEfeito(origens: OrigemAcesso[]): Array<OrigemAcesso & { efeito: "vale" | "teto" | "sem_efeito" }> {
-  const normais = origens.filter((o) => o.tipo !== "gestor" && !o.restritivo && o.recurso);
+  const normais = origens.filter((o) => o.tipo !== "gestor" && o.tipo !== "aberta" && !o.restritivo && o.recurso);
   const maior = normais.reduce((m, o) => Math.max(m, ESPEC[o.recurso!]), 0);
   return origens.map((o) => ({
     ...o,
-    efeito: o.tipo === "gestor" ? "vale" : o.restritivo ? "teto" : o.recurso && ESPEC[o.recurso] === maior ? "vale" : "sem_efeito",
+    // v383: o aberto é um piso que sempre soma (o banco o junta como mais um grant).
+    efeito: o.tipo === "gestor" || o.tipo === "aberta" ? "vale" : o.restritivo ? "teto" : o.recurso && ESPEC[o.recurso] === maior ? "vale" : "sem_efeito",
   }));
 }
 
 /** "Direto na pasta Serra", "Equipe Técnicos · no espaço Unidades", "Administrador". */
 export function descreverOrigem(o: OrigemAcesso): string {
   if (o.tipo === "gestor") return "Administrador (vê tudo)";
+  if (o.tipo === "aberta") return `Aberta para toda a Gestão (${o.recurso === "space" ? "espaço" : "lista"} ${o.nome_recurso ?? ""})`.replace(" )", ")");
   const onde = o.recurso ? `${o.recurso === "list" ? "na lista" : o.recurso === "folder" ? "na pasta" : "no espaço"} ${o.nome_recurso ?? ""}`.trim() : "";
   return o.tipo === "equipe" ? `Equipe ${o.equipe ?? "?"} · ${onde}` : `Direto ${onde}`;
 }

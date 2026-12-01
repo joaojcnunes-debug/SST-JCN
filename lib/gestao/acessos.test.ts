@@ -57,6 +57,15 @@ test("índice dá nome e caminho; chave vai e volta", () => {
   assert.deepEqual(lerChave("folder:abc:1"), { tipo: "folder", id: "abc:1" });
 });
 
+test("v383: origem aberta sempre vale e se descreve", () => {
+  const r = origensComEfeito([
+    { tipo: "equipe", equipe: "T", recurso: "list", nome_recurso: "Q1", nivel: "edit_all" },
+    { tipo: "aberta", recurso: "space", nome_recurso: "Unidades", nivel: "view_all" },
+  ]);
+  assert.deepEqual(r.map((o) => o.efeito), ["vale", "vale"]);
+  assert.equal(descreverOrigem(r[1]), "Aberta para toda a Gestão (espaço Unidades)");
+});
+
 test("origem que manda: a lista vale mais que o espaço; restritivo é teto; gestor vale", () => {
   const r = origensComEfeito([
     { tipo: "equipe", equipe: "Serra", recurso: "list", nome_recurso: "Teresópolis", nivel: "comment" },

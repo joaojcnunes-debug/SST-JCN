@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-aberta-motivo-opcional",
+    data: "2026-12-01",
+    tipo: "melhoria",
+    titulo: "Gestão: lista ou espaço aberto para toda a Gestão, e motivo opcional nos acessos",
+    texto:
+      "No Compartilhar da lista ou do espaço, a seção Quem pode ver deixa a lista privada (só quem recebeu acesso) ou aberta " +
+      "para toda a Gestão como Leitor, Comentarista ou Editor. Quem tem acesso maior por equipe continua com o maior, e o " +
+      "espaço aberto vale para todas as listas dele. A lista aberta mostra o selo no topo. Nas mudanças de acesso, o motivo " +
+      "agora é opcional (com sugestões); sem motivo, o histórico registra \"sem motivo informado\".",
+    onde: "Gestão › Compartilhar (lista e espaço) · Membros e acessos",
+    versoes: ["0.3.354"],
+  },
+  {
     id: "gestao-entrada-saida-pessoas",
     data: "2026-12-01",
     tipo: "novidade",
