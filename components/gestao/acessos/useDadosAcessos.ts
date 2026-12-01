@@ -31,12 +31,14 @@ export function useDadosAcessos(ativo: boolean) {
   const membrosAtivos = useMemo(() => new Set(membros.filter((m) => m.ativo).map((m) => m.usuario_email.toLowerCase())), [membros]);
   /** Papel no roster de quem está ATIVO (owner/admin/membro). */
   const papelPorEmail = useMemo(() => new Map(membros.filter((m) => m.ativo).map((m) => [m.usuario_email.toLowerCase(), m.papel])), [membros]);
+  /** 0.3.353: unidades de quem está ativo na Gestão ([] = todas) — copiar acesso e perfis. */
+  const unidadesPorEmail = useMemo(() => new Map(membros.filter((m) => m.ativo).map((m) => [m.usuario_email.toLowerCase(), m.unidades ?? []])), [membros]);
 
   /** Nome e caminho de um grant; recurso apagado aparece com o id. */
   const recursoDe = (tipo: string | null | undefined, id: string | null | undefined) =>
     (tipo && id ? indice.get(chaveRecurso(tipo as "space" | "folder" | "list", id)) : undefined) ?? { nome: id ?? "?", caminho: id ?? "?", tipo: (tipo ?? "list") as "list" };
 
-  return { arvore, indice, acessos, usuarios, equipes, equipeMembros, nomePorEmail, perfilPorEmail, nomeEquipe, membrosAtivos, papelPorEmail, recursoDe };
+  return { arvore, indice, acessos, usuarios, equipes, equipeMembros, nomePorEmail, perfilPorEmail, nomeEquipe, membrosAtivos, papelPorEmail, unidadesPorEmail, recursoDe };
 }
 
 export type DadosAcessos = ReturnType<typeof useDadosAcessos>;

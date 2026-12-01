@@ -1,16 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Loader2, MapPin, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { BadgeCheck, Copy, Loader2, MapPin, Trash2, UserMinus, UserPlus } from "lucide-react";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
 import { useAcessosEfetivos } from "@/lib/hooks/useGestaoAcesso";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { chaveRecurso, descreverOrigem, origensComEfeito, type NoEspaco, type TipoRecurso } from "@/lib/gestao/acessos";
+import { chaveRecurso, descreverOrigem, origensComEfeito, type NoEspaco } from "@/lib/gestao/acessos";
 import { rotuloNivel, nivelVeTodas } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 import BuscaUnica, { type OpcaoBusca } from "./BuscaUnica";
 import TirarDaListaDialog, { type AlvoTirar } from "./TirarDaListaDialog";
+import TirarDaGestaoDialog from "./TirarDaGestaoDialog";
+import MontarAcessoDialog from "./MontarAcessoDialog";
 import type { DadosAcessos } from "./useDadosAcessos";
 import type { Passo } from "./useGravarAcessos";
 
@@ -98,45 +98,10 @@ export default function AbaEfetivo({
   // pelo perfil, então não há o que tirar aqui.
   const papel = email ? d.papelPorEmail.get(email.toLowerCase()) : undefined;
   const podeTirarDaGestao = !!email && !!papel && d.perfilPorEmail.get(email.toLowerCase()) !== "Admin";
-  const responsavelEm = useQuery({
-    queryKey: ["gestao-acessos", "responsavel-em", email],
-    enabled: podeTirarDaGestao,
-    queryFn: async () => {
-      const sb = createSupabaseBrowserClient();
-      const { count, error } = await sb
-        .from("gestao_tarefa_vinculados")
-        .select("id", { count: "exact", head: true })
-        .eq("usuario_email", email.toLowerCase())
-        .eq("tipo", "responsavel");
-      if (error) throw error;
-      return count ?? 0;
-    },
-  });
-
-  async function tirarDaGestao() {
-    if (!podeTirarDaGestao || !papel) return;
-    const k = email.toLowerCase();
-    const nome = d.nomePorEmail.get(k) ?? email;
-    const equipes = d.equipeMembros.filter((m) => m.usuario_email.toLowerCase() === k).map((m) => m.id_equipe);
-    const diretos = d.acessos.filter(
-      (a) => !a.id_equipe && (a.usuario_email ?? "").toLowerCase() === k && a.recurso_tipo && a.recurso_tipo !== "task" && a.recurso_id,
-    );
-    const nTarefas = responsavelEm.data ?? 0;
-    const motivo = await pedirMotivo(
-      "Tirar da Gestão",
-      `${nome} deixa de ver a Gestão: sai de ${equipes.length} equipe(s)` +
-        (equipes.length ? ` (${equipes.map((i) => d.nomeEquipe.get(i) ?? "?").join(", ")})` : "") +
-        ` e perde ${diretos.length} acesso(s) direto(s). A conta do painel continua.` +
-        (nTarefas ? ` Atenção: é responsável em ${nTarefas} tarefa(s), que continuam no nome dela — para deixá-las sem dono, tire-a em cada tarefa.` : ""),
-    );
-    if (!motivo) return;
-    const passos: Passo[] = [
-      ...diretos.map((a) => ({ op: "pessoa" as const, email, tipo: a.recurso_tipo as TipoRecurso, id: a.recurso_id!, nivel: null })),
-      ...equipes.map((id_equipe) => ({ op: "sair_equipe" as const, id_equipe, email })),
-      { op: "membro", email, papel, ativo: false },
-    ];
-    if (await executar(passos, motivo, `${nome} saiu da Gestão`)) setEmail("");
-  }
+  // 0.3.353 (Etapa 3): tirar da Gestão em janela própria (passa as tarefas abertas), aplicar perfil e copiar acesso.
+  const [tirandoDaGestao, setTirandoDaGestao] = useState<string | null>(null);
+  const [montar, setMontar] = useState<"perfil" | "copiar" | null>(null);
+  const podeMontar = !!email && d.perfilPorEmail.get(email.toLowerCase()) !== "Admin";
 
   async function confirmarTirar(passos: Passo[], resumo: string) {
     setTirar(null);
@@ -164,8 +129,18 @@ export default function AbaEfetivo({
                 </select>
               }
             />
+            {podeMontar && (
+              <>
+                <button type="button" disabled={gravando} onClick={() => setMontar("perfil")} className="inline-flex items-center gap-1 rounded-md border border-marca-primary px-2.5 py-1.5 text-sm font-medium text-marca-primary hover:bg-marca-light disabled:opacity-50">
+                  <BadgeCheck className="size-4" /> Aplicar perfil
+                </button>
+                <button type="button" disabled={gravando} onClick={() => setMontar("copiar")} className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                  <Copy className="size-4" /> Copiar acesso de…
+                </button>
+              </>
+            )}
             {podeTirarDaGestao && (
-              <button type="button" disabled={gravando} onClick={tirarDaGestao} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">
+              <button type="button" disabled={gravando} onClick={() => setTirandoDaGestao(email)} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">
                 <UserMinus className="size-4" /> Tirar da Gestão
               </button>
             )}
@@ -247,6 +222,10 @@ export default function AbaEfetivo({
         <p className="text-[11px] text-gray-400">Lista pessoal (Meu Quadro): o acesso é do dono e do supervisor da equipe dele.</p>
       )}
       <TirarDaListaDialog d={d} alvo={tirar} onClose={() => setTirar(null)} onConfirmar={confirmarTirar} />
+      <TirarDaGestaoDialog d={d} email={tirandoDaGestao} onClose={() => setTirandoDaGestao(null)} onFeito={() => setEmail("")} pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />
+      {montar && email && (
+        <MontarAcessoDialog d={d} alvo={email} modo={montar} onClose={() => setMontar(null)} pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />
+      )}
     </div>
   );
 }
