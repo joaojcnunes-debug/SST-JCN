@@ -15,7 +15,9 @@ export type Passo =
   | { op: "equipe"; id_equipe: string; tipo: TipoRecurso; id: string; nivel: GestaoNivel | null }
   | { op: "entrar_equipe"; id_equipe: string; email: string; papel: "membro" | "supervisor" }
   | { op: "sair_equipe"; id_equipe: string; email: string }
-  | { op: "nivel_membro"; id_equipe: string; email: string; nivel: GestaoNivel };
+  | { op: "nivel_membro"; id_equipe: string; email: string; nivel: GestaoNivel }
+  // 0.3.353 (Etapa 3): unidades da pessoa (perfil de acesso, copiar acesso); null/[] = todas.
+  | { op: "unidades"; email: string; unidades: string[] | null };
 
 /**
  * Executa uma lista de passos de acesso pelas mesmas RPCs logadas de sempre
@@ -47,6 +49,8 @@ export function useGravarAcessos() {
                 ? await sb.rpc("gestao_equipe_alterar_acesso", { p_id_equipe: p.id_equipe, p_recurso_tipo: p.tipo, p_recurso_id: p.id, p_nivel: p.nivel, p_motivo: motivo })
                 : p.op === "entrar_equipe"
                   ? await sb.rpc("gestao_equipe_definir_membro", { p_id_equipe: p.id_equipe, p_email: p.email, p_papel: p.papel, p_ativo: true })
+                  : p.op === "unidades"
+                    ? await sb.rpc("gestao_definir_unidades", { p_alvo: p.email, p_unidades: p.unidades ?? [], p_motivo: motivo })
                   : p.op === "nivel_membro"
                     // v366: o nível agora é de cada funcionário na equipe
                     ? await sb.rpc("gestao_equipe_definir_nivel", { p_id_equipe: p.id_equipe, p_email: p.email, p_nivel: p.nivel, p_motivo: motivo })

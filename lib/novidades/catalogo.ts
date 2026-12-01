@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-entrada-saida-pessoas",
+    data: "2026-12-01",
+    tipo: "novidade",
+    titulo: "Gestão: perfis de acesso, copiar acesso de outra pessoa e passar as tarefas de quem sai",
+    texto:
+      "Em Membros e acessos, a nova aba Perfis guarda modelos de acesso com nome (por exemplo, \"Técnico Teresópolis\": as " +
+      "equipes com o papel em cada uma e as unidades). Na aba Por pessoa, quem chega recebe um perfil em 1 clique (com " +
+      "sugestão pelo cargo) ou copia o acesso de outra pessoa, sempre com a prévia do que entra e do que muda. Ao tirar alguém " +
+      "da Gestão, a janela mostra as tarefas abertas dela e o gestor escolhe para quem passar as que ela era responsável (ou " +
+      "deixa sem responsável); as concluídas ficam no nome dela.",
+    onde: "Gestão › Membros e acessos › Perfis e Por pessoa",
+    versoes: ["0.3.353"],
+  },
+  {
     id: "gestao-papeis-de-acesso",
     data: "2026-12-01",
     tipo: "melhoria",

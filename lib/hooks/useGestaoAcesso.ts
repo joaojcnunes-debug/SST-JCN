@@ -106,11 +106,12 @@ export function useUsuariosParaMembro() {
       const sb = createSupabaseBrowserClient();
       const { data, error } = await sb
         .from("usuarios")
-        .select("email, nome, perfil")
+        .select("email, nome, perfil, cargo, funcao")
         .neq("perfil", "Cliente")
         .order("nome", { ascending: true });
       if (error) throw error;
-      return (data ?? []) as unknown as { email: string; nome: string; perfil: string }[];
+      // 0.3.353: cargo e função entram para sugerir o perfil de acesso (Etapa 3 de Membros e acessos).
+      return (data ?? []) as unknown as { email: string; nome: string; perfil: string; cargo?: string | null; funcao?: string | null }[];
     },
   });
 }
@@ -427,6 +428,89 @@ export function useLogAcessos(limite = 300, enabled = true) {
         .limit(limite);
       if (error) throw error;
       return (data ?? []) as unknown as LogAcesso[];
+    },
+  });
+}
+
+// ── Etapa 3 de Membros e acessos (0.3.353, banco v382): perfis de acesso e tarefas de quem sai ─────────────────
+
+/** Perfis de acesso (RLS: só gestor). */
+export function usePerfisAcesso(enabled = true) {
+  return useQuery({
+    queryKey: ["gestao-acessos", "perfis"],
+    enabled,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb.from("gestao_perfis_acesso" as never).select("*").order("nome");
+      if (error) throw error;
+      const { normalizarPerfil } = await import("@/lib/gestao/perfis");
+      return ((data ?? []) as Record<string, unknown>[]).map(normalizarPerfil);
+    },
+  });
+}
+
+export function useSalvarPerfil() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: import("@/lib/gestao/perfis").PerfilAcesso | Omit<import("@/lib/gestao/perfis").PerfilAcesso, "id">) => {
+      const sb = createSupabaseBrowserClient();
+      const linha = {
+        nome: p.nome.trim(),
+        descricao: p.descricao?.trim() || null,
+        equipes: p.equipes,
+        unidades: p.unidades,
+        cargos: p.cargos.map((c) => c.trim()).filter(Boolean),
+        atualizado_em: new Date().toISOString(),
+      };
+      if ("id" in p && p.id) {
+        const { error } = await sb.from("gestao_perfis_acesso" as never).update(linha as never).eq("id", p.id);
+        if (error) throw error;
+        return p.id;
+      }
+      const { data, error } = await sb.from("gestao_perfis_acesso" as never).insert(linha as never).select("id").single();
+      if (error) throw error;
+      return (data as { id: string }).id;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["gestao-acessos", "perfis"] }),
+    onError: (e: unknown) => toast.error(/duplicate|unique/i.test(String((e as { message?: string })?.message)) ? "Já existe um perfil com esse nome." : mensagemErro(e, "Não foi possível salvar o perfil.")),
+  });
+}
+
+export function useExcluirPerfil() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const sb = createSupabaseBrowserClient();
+      const { error } = await sb.from("gestao_perfis_acesso" as never).delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["gestao-acessos", "perfis"] }),
+    onError: (e: unknown) => toast.error(mensagemErro(e, "Não foi possível excluir o perfil.")),
+  });
+}
+
+/** Tarefas ABERTAS (status que não é do tipo concluído) em que a pessoa é responsável ou seguidora. */
+export function useTarefasAbertasDe(email: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["gestao-acessos", "tarefas-abertas", email?.toLowerCase() ?? null],
+    enabled: enabled && !!email,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb
+        .from("gestao_tarefa_vinculados")
+        .select("tipo, gestao_tarefas!inner(id_quadro, status)")
+        .eq("usuario_email", email!.toLowerCase());
+      if (error) throw error;
+      const linhas = (data ?? []) as unknown as { tipo: string; gestao_tarefas: { id_quadro: string; status: string } }[];
+      const quadros = [...new Set(linhas.map((l) => l.gestao_tarefas.id_quadro))];
+      const concluido = new Set<string>();
+      if (quadros.length) {
+        const { data: st, error: e2 } = await sb.from("gestao_status").select("id_quadro, slug, tipo").in("id_quadro", quadros);
+        if (e2) throw e2;
+        for (const s of (st ?? []) as { id_quadro: string; slug: string; tipo: string | null }[]) if (s.tipo === "concluido") concluido.add(`${s.id_quadro}|${s.slug}`);
+      }
+      const abertas = linhas.filter((l) => !concluido.has(`${l.gestao_tarefas.id_quadro}|${l.gestao_tarefas.status}`));
+      return { responsavel: abertas.filter((l) => l.tipo === "responsavel").length, seguidor: abertas.filter((l) => l.tipo === "seguidor").length };
     },
   });
 }

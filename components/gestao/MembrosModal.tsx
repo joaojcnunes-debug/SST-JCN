@@ -1,23 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { History, ShieldCheck, UserSearch, Users } from "lucide-react";
+import { BadgeCheck, History, ShieldCheck, UserSearch, Users } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import EquipesTab from "@/components/gestao/EquipesTab";
 import { LegendaNiveis } from "@/components/gestao/SeletorNivel";
 import AbaEfetivo from "@/components/gestao/acessos/AbaEfetivo";
 import AbaHistorico from "@/components/gestao/acessos/AbaHistorico";
+import AbaPerfis from "@/components/gestao/acessos/AbaPerfis";
 import { useMotivo } from "@/components/gestao/acessos/MotivoDialog";
 import { useDadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import { useGravarAcessos } from "@/components/gestao/acessos/useGravarAcessos";
 import { chaveRecurso } from "@/lib/gestao/acessos";
 import { cn } from "@/lib/utils";
 
-type Aba = "equipes" | "por_pessoa" | "historico";
+type Aba = "equipes" | "por_pessoa" | "perfis" | "historico";
 
 const ABAS: { id: Aba; label: string; icon: typeof Users }[] = [
   { id: "equipes", label: "Equipes", icon: Users },
   { id: "por_pessoa", label: "Por pessoa", icon: UserSearch },
+  // 0.3.353 (Etapa 3): perfis de acesso por função.
+  { id: "perfis", label: "Perfis", icon: BadgeCheck },
   { id: "historico", label: "Histórico", icon: History },
 ];
 
@@ -84,6 +87,7 @@ export default function MembrosModal({
           />
         )}
         {aba === "por_pessoa" && <AbaEfetivo d={d} modo="pessoa" pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />}
+        {aba === "perfis" && <AbaPerfis d={d} />}
         {aba === "historico" && <AbaHistorico d={d} />}
 
         <p className="flex items-center gap-1 text-[11px] text-gray-400">
