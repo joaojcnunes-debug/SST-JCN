@@ -46,6 +46,7 @@ export default function AbaEfetivo({
   d,
   modo,
   quadroInicial,
+  quadroFixo,
   onDarAcesso,
   pedirMotivo,
   executar,
@@ -54,6 +55,8 @@ export default function AbaEfetivo({
   d: DadosAcessos;
   modo: "pessoa" | "lista";
   quadroInicial?: string | null;
+  /** 0.3.351: modo lista dentro do Compartilhar da própria lista — sem a busca de lista. */
+  quadroFixo?: boolean;
   /** Só no modo lista (desde a v0.3.910 o modal não usa mais o modo lista). */
   onDarAcesso?: (idQuadro: string) => void;
   pedirMotivo: (titulo: string, resumo?: string) => Promise<string | null>;
@@ -167,7 +170,7 @@ export default function AbaEfetivo({
               </button>
             )}
           </>
-        ) : (
+        ) : quadroFixo ? null : (
           <>
             <BuscaUnica opcoes={opcoesLista} value={quadro} onChange={setQuadro} placeholder="Buscar lista pelo nome, pasta ou espaço…" />
             {quadro && onDarAcesso && (

@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-compartilhar-na-lista",
+    data: "2026-12-01",
+    tipo: "melhoria",
+    titulo: "Gestão: Compartilhar a partir da lista, da pasta e do espaço, e os membros no topo da lista",
+    texto:
+      "O botão Compartilhar da lista agora mostra quem tem acesso e de onde vem: a equipe dada na própria lista ou herdada " +
+      "da pasta ou do espaço, com as pessoas de cada equipe e o nível delas. Dali mesmo dá para dar acesso a uma equipe e pôr " +
+      "uma pessoa numa equipe que já tem acesso, e ver, pessoa por pessoa, o acesso que vale de fato. Espaços e pastas ganharam " +
+      "o mesmo botão na barra lateral, com as listas que recebem o acesso. No topo da lista aparecem os membros dela, e na aba " +
+      "Equipes cada acesso de espaço ou pasta diz para quais listas ele vale.",
+    onde: "Gestão › lista (Compartilhar e membros no topo) · barra lateral (espaço e pasta) · Membros e acessos › Equipes",
+    versoes: ["0.3.351"],
+  },
+  {
     id: "gestao-produtos-formularios-sempre",
     data: "2026-12-01",
     tipo: "correcao",

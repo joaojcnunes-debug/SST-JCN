@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  cadeiaDoRecurso,
+  equipesDoRecurso,
+  listasCobertas,
+  rotuloHeranca,
   chaveRecurso,
   descreverOrigem,
   ehGrupoSemEspaco,
@@ -79,4 +83,38 @@ test("copiar acessos: só os diretos da origem, sem restritivo/tarefa/equipe, pu
     p.map((x) => `${x.alvo} ${x.tipo}:${x.id} ${x.nivel}`),
     ["bia@x.com space:E1 view_all", "caio@x.com space:E1 view_all", "caio@x.com list:Q3 edit"],
   );
+});
+
+// ── 0.3.351: Compartilhar a partir do recurso ────────────────────────────────────────────────────
+
+test("cadeia do recurso: lista › pasta › espaço; lista solta só com o espaço; desconhecido fica sozinho", () => {
+  const arv = montarArvore(espacos, pastas, listas);
+  assert.deepEqual(cadeiaDoRecurso(arv, "list", "Q1").map((r) => `${r.tipo}:${r.id}`), ["list:Q1", "folder:P1", "space:E1"]);
+  assert.deepEqual(cadeiaDoRecurso(arv, "list", "Q2").map((r) => `${r.tipo}:${r.id}`), ["list:Q2", "space:E1"]);
+  assert.deepEqual(cadeiaDoRecurso(arv, "list", "Q4").map((r) => `${r.tipo}:${r.id}`), ["list:Q4"], "lista sem espaço");
+  assert.deepEqual(cadeiaDoRecurso(arv, "folder", "P1").map((r) => r.id), ["P1", "E1"]);
+  assert.deepEqual(cadeiaDoRecurso(arv, "list", "Q5").map((r) => r.id), ["Q5"], "Meu Quadro não está na árvore");
+});
+
+test("listas cobertas: o espaço cobre as soltas e as das pastas", () => {
+  const arv = montarArvore(espacos, pastas, listas);
+  assert.deepEqual(listasCobertas(arv, "space", "E1").map((l) => l.id).sort(), ["Q1", "Q2"]);
+  assert.deepEqual(listasCobertas(arv, "folder", "P1").map((l) => l.id), ["Q1"]);
+  assert.deepEqual(listasCobertas(arv, "list", "Q3").map((l) => l.id), ["Q3"]);
+});
+
+test("equipes do recurso: aqui e herdadas, a mais específica vence, restritivo e pessoa ficam de fora", () => {
+  const arv = montarArvore(espacos, pastas, listas);
+  const grants = [
+    { id: "g1", id_equipe: "T1", recurso_tipo: "space", recurso_id: "E1" },
+    { id: "g2", id_equipe: "T2", recurso_tipo: "list", recurso_id: "Q1" },
+    { id: "g3", id_equipe: "T1", recurso_tipo: "list", recurso_id: "Q1" },
+    { id: "g4", id_equipe: "T3", recurso_tipo: "folder", recurso_id: "P1", restritivo: true },
+    { id: "g5", id_equipe: null, recurso_tipo: "list", recurso_id: "Q1" },
+    { id: "g6", id_equipe: "T4", recurso_tipo: "space", recurso_id: "E2" },
+  ];
+  const r = equipesDoRecurso(arv, "list", "Q1", grants);
+  assert.deepEqual(r.map((x) => [x.id_equipe, x.aqui, x.grant.id]), [["T2", true, "g2"], ["T1", true, "g3"]]);
+  const r2 = equipesDoRecurso(arv, "list", "Q2", grants);
+  assert.deepEqual(r2.map((x) => [x.id_equipe, x.aqui, rotuloHeranca(x.de)]), [["T1", false, "herdado do espaço Unidades"]]);
 });
