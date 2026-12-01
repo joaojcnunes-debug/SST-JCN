@@ -52,7 +52,8 @@ export default function EquipesTab({
   const [novas, setNovas] = useState<string[]>([]);
   const [novoPapel, setNovoPapel] = useState<PapelEquipe>("membro");
   // nível de quem entra na equipe (cada um pode ser mudado depois, na linha da pessoa)
-  const [novoNivelMembro, setNovoNivelMembro] = useState<GestaoNivel | "">("full");
+  // v381 (0.3.352): quem entra começa como Editor de todas as tarefas (o Gestor da lista também configura a lista).
+  const [novoNivelMembro, setNovoNivelMembro] = useState<GestaoNivel | "">("edit_all");
   const [recursos, setRecursos] = useState<Set<string>>(() => new Set(recursosIniciais ?? []));
   const listaDoCompartilhar = recursosIniciais?.length ? d.recursoDe("list", lerChave(recursosIniciais[0]).id).caminho : null;
 

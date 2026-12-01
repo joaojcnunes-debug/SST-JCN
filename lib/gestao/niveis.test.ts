@@ -7,14 +7,17 @@ import {
   nivelPodeComentar,
   nivelPodeEditar,
   nivelPodeVer,
+  nivelPodeConfigurar,
   nivelVeTodas,
+  nivelDoPapel,
+  papelDoNivel,
   rotuloNivel,
   type AcaoNivel,
   type AlcanceNivel,
 } from "./niveis";
 
 test("níveis antigos mantêm o significado do banco (full edita e vê todas; edit vê só as dele)", () => {
-  assert.deepEqual(eixosDoNivel("full"), { alcance: "todas", acao: "editar" });
+  assert.deepEqual(eixosDoNivel("full"), { alcance: "todas", acao: "gerir" });
   assert.deepEqual(eixosDoNivel("edit"), { alcance: "proprias", acao: "editar" });
   assert.deepEqual(eixosDoNivel("view"), { alcance: "proprias", acao: "ver" });
   assert.deepEqual(eixosDoNivel("comment"), { alcance: "proprias", acao: "comentar" });
@@ -30,7 +33,26 @@ test("os dois eixos cobrem as 6 combinações, cada uma num nível só", () => {
     }
   }
   assert.equal(vistos.size, 6);
-  assert.deepEqual([...vistos].sort(), [...NIVEIS_ORDENADOS].sort());
+  // v381: e o Gestor da lista (gerir), que só existe vendo todas.
+  assert.equal(nivelDosEixos("todas", "gerir"), "full");
+  assert.equal(nivelDosEixos("proprias", "gerir"), "full");
+  assert.deepEqual([...vistos, "full"].sort(), [...NIVEIS_ORDENADOS].sort());
+});
+
+test("v381: papéis com nome e a chave só as próprias", () => {
+  assert.equal(nivelDoPapel("editor", false), "edit_all");
+  assert.equal(nivelDoPapel("editor", true), "edit");
+  assert.equal(nivelDoPapel("leitor", false), "view_all");
+  assert.equal(nivelDoPapel("comentarista", true), "comment");
+  assert.equal(nivelDoPapel("gestor", true), "full", "Gestor da lista sempre vê todas");
+  assert.equal(papelDoNivel("edit_all"), "editor");
+  assert.equal(papelDoNivel("full"), "gestor");
+  assert.equal(nivelVeTodas("edit_all"), true);
+  assert.equal(nivelPodeEditar("edit_all"), true);
+  assert.equal(nivelPodeConfigurar("edit_all"), false, "Editor de todas não configura a lista");
+  assert.equal(nivelPodeConfigurar("full"), true);
+  assert.equal(nivelPodeEditar("full"), true);
+  assert.equal(nivelPodeComentar("full"), true);
 });
 
 test("capacidades: view_all vê tudo mas não comenta nem edita; comment_all comenta", () => {
@@ -46,6 +68,7 @@ test("capacidades: view_all vê tudo mas não comenta nem edita; comment_all com
 });
 
 test("rótulo curto diz o alcance e a ação", () => {
-  assert.equal(rotuloNivel("full"), "Todas as tarefas · ver e editar");
-  assert.equal(rotuloNivel("view"), "Só as próprias · só ver");
+  assert.equal(rotuloNivel("full"), "Gestor da lista");
+  assert.equal(rotuloNivel("edit_all"), "Editor · todas as tarefas");
+  assert.equal(rotuloNivel("view"), "Leitor · só as próprias");
 });
