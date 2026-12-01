@@ -43,7 +43,7 @@ export default function CompartilharModal({
   const [novaEquipe, setNovaEquipe] = useState("");
   const [pessoa, setPessoa] = useState("");
   const [equipeDaPessoa, setEquipeDaPessoa] = useState("");
-  const [nivelPessoa, setNivelPessoa] = useState<GestaoNivel>("full");
+  const [nivelPessoa, setNivelPessoa] = useState<GestaoNivel>("edit_all");
 
   const tipo = recurso?.tipo ?? "list";
   const id = recurso?.id ?? "";

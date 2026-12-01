@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-papeis-de-acesso",
+    data: "2026-12-01",
+    tipo: "melhoria",
+    titulo: "Gestão: papéis de acesso com nome — Leitor, Comentarista, Editor e Gestor da lista",
+    texto:
+      "O nível de acesso agora é um papel: Leitor (só vê), Comentarista (vê e comenta), Editor (cria, edita, move e exclui " +
+      "tarefas) e Gestor da lista (tudo do Editor e configura a lista). Ao lado, a chave \"só as próprias\" faz a pessoa ver " +
+      "só as tarefas em que está. Em Membros e acessos, \"O que cada papel pode fazer\" abre a tabela de permissões. Status, " +
+      "campos personalizados, automações e a ordem das colunas passaram a ser só do Gestor da lista. Quem tinha o nível " +
+      "máximo virou Gestor da lista e não perdeu nada; quem entra numa equipe começa como Editor.",
+    onde: "Gestão › Membros e acessos · Compartilhar · Configurar",
+    versoes: ["0.3.352"],
+  },
+  {
     id: "gestao-compartilhar-na-lista",
     data: "2026-12-01",
     tipo: "melhoria",

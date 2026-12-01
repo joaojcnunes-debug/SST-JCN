@@ -557,7 +557,8 @@ export default function GestaoChabraPage() {
   }, [statuses, items, quadro]);
   // Só as colunas gravadas no banco mudam de lugar (não as de status órfão nem as padrão enquanto carrega), e só no
   // quadro agrupado por status, para quem pode editar a lista.
-  const podeMoverColunas = podeEditar && quadroAgrupar === "status" && statusList.length > 0;
+  // v381 (0.3.352): mover coluna grava a ordem dos status = configurar a lista (Gestor da lista).
+  const podeMoverColunas = podeEditar && podeConfigurarAvancado && quadroAgrupar === "status" && statusList.length > 0;
   const colunaReal = (slug: string) => statusList.some((s) => s.slug === slug);
 
   // Grupos do Quadro: por status (default) ou por responsável/prioridade/etiqueta.
@@ -1089,8 +1090,13 @@ export default function GestaoChabraPage() {
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setConfigOpen(false)} />
                   <div className="absolute right-0 z-40 mt-1 w-44 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                    <button type="button" onClick={() => { setConfigOpen(false); setManagerOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><SlidersHorizontal className="size-4 text-gray-400" /> Status</button>
-                    <button type="button" onClick={() => { setConfigOpen(false); setCamposOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tags className="size-4 text-gray-400" /> Campos personalizados</button>
+                    {/* v381 (0.3.352): Status e Campos personalizados são do Gestor da lista (o banco também exige). */}
+                    {podeConfigurarAvancado && (
+                      <button type="button" onClick={() => { setConfigOpen(false); setManagerOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><SlidersHorizontal className="size-4 text-gray-400" /> Status</button>
+                    )}
+                    {podeConfigurarAvancado && (
+                      <button type="button" onClick={() => { setConfigOpen(false); setCamposOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tags className="size-4 text-gray-400" /> Campos personalizados</button>
+                    )}
                     <button type="button" onClick={() => { setConfigOpen(false); setEtiquetasOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tag className="size-4 text-gray-400" /> Etiquetas</button>
                     {podeConfigurarAvancado && (
                       <button type="button" onClick={() => { setConfigOpen(false); setAutoOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Zap className="size-4 text-gray-400" /> Automações</button>
