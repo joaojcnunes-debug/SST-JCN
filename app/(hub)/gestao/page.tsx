@@ -56,11 +56,12 @@ import EtiquetasManagerModal from "@/components/gestao/EtiquetasManagerModal";
 import FormulariosManagerModal from "@/components/gestao/FormulariosManagerModal";
 import ModelosManagerModal from "@/components/gestao/ModelosManagerModal";
 import CalendarioModal from "@/components/gestao/CalendarioModal";
-import MembrosModal from "@/components/gestao/MembrosModal";
+import MembrosModal, { type AbaMembros } from "@/components/gestao/MembrosModal";
+import PedirAcessoDialog from "@/components/gestao/acessos/PedirAcessoDialog";
 import CompartilharModal from "@/components/gestao/acessos/CompartilharModal";
 import MembrosDaLista from "@/components/gestao/acessos/MembrosDaLista";
 import type { TipoRecurso } from "@/lib/gestao/acessos";
-import { useMeuPapelGestao, useMeuNivel, nivelPodeEditar, nivelPodeComentar, nivelVeTodas, useColaboradores, useEquipes, useEquipeMembros } from "@/lib/hooks/useGestaoAcesso";
+import { useMeuPapelGestao, useMeuNivel, nivelPodeEditar, nivelPodeComentar, nivelVeTodas, useColaboradores, useEquipes, useEquipeMembros, usePedidosAcesso } from "@/lib/hooks/useGestaoAcesso";
 import ColaboradoresView from "@/components/gestao/ColaboradoresView";
 import TarefaCard from "@/components/gestao/TarefaCard";
 import FiltrosPanel from "@/components/gestao/FiltrosPanel";
@@ -221,6 +222,13 @@ export default function GestaoChabraPage() {
   const [modelosOpen, setModelosOpen] = useState(false);
   const [calendarioOpen, setCalendarioOpen] = useState(false);
   const [membrosOpen, setMembrosOpen] = useState(false);
+  // 0.3.355 (Etapa 4b de Membros e acessos): pedir acesso, aba inicial do modal e o link de lista sem acesso.
+  const [membrosAba, setMembrosAba] = useState<AbaMembros | undefined>(undefined);
+  const [pedirAcesso, setPedirAcesso] = useState<{ idQuadro: string | null } | null>(null);
+  const [quadroDoLink, setQuadroDoLink] = useState<string | null>(null);
+  // 0.3.355 (Etapa 4b): pedidos esperando o gestor; e o link para uma lista que a pessoa não vê.
+  const pedidosPendentes = (usePedidosAcesso(souGestor).data ?? []).filter((p) => p.status === "pendente").length;
+  const linkSemAcesso = !!quadroDoLink && !souGestor && !!meuPapelGestao && !loadingQuadros && !quadros.some((q) => q.id_quadro === quadroDoLink);
   // v361: Lixeira (cartões e listas excluídos, 180 dias).
   const [lixeiraOpen, setLixeiraOpen] = useState(false);
   // v363: Produtos (só gestor).
@@ -334,7 +342,7 @@ export default function GestaoChabraPage() {
     const q = params.get("quadro");
     if (!tarefa && !q) return;
     setMeuEspacoView(false);
-    if (q) setQuadroId(q);
+    if (q) { setQuadroId(q); setQuadroDoLink(q); }
     tarefaDoLink.current = tarefa;
     params.delete("tarefa");
     params.delete("quadro");
@@ -832,7 +840,7 @@ export default function GestaoChabraPage() {
       </Link>
       <div className="flex-1 overflow-y-auto px-2 py-2">
         <p className="mb-1 px-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/30">Espaços</p>
-        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosOpen(true); aoNavegar(); } : undefined} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
+        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosAba(undefined); setMembrosOpen(true); aoNavegar(); } : undefined} onPedirAcesso={meuPapelGestao && !souGestor ? () => { setPedirAcesso({ idQuadro: null }); aoNavegar(); } : undefined} pedidosPendentes={pedidosPendentes} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
       </div>
       <div className="space-y-0.5 border-t border-white/[0.09] p-2">
         {user?.perfil === "Admin" && (
@@ -979,7 +987,7 @@ export default function GestaoChabraPage() {
               tarefas={minhas}
               quadros={quadros}
               statusMap={statusGlobalMap}
-              onAbrirNotif={(n) => { if (!n.lida) marcarLida.mutate({ id: n.id }); if (n.tipo === "comercial") { router.push("/comercial"); return; } if (n.id_quadro) setQuadroId(n.id_quadro); setInboxView(false); const t = n.id_tarefa ? minhasTodas.find((x) => x.id_tarefa === n.id_tarefa) : undefined; if (t) { setEditando(t); setModalOpen(true); } }}
+              onAbrirNotif={(n) => { if (!n.lida) marcarLida.mutate({ id: n.id }); if (n.tipo === "comercial") { router.push("/comercial"); return; } if (n.tipo === "pedido_acesso" && souGestor) { setMembrosFoco(null); setMembrosAba("pedidos"); setMembrosOpen(true); return; } if (n.id_quadro) setQuadroId(n.id_quadro); setInboxView(false); const t = n.id_tarefa ? minhasTodas.find((x) => x.id_tarefa === n.id_tarefa) : undefined; if (t) { setEditando(t); setModalOpen(true); } }}
               onMarcarLida={(id) => marcarLida.mutate({ id })}
               onAbrirTarefa={(t) => { setQuadroId(t.id_quadro); setInboxView(false); setEditando(t); setModalOpen(true); }}
               onAbrirComentario={(c) => {
@@ -1537,7 +1545,15 @@ export default function GestaoChabraPage() {
         />
       )}
 
-      <MembrosModal open={membrosOpen} onClose={() => setMembrosOpen(false)} quadroFoco={membrosFoco} />
+      <MembrosModal open={membrosOpen} onClose={() => setMembrosOpen(false)} quadroFoco={membrosFoco} abaInicial={membrosAba} />
+      <PedirAcessoDialog open={!!pedirAcesso} onClose={() => setPedirAcesso(null)} idQuadroInicial={pedirAcesso?.idQuadro ?? null} />
+      {linkSemAcesso && (
+        <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[92vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-white px-4 py-3 text-sm shadow-lg print:hidden">
+          <span className="text-gray-700">Você não tem acesso à lista deste link.</span>
+          <button type="button" onClick={() => { setPedirAcesso({ idQuadro: quadroDoLink }); setQuadroDoLink(null); }} className="rounded-md bg-marca-primary px-3 py-1.5 font-semibold text-white hover:bg-marca-accent">Pedir acesso</button>
+          <button type="button" onClick={() => setQuadroDoLink(null)} className="rounded-md px-2 py-1.5 text-gray-500 hover:bg-gray-100">Fechar</button>
+        </div>
+      )}
       {souGestor && (
         <CompartilharModal
           open={!!compartilhar}

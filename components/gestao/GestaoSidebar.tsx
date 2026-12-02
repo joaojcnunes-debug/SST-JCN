@@ -4,7 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useUserStore } from "@/lib/store";
-import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow, KeyRound } from "lucide-react";
 import {
   useSalvarEspaco, useExcluirEspaco, useSalvarPasta, useExcluirPasta,
   useCriarQuadro, useRenomearQuadro, useExcluirQuadro, DIAS_LIXEIRA,
@@ -34,6 +34,8 @@ export default function GestaoSidebar({
   onLixeira,
   onProdutos,
   onCompartilhar,
+  onPedirAcesso,
+  pedidosPendentes = 0,
 }: {
   espacos: GestaoEspaco[];
   pastas: GestaoPasta[];
@@ -58,6 +60,10 @@ export default function GestaoSidebar({
   onProdutos?: () => void;
   /** 0.3.351: compartilhar um espaço ou pasta (só gestor). */
   onCompartilhar?: (tipo: "space" | "folder", id: string) => void;
+  /** 0.3.355 (Etapa 4b): quem não é gestor pede acesso a uma lista. */
+  onPedirAcesso?: () => void;
+  /** 0.3.355: pedidos de acesso esperando resposta (contador para o gestor). */
+  pedidosPendentes?: number;
 }) {
   // 11/11: página Automações — só a função T.I.
   // JCN: além da função TI (do Painel), o perfil Admin também vê o atalho Automações.
@@ -136,6 +142,12 @@ export default function GestaoSidebar({
       {onAcessos && (
         <button type="button" onClick={onAcessos} title="Membros e acessos da Gestão — quem vê cada quadro" className="mb-1 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-marca-accent">
           <ShieldCheck className="size-4" /> Membros e acessos
+          {pedidosPendentes > 0 && <span title={`${pedidosPendentes} pedido(s) de acesso esperando resposta`} className="ml-auto rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{pedidosPendentes}</span>}
+        </button>
+      )}
+      {onPedirAcesso && (
+        <button type="button" onClick={onPedirAcesso} title="Pedir acesso a uma lista que você não vê" className="mb-1 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-marca-accent">
+          <KeyRound className="size-4" /> Pedir acesso
         </button>
       )}
       {/* 11/11/2026: "Configuração" (abaixo de "Membros e acessos") abre um menu com Lixeira (todos) e Produtos (só

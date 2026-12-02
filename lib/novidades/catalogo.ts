@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-pedir-acesso",
+    data: "2026-12-02",
+    tipo: "novidade",
+    titulo: "Gestão: pedir acesso a uma lista",
+    texto:
+      "Quem não vê uma lista agora pode pedir acesso: o botão Pedir acesso, na barra lateral, mostra o nome das listas que a " +
+      "pessoa não vê (só o nome e o caminho), e quem abre o link de uma lista sem acesso também vê o botão. Os gestores da " +
+      "Gestão recebem o aviso e, em Membros e acessos › Pedidos, aprovam pondo a pessoa numa equipe com o papel escolhido (se " +
+      "a equipe ainda não acessa a lista, passa a acessar) ou recusam com uma resposta. Quem pediu é avisado nos dois casos.",
+    onde: "Gestão › barra lateral (Pedir acesso) · Membros e acessos › Pedidos",
+    versoes: ["0.3.355"],
+  },
+  {
     id: "gestao-aberta-motivo-opcional",
     data: "2026-12-01",
     tipo: "melhoria",

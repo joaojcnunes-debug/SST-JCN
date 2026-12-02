@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bell, UserPlus, ArrowRightLeft, MessageSquare, AtSign, Check, CheckCheck, CalendarClock, AlertTriangle, ShieldQuestion, X, ChevronDown, ChevronRight } from "lucide-react";
+import { Bell, UserPlus, ArrowRightLeft, MessageSquare, AtSign, Check, CheckCheck, CalendarClock, AlertTriangle, ShieldQuestion, X, ChevronDown, ChevronRight, KeyRound } from "lucide-react";
 import { PRIORIDADES, useAprovacoesPendentes, useDecidirAprovacao, type GestaoAprovacao, type GestaoNotificacao, type GestaoTarefa, type GestaoStatus, type GestaoQuadro } from "@/lib/hooks/useGestao";
 import { useUserStore } from "@/lib/store";
 import { useMeusNiveisQuadros, nivelPodeEditar } from "@/lib/hooks/useGestaoAcesso";
@@ -26,6 +26,8 @@ function IconeNotif({ tipo }: { tipo: string }) {
   if (tipo === "mencao") return <AtSign className="size-4 text-pink-500" />;
   if (tipo === "comentario_atribuido") return <MessageSquare className="size-4 text-marca-primary" />;
   if (tipo === "prazo_atendimento") return <AlertTriangle className="size-4 text-red-500" />;
+  // 0.3.355 (Etapa 4b): pedido de acesso (para o gestor) e a resposta (para quem pediu).
+  if (tipo === "pedido_acesso" || tipo === "acesso_decidido") return <KeyRound className="size-4 text-amber-600" />;
   return <Bell className="size-4 text-gray-400" />;
 }
 
