@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Folder, LayoutGrid, List, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { ChevronDown, ChevronRight, Folder, Globe, LayoutGrid, List, Lock, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import Modal from "@/components/ui/Modal";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
 import SeletorNivel from "@/components/gestao/SeletorNivel";
@@ -11,7 +14,7 @@ import { useMotivo } from "@/components/gestao/acessos/MotivoDialog";
 import { useDadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import { useGravarAcessos, type Passo } from "@/components/gestao/acessos/useGravarAcessos";
 import { cadeiaDoRecurso, equipesDoRecurso, listasCobertas, rotuloHeranca, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
-import { rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
+import { ROTULO_PAPEL, rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 
 const ICONE: Record<TipoRecurso, typeof List> = { space: LayoutGrid, folder: Folder, list: List };
@@ -75,6 +78,50 @@ export default function CompartilharModal({
   const Icone = ICONE[tipo];
   const nomeRecurso = cadeia[0]?.nome ?? id;
 
+  // v383 (0.3.354, Etapa 4a): privada ou aberta para toda a Gestão (lista e espaço; pasta não tem).
+  const qc = useQueryClient();
+  const espacoDaCadeia = cadeia.find((r) => r.tipo === "space");
+  const aberto = useQuery({
+    queryKey: ["gestao-acessos", "aberto", tipo, id],
+    enabled: open && !!recurso && tipo !== "folder",
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const proprio =
+        tipo === "list"
+          ? await sb.from("gestao_quadros").select("aberta_nivel" as "*").eq("id_quadro", id).maybeSingle()
+          : await sb.from("gestao_espacos").select("aberta_nivel" as "*").eq("id", id).maybeSingle();
+      if (proprio.error) throw proprio.error;
+      let doEspaco: GestaoNivel | null = null;
+      if (tipo === "list" && espacoDaCadeia) {
+        const e = await sb.from("gestao_espacos").select("aberta_nivel" as "*").eq("id", espacoDaCadeia.id).maybeSingle();
+        if (!e.error) doEspaco = ((e.data as { aberta_nivel?: GestaoNivel | null } | null)?.aberta_nivel ?? null);
+      }
+      return { nivel: ((proprio.data as { aberta_nivel?: GestaoNivel | null } | null)?.aberta_nivel ?? null), doEspaco };
+    },
+  });
+  const [salvandoAberto, setSalvandoAberto] = useState(false);
+  async function definirAberto(nivel: GestaoNivel | null) {
+    if (!recurso || tipo === "folder") return;
+    const motivo = await pedirMotivo(
+      nivel ? "Abrir para toda a Gestão" : "Deixar privada",
+      nivel
+        ? `${caminho}: todo membro da Gestão passa a ver as tarefas como ${rotuloNivel(nivel)}. Quem tem acesso maior por equipe continua com o maior.`
+        : `${caminho}: volta a ser só de quem recebeu acesso.`,
+    );
+    if (!motivo) return;
+    setSalvandoAberto(true);
+    try {
+      const sb = createSupabaseBrowserClient() as unknown as { rpc: (fn: string, a: Record<string, unknown>) => Promise<{ error: { message: string } | null }> };
+      const { error } = await sb.rpc("gestao_definir_aberto", { p_recurso_tipo: tipo, p_recurso_id: id, p_nivel: nivel, p_motivo: motivo });
+      if (error) { toast.error(error.message); return; }
+      toast.success(nivel ? `${nomeRecurso} aberta para toda a Gestão` : `${nomeRecurso} privada`);
+      for (const k of ["gestao-acessos", "gestao-quadros", "gestao-espacos", "gestao-equipe-da-lista", "gestao-meu-nivel"]) qc.invalidateQueries({ queryKey: [k] });
+    } finally {
+      setSalvandoAberto(false);
+    }
+  }
+  const nivelAberto = aberto.data?.nivel ?? null;
+
   async function darAcessoEquipe() {
     if (!recurso || !novaEquipe) return;
     const nome = d.nomeEquipe.get(novaEquipe) ?? "a equipe";
@@ -119,6 +166,44 @@ export default function CompartilharModal({
               <span className="shrink-0 text-[11px] text-gray-500">o acesso dado {cadeia.slice(1).map((r) => (r.tipo === "space" ? `no espaço ${r.nome}` : `na pasta ${r.nome}`)).join(" ou ")} também vale aqui</span>
             )}
           </div>
+
+          {/* 0) Quem pode ver (v383) */}
+          {tipo === "folder" ? (
+            <p className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-500">Pasta não tem &quot;aberta para toda a Gestão&quot;: abra o espaço inteiro ou cada lista.</p>
+          ) : (
+            <section className="rounded-lg border border-gray-200 p-3">
+              <p className="mb-2 text-xs font-semibold text-gray-700">Quem pode ver</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={salvandoAberto || aberto.isLoading || !nivelAberto}
+                  onClick={() => definirAberto(null)}
+                  className={cn("inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-sm", !nivelAberto ? "border-marca-primary bg-marca-light font-semibold text-marca-primary" : "border-gray-200 text-gray-600 hover:bg-gray-50")}
+                >
+                  <Lock className="size-4" /> Privada
+                </button>
+                <span className="text-xs text-gray-400">ou aberta para toda a Gestão como</span>
+                {(["view_all", "comment_all", "edit_all"] as GestaoNivel[]).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={salvandoAberto || aberto.isLoading || nivelAberto === n}
+                    onClick={() => definirAberto(n)}
+                    className={cn("inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-sm", nivelAberto === n ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800" : "border-gray-200 text-gray-600 hover:bg-gray-50")}
+                  >
+                    <Globe className="size-4" /> {ROTULO_PAPEL[n === "view_all" ? "leitor" : n === "comment_all" ? "comentarista" : "editor"]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-gray-500">
+                {nivelAberto
+                  ? `Todo membro da Gestão vê as tarefas como ${rotuloNivel(nivelAberto)}. Quem tem acesso maior por equipe fica com o maior.`
+                  : "Só quem recebeu acesso (pelas equipes abaixo) e os administradores."}
+                {tipo === "space" && " Vale para todas as listas do espaço."}
+                {tipo === "list" && aberto.data?.doEspaco && !nivelAberto && ` O espaço ${espacoDaCadeia?.nome} está aberto (${rotuloNivel(aberto.data.doEspaco)}), e isso vale aqui também.`}
+              </p>
+            </section>
+          )}
 
           {/* 1) Equipes */}
           <section className="rounded-lg border border-gray-200">

@@ -514,3 +514,84 @@ export function useTarefasAbertasDe(email: string | null | undefined, enabled = 
     },
   });
 }
+
+// ── Etapa 4b de Membros e acessos (0.3.355, banco v384): pedir acesso a uma lista ───────────────────────────────
+
+type RpcPedidos = { rpc: <T = unknown>(fn: string, a?: Record<string, unknown>) => Promise<{ data: T | null; error: { message: string } | null }> };
+
+export interface ListaSemAcesso { id_quadro: string; nome: string; caminho: string; pedido_pendente: boolean }
+export interface PedidoAcesso {
+  id: string;
+  solicitante: string;
+  id_quadro: string;
+  mensagem: string | null;
+  status: "pendente" | "aprovado" | "recusado";
+  criado_em: string;
+  decidido_por: string | null;
+  decidido_em: string | null;
+  resposta: string | null;
+  id_equipe: string | null;
+}
+
+/** Nome e caminho das listas que eu não vejo (gestor: vazio, ele vê tudo). */
+export function useListasSemAcesso(enabled = true) {
+  return useQuery({
+    queryKey: ["gestao-pedidos", "listas-sem-acesso"],
+    enabled,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient() as unknown as RpcPedidos;
+      const { data, error } = await sb.rpc<ListaSemAcesso[]>("gestao_listas_sem_acesso");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** Pedidos de acesso: os meus (membro) ou todos (gestor), os mais novos primeiro. */
+export function usePedidosAcesso(enabled = true) {
+  return useQuery({
+    queryKey: ["gestao-pedidos", "lista"],
+    enabled,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb.from("gestao_pedidos_acesso" as never).select("*").order("criado_em", { ascending: false }).limit(200);
+      if (error) throw error;
+      return (data ?? []) as unknown as PedidoAcesso[];
+    },
+  });
+}
+
+export function usePedirAcesso() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { idQuadro: string; mensagem: string }) => {
+      const sb = createSupabaseBrowserClient() as unknown as RpcPedidos;
+      const { error } = await sb.rpc("gestao_pedir_acesso", { p_id_quadro: a.idQuadro, p_mensagem: a.mensagem || null });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["gestao-pedidos"] });
+      toast.success("Pedido enviado: os gestores da Gestão foram avisados");
+    },
+    onError: (e: unknown) => toast.error(mensagemErro(e, "Não foi possível enviar o pedido.")),
+  });
+}
+
+export function useDecidirPedido() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { id: string; aprovar: boolean; idEquipe?: string | null; nivel?: GestaoNivel | null; resposta?: string }) => {
+      const sb = createSupabaseBrowserClient() as unknown as RpcPedidos;
+      const { error } = await sb.rpc("gestao_decidir_pedido", {
+        p_id: a.id, p_aprovar: a.aprovar, p_id_equipe: a.idEquipe ?? null, p_nivel: a.nivel ?? "edit_all", p_resposta: a.resposta || null,
+      });
+      if (error) throw error;
+      return a.aprovar;
+    },
+    onSuccess: (aprovou) => {
+      for (const k of ["gestao-pedidos", "gestao-acessos", "gestao-equipe-membros", "gestao-equipes", "gestao-membros", "gestao-equipe-da-lista"]) qc.invalidateQueries({ queryKey: [k] });
+      toast.success(aprovou ? "Pedido aprovado: a pessoa foi avisada" : "Pedido recusado: a pessoa foi avisada");
+    },
+    onError: (e: unknown) => toast.error(mensagemErro(e, "Não foi possível decidir o pedido.")),
+  });
+}

@@ -1,26 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, History, ShieldCheck, UserSearch, Users } from "lucide-react";
+import { BadgeCheck, History, KeyRound, ShieldCheck, UserSearch, Users } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import EquipesTab from "@/components/gestao/EquipesTab";
 import { LegendaNiveis } from "@/components/gestao/SeletorNivel";
 import AbaEfetivo from "@/components/gestao/acessos/AbaEfetivo";
 import AbaHistorico from "@/components/gestao/acessos/AbaHistorico";
 import AbaPerfis from "@/components/gestao/acessos/AbaPerfis";
+import AbaPedidos from "@/components/gestao/acessos/AbaPedidos";
+import { usePedidosAcesso } from "@/lib/hooks/useGestaoAcesso";
 import { useMotivo } from "@/components/gestao/acessos/MotivoDialog";
 import { useDadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import { useGravarAcessos } from "@/components/gestao/acessos/useGravarAcessos";
 import { chaveRecurso } from "@/lib/gestao/acessos";
 import { cn } from "@/lib/utils";
 
-type Aba = "equipes" | "por_pessoa" | "perfis" | "historico";
+export type AbaMembros = "equipes" | "por_pessoa" | "perfis" | "pedidos" | "historico";
+type Aba = AbaMembros;
 
 const ABAS: { id: Aba; label: string; icon: typeof Users }[] = [
   { id: "equipes", label: "Equipes", icon: Users },
   { id: "por_pessoa", label: "Por pessoa", icon: UserSearch },
   // 0.3.353 (Etapa 3): perfis de acesso por função.
   { id: "perfis", label: "Perfis", icon: BadgeCheck },
+  // 0.3.355 (Etapa 4b): pedidos de acesso.
+  { id: "pedidos", label: "Pedidos", icon: KeyRound },
   { id: "historico", label: "Histórico", icon: History },
 ];
 
@@ -40,20 +45,24 @@ export default function MembrosModal({
   open,
   onClose,
   quadroFoco,
+  abaInicial,
 }: {
   open: boolean;
   onClose: () => void;
   /** Botão Compartilhar: abre em Equipes com esta lista já marcada em "Dar acesso". */
   quadroFoco?: string | null;
+  /** 0.3.355: aba em que abre (ex.: Pedidos, pelo aviso de pedido de acesso). */
+  abaInicial?: AbaMembros;
 }) {
   const d = useDadosAcessos(open);
   const { pedirMotivo, dialogo } = useMotivo();
   const { executar, gravando } = useGravarAcessos();
   const [aba, setAba] = useState<Aba>("equipes");
 
+  const pendentes = (usePedidosAcesso(open).data ?? []).filter((p) => p.status === "pendente").length;
   useEffect(() => {
-    if (open) setAba("equipes");
-  }, [open, quadroFoco]);
+    if (open) setAba(abaInicial ?? "equipes");
+  }, [open, quadroFoco, abaInicial]);
 
   return (
     <Modal open={open} onClose={onClose} title="Membros e acessos da Gestão" size="xl">
@@ -70,6 +79,7 @@ export default function MembrosModal({
               )}
             >
               <a.icon className="size-4" /> {a.label}
+              {a.id === "pedidos" && pendentes > 0 && <span className="ml-0.5 rounded-full bg-amber-500 px-1.5 text-[10px] font-semibold text-white">{pendentes}</span>}
             </button>
           ))}
         </div>
@@ -88,10 +98,11 @@ export default function MembrosModal({
         )}
         {aba === "por_pessoa" && <AbaEfetivo d={d} modo="pessoa" pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />}
         {aba === "perfis" && <AbaPerfis d={d} />}
+        {aba === "pedidos" && <AbaPedidos d={d} />}
         {aba === "historico" && <AbaHistorico d={d} />}
 
         <p className="flex items-center gap-1 text-[11px] text-gray-400">
-          <ShieldCheck className="size-3.5" /> Administradores (perfil Admin) veem tudo e não precisam de acesso. Toda alteração pede um motivo e fica no Histórico.
+          <ShieldCheck className="size-3.5" /> Administradores (perfil Admin) veem tudo e não precisam de acesso. Toda alteração fica no Histórico (o motivo é opcional).
         </p>
       </div>
       {dialogo}
