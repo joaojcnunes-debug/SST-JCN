@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-medicoes-quimicos-ergonomicos",
+    data: "2026-12-03",
+    tipo: "correcao",
+    titulo: "Comercial: medições, químicos e ergonômicos voltam a aparecer",
+    texto:
+      "Desde 17/11 o Comercial recebia zerados os riscos físicos com medição, os químicos (e seus agentes por setor) e os " +
+      "ergonômicos das inspeções, por causa de um erro de acentuação no banco. Corrigido: as medições (como a dosimetria de " +
+      "ruído) e os demais voltam a aparecer, e a mensagem de falta de permissão sai com os acentos certos.",
+    onde: "Comercial",
+    versoes: ["0.3.362"],
+  },
+  {
     id: "aep-meio-situacao-tempo-por-fator",
     data: "2026-12-03",
     tipo: "melhoria",
