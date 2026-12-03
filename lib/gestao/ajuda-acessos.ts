@@ -1,5 +1,5 @@
 // Ajuda da Gestão — a parte de Membros e acessos (0.3.357). Escrita a partir do que a tela e o banco fazem desde as
-// Etapas 1–4 de Membros e acessos (0.3.351–0.3.355) e da reorganização da aba Equipes (0.3.356).
+// Etapas 1–4 de Membros e acessos (0.3.351–0.3.355), da reorganização da aba Equipes (0.3.356) e da aba Por espaço e lista (0.3.358).
 
 import type { TopicoAjuda } from "./ajuda-busca";
 
@@ -54,6 +54,17 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
       { tipo: "p", texto: "**Papel padrão:** ao trocar, a Gestão pergunta se quem estava no padrão antigo passa para o novo. As exceções ficam como estão." },
       { tipo: "p", texto: "**Supervisor** (o selo com o olho): vê e edita o **Meu Quadro** das pessoas daquela equipe. Não muda o papel nas listas." },
       { tipo: "dica", texto: "Equipe **inativa** não dá acesso a ninguém. Tirar alguém de uma equipe tira só o acesso que vinha dela." },
+    ],
+  },
+  {
+    id: "acessos-por-lugar",
+    grupo: G,
+    titulo: "Por espaço e lista",
+    resumo: "Membros e acessos › **Por espaço e lista**: quem entra em cada lugar, olhando a partir do lugar.",
+    blocos: [
+      { tipo: "p", texto: "À esquerda fica a árvore **Espaço › Pasta › Lista**, com busca. Cada lugar mostra quantas equipes entram nele (dadas ali ou herdadas de cima) e quantas pessoas há nelas. O globo verde quer dizer que o lugar está **aberto para toda a Gestão**, e **sem acesso** quer dizer que só os administradores veem." },
+      { tipo: "p", texto: "Clique num lugar: à direita aparece o mesmo painel do **Compartilhar**, com Quem pode ver, as equipes com acesso e de onde vem cada uma, **Dar acesso a uma equipe**, **Adicionar pessoa** e, na lista, quem acessa pessoa por pessoa." },
+      { tipo: "dica", texto: "Use esta aba para conferir uma lista ou um espaço inteiro, e a aba **Equipes** para montar uma equipe. O acesso continua sendo dado sempre a uma equipe." },
     ],
   },
   {

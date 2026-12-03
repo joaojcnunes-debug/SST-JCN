@@ -219,6 +219,29 @@ export function equipesDoRecurso(
   return [...out.values()];
 }
 
+/**
+ * 0.3.358 (aba "Por espaço e lista"; pedido do usuário em 03/12/2026): o resumo de um lugar na árvore — quantas equipes
+ * ATIVAS o alcançam (dadas nele ou herdadas), quantas pessoas diferentes há nelas e se ele está aberto para toda a
+ * Gestão (a lista aberta, ou o espaço dela). Pasta não abre: herda o aberto do espaço.
+ */
+export function resumoDoRecurso(
+  arv: NoEspaco[],
+  tipo: TipoRecurso,
+  id: string,
+  grants: GrantEquipe[],
+  equipesAtivas: Set<string>,
+  membros: { id_equipe: string; usuario_email: string }[],
+  abertos: Map<string, GestaoNivel>,
+): { equipes: number; pessoas: number; aberta: GestaoNivel | null; abertaHerdada: boolean } {
+  const eqs = equipesDoRecurso(arv, tipo, id, grants).filter((e) => equipesAtivas.has(e.id_equipe));
+  const ids = new Set(eqs.map((e) => e.id_equipe));
+  const pessoas = new Set(membros.filter((m) => ids.has(m.id_equipe)).map((m) => m.usuario_email.toLowerCase()));
+  const propria = tipo === "folder" ? null : abertos.get(chaveRecurso(tipo, id)) ?? null;
+  const espaco = cadeiaDoRecurso(arv, tipo, id).find((r) => r.tipo === "space");
+  const doEspaco = tipo !== "space" && espaco ? abertos.get(chaveRecurso("space", espaco.id)) ?? null : null;
+  return { equipes: eqs.length, pessoas: pessoas.size, aberta: propria ?? doEspaco, abertaHerdada: !propria && !!doEspaco };
+}
+
 /** "herdado do espaço SST" / "herdado da pasta Serra" — o texto de onde vem uma concessão de cima. */
 export function rotuloHeranca(r: { tipo: TipoRecurso; nome: string }): string {
   return `herdado ${r.tipo === "space" ? "do espaço" : r.tipo === "folder" ? "da pasta" : "da lista"} ${r.nome}`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, History, KeyRound, ShieldCheck, UserSearch, Users } from "lucide-react";
+import { BadgeCheck, FolderTree, History, KeyRound, ShieldCheck, UserSearch, Users } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import EquipesTab from "@/components/gestao/EquipesTab";
 import { LegendaNiveis } from "@/components/gestao/SeletorNivel";
@@ -9,6 +9,7 @@ import AbaEfetivo from "@/components/gestao/acessos/AbaEfetivo";
 import AbaHistorico from "@/components/gestao/acessos/AbaHistorico";
 import AbaPerfis from "@/components/gestao/acessos/AbaPerfis";
 import AbaPedidos from "@/components/gestao/acessos/AbaPedidos";
+import AbaPorLugar from "@/components/gestao/acessos/AbaPorLugar";
 import { usePedidosAcesso } from "@/lib/hooks/useGestaoAcesso";
 import { useMotivo } from "@/components/gestao/acessos/MotivoDialog";
 import { useDadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
@@ -16,11 +17,13 @@ import { useGravarAcessos } from "@/components/gestao/acessos/useGravarAcessos";
 import { chaveRecurso } from "@/lib/gestao/acessos";
 import { cn } from "@/lib/utils";
 
-export type AbaMembros = "equipes" | "por_pessoa" | "perfis" | "pedidos" | "historico";
+export type AbaMembros = "equipes" | "por_lugar" | "por_pessoa" | "perfis" | "pedidos" | "historico";
 type Aba = AbaMembros;
 
 const ABAS: { id: Aba; label: string; icon: typeof Users }[] = [
   { id: "equipes", label: "Equipes", icon: Users },
+  // 0.3.358 (pedido do usuário em 03/12/2026): a visão a partir do lugar.
+  { id: "por_lugar", label: "Por espaço e lista", icon: FolderTree },
   { id: "por_pessoa", label: "Por pessoa", icon: UserSearch },
   // 0.3.353 (Etapa 3): perfis de acesso por função.
   { id: "perfis", label: "Perfis", icon: BadgeCheck },
@@ -32,6 +35,7 @@ const ABAS: { id: Aba; label: string; icon: typeof Users }[] = [
 /**
  * Membros e acessos da Gestão (v227+; reorganizado na v305). Só gestor abre.
  * - Equipes: o acesso é dado à equipe e herdado por quem entra nela.
+ * - Por espaço e lista (0.3.358): a árvore com as equipes que entram em cada lugar e o painel do Compartilhar.
  * - Por pessoa: o acesso que vale DE FATO e de onde vem (RPC gestao_acessos_efetivos);
  *   tirar de uma lista ou da Gestão.
  * - Histórico: gestao_acesso_log.
@@ -96,6 +100,7 @@ export default function MembrosModal({
             gravando={gravando}
           />
         )}
+        {aba === "por_lugar" && <AbaPorLugar d={d} pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />}
         {aba === "por_pessoa" && <AbaEfetivo d={d} modo="pessoa" pedirMotivo={pedirMotivo} executar={executar} gravando={gravando} />}
         {aba === "perfis" && <AbaPerfis d={d} />}
         {aba === "pedidos" && <AbaPedidos d={d} />}

@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-acessos-por-espaco-lista",
+    data: "2026-12-03",
+    tipo: "melhoria",
+    titulo: "Gestão: Membros e acessos ganhou a aba Por espaço e lista",
+    texto:
+      "Em Membros e acessos, a aba Por espaço e lista mostra a árvore de espaços, pastas e listas com quantas equipes e " +
+      "pessoas entram em cada lugar, quais estão abertos para toda a Gestão e quais só os administradores veem. Ao clicar " +
+      "num lugar, aparece o mesmo painel do Compartilhar: quem pode ver, as equipes com acesso e de onde vem cada uma, dar " +
+      "acesso a uma equipe, adicionar pessoa e, na lista, quem acessa pessoa por pessoa. A Ajuda da Gestão explica a aba nova.",
+    onde: "Gestão › Membros e acessos › Por espaço e lista",
+    versoes: ["0.3.358"],
+  },
+  {
     id: "gestao-pagina-ajuda",
     data: "2026-12-03",
     tipo: "novidade",
