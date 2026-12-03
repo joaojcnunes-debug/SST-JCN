@@ -1,0 +1,141 @@
+// Ajuda da Gestão — a parte de Membros e acessos (0.3.357). Escrita a partir do que a tela e o banco fazem desde as
+// Etapas 1–4 de Membros e acessos (0.3.351–0.3.355) e da reorganização da aba Equipes (0.3.356).
+
+import type { TopicoAjuda } from "./ajuda-busca";
+
+const G = "Membros e acessos";
+
+export const AJUDA_ACESSOS: TopicoAjuda[] = [
+  {
+    id: "acessos-visao",
+    grupo: G,
+    titulo: "Quem vê o quê",
+    resumo: "O acesso é dado por **equipe**: a equipe diz onde as pessoas entram e cada pessoa tem um papel.",
+    blocos: [
+      { tipo: "p", texto: "Toda lista é **privada** por padrão: só entra quem recebeu acesso por uma equipe, e os administradores. Quem não tem acesso nem vê a lista na barra lateral." },
+      { tipo: "lista", itens: [
+        "**Equipe** = um grupo de pessoas que trabalham nos mesmos lugares. Ela diz **onde** entram (espaços, pastas, listas) e **quem** entra.",
+        "**Papel** = o que cada pessoa pode fazer nesses lugares: Leitor, Comentarista, Editor ou Gestor da lista.",
+        "**Herança:** acesso dado num espaço vale para todas as pastas e listas dele; o dado numa pasta vale para as listas dela.",
+        "**Administradores** (perfil Admin e os gestores da Gestão) veem e fazem tudo, sem precisar de equipe.",
+      ] },
+      { tipo: "dica", texto: "Só os **gestores da Gestão** (dono e administradores) dão e tiram acesso. Quem não é gestor pode **pedir acesso** (veja abaixo)." },
+    ],
+  },
+  {
+    id: "acessos-papeis",
+    grupo: G,
+    titulo: "Os 4 papéis",
+    resumo: "Leitor, Comentarista, Editor e Gestor da lista — e a chave \"só as próprias\".",
+    blocos: [
+      { tipo: "tabela", cabecalho: ["O que pode fazer", "Leitor", "Comentarista", "Editor", "Gestor da lista"], linhas: [
+        ["Ver as tarefas", "✓", "✓", "✓", "✓"],
+        ["Comentar", "—", "✓", "✓", "✓"],
+        ["Criar, editar, mover e excluir tarefas", "—", "—", "✓", "✓"],
+        ["Pôr outras pessoas como responsável ou seguidor", "—", "—", "✓", "✓"],
+        ["Configurar a lista (status, campos personalizados, automações, modelos, ordem das colunas)", "—", "—", "—", "✓"],
+      ] },
+      { tipo: "p", texto: "Ao lado do papel fica a chave **só as próprias**: marcada, a pessoa vê só as tarefas em que está (responsável, seguidora ou que criou). O Gestor da lista sempre vê todas." },
+      { tipo: "p", texto: "Em Membros e acessos, o link **O que cada papel pode fazer** abre esta mesma tabela." },
+    ],
+  },
+  {
+    id: "acessos-equipes",
+    grupo: G,
+    titulo: "Equipes",
+    resumo: "Membros e acessos › **Equipes**: criar a equipe, dizer onde ela entra e quem está nela.",
+    blocos: [
+      { tipo: "p", texto: "**Criar uma equipe:** clique em **Nova equipe** e siga os 4 passos — nome, onde entra, quem entra e papel padrão. Os passos 2 e 3 podem ficar para depois." },
+      { tipo: "p", texto: "Ao abrir uma equipe, o cartão do topo mostra quantas pessoas ela tem, onde entra e o **papel padrão**. Abaixo, duas abas:" },
+      { tipo: "lista", itens: [
+        "**Pessoas:** **+ Pessoas** põe gente na equipe (já no papel padrão). Quem segue o padrão aparece como \"padrão da equipe\"; quem tem papel próprio fica destacado em amarelo, com o botão para voltar ao padrão.",
+        "**Onde entra:** **+ Onde entra** marca espaços, pastas ou listas. Acesso num espaço ou pasta mostra para quais listas ele vale.",
+      ] },
+      { tipo: "p", texto: "**Papel padrão:** ao trocar, a Gestão pergunta se quem estava no padrão antigo passa para o novo. As exceções ficam como estão." },
+      { tipo: "p", texto: "**Supervisor** (o selo com o olho): vê e edita o **Meu Quadro** das pessoas daquela equipe. Não muda o papel nas listas." },
+      { tipo: "dica", texto: "Equipe **inativa** não dá acesso a ninguém. Tirar alguém de uma equipe tira só o acesso que vinha dela." },
+    ],
+  },
+  {
+    id: "acessos-compartilhar",
+    grupo: G,
+    titulo: "Compartilhar uma lista ou um espaço",
+    resumo: "O botão **Compartilhar** da lista (e o ícone de compartilhar no espaço e na pasta, na barra lateral).",
+    blocos: [
+      { tipo: "lista", itens: [
+        "Mostra as **equipes com acesso** e de onde vem cada uma: \"dada nesta lista\" ou \"herdado do espaço\".",
+        "**Dar acesso a uma equipe** e **adicionar pessoa** (numa equipe que já tem acesso) ali mesmo.",
+        "Na lista, **quem acessa pessoa por pessoa**, com o papel e a regra que manda.",
+        "**Quem pode ver:** deixa a lista ou o espaço **privado** ou **aberto para toda a Gestão** como Leitor, Comentarista ou Editor.",
+      ] },
+      { tipo: "p", texto: "No topo de cada lista aparecem os **avatares dos membros**; para o gestor, clicar neles abre o Compartilhar." },
+      { tipo: "dica", texto: "**Aberto** é um piso: todo membro da Gestão vê a lista naquele papel, e quem tem papel maior por equipe continua com o maior. O espaço aberto vale para todas as listas dele." },
+    ],
+  },
+  {
+    id: "acessos-pessoa",
+    grupo: G,
+    titulo: "Por pessoa: entrada e saída",
+    resumo: "Membros e acessos › **Por pessoa**: o que cada pessoa acessa de fato, e entrada e saída de funcionários.",
+    blocos: [
+      { tipo: "p", texto: "Busque a pessoa: aparecem todas as listas que ela acessa, o papel e de onde vem (equipe, espaço, aberto, administrador)." },
+      { tipo: "lista", itens: [
+        "**Aplicar perfil:** dá à pessoa um perfil de acesso pronto (veja Perfis). A Gestão sugere o perfil pelo cargo ou função dela.",
+        "**Copiar acesso de…:** dá as mesmas equipes, papéis e unidades de outra pessoa.",
+        "**Tirar da Gestão:** mostra as equipes, os acessos e as **tarefas abertas** dela; você escolhe para quem passar as tarefas em que ela é responsável (ou deixa sem responsável). As concluídas ficam no nome dela. A conta do painel continua.",
+      ] },
+      { tipo: "dica", texto: "Aplicar perfil e copiar acesso mostram uma **prévia** (entra / muda / já está assim) e só acrescentam: a pessoa não sai de nenhuma equipe." },
+    ],
+  },
+  {
+    id: "acessos-perfis",
+    grupo: G,
+    titulo: "Perfis de acesso",
+    resumo: "Membros e acessos › **Perfis**: modelos prontos para cada função.",
+    blocos: [
+      { tipo: "passos", itens: [
+        "Clique em **Novo perfil** e dê um nome (ex.: \"Técnico Teresópolis\").",
+        "Acrescente as **equipes**, com o papel em cada uma.",
+        "Escolha as **unidades** (ou \"não mexer\").",
+        "Em **Sugerir para quem tem o cargo ou a função**, escreva os cargos que devem receber este perfil.",
+        "Salve. Na aba Por pessoa, **Aplicar perfil** usa este modelo.",
+      ] },
+      { tipo: "p", texto: "Mudar o perfil depois não muda quem já recebeu." },
+    ],
+  },
+  {
+    id: "acessos-pedidos",
+    grupo: G,
+    titulo: "Pedir acesso e aprovar pedidos",
+    resumo: "Quem não vê uma lista pede; o gestor aprova em **Pedidos**.",
+    blocos: [
+      { tipo: "p", texto: "**Para pedir:** clique em **Pedir acesso** na barra lateral, escolha a lista (aparecem só o nome e o caminho das listas que você não vê) e, se quiser, escreva o motivo. Quem abre o link de uma lista sem acesso também vê o botão." },
+      { tipo: "p", texto: "**Para aprovar (gestores):** o aviso chega na Caixa de entrada e o contador aparece em Membros e acessos. Na aba **Pedidos**, escolha a equipe em que a pessoa entra e o papel, e clique em **Aprovar** (ou **Recusar**, com uma resposta). Se a equipe ainda não acessa a lista, ela passa a acessar." },
+      { tipo: "dica", texto: "Quem pediu é avisado nos dois casos." },
+    ],
+  },
+  {
+    id: "acessos-historico",
+    grupo: G,
+    titulo: "Histórico de acessos",
+    resumo: "Membros e acessos › **Histórico**: toda mudança de acesso, com quem fez e quando.",
+    blocos: [
+      { tipo: "p", texto: "Cada mudança (dar ou tirar acesso, mudar papel, padrão da equipe, abrir uma lista, pôr ou tirar da Gestão) fica registrada. O **motivo** é opcional; sem ele, aparece \"sem motivo informado\"." },
+    ],
+  },
+];
+
+export const PERGUNTAS_ACESSOS: TopicoAjuda[] = [
+  { id: "faq-nao-vejo-lista", grupo: "Perguntas", titulo: "Não vejo uma lista que um colega vê. Por quê?", blocos: [
+    { tipo: "p", texto: "A lista é privada e você não está numa equipe que entra nela. Use **Pedir acesso** na barra lateral, ou peça a um gestor da Gestão." },
+  ] },
+  { id: "faq-nao-configuro", grupo: "Perguntas", titulo: "Por que não consigo mudar os status ou os campos da lista?", blocos: [
+    { tipo: "p", texto: "Configurar a lista é do **Gestor da lista**. Editor cria e edita tarefas, mas não muda status, campos, automações nem a ordem das colunas." },
+  ] },
+  { id: "faq-so-minhas", grupo: "Perguntas", titulo: "Vejo só algumas tarefas da lista. É erro?", blocos: [
+    { tipo: "p", texto: "Seu papel está com **só as próprias** marcado: você vê só as tarefas em que é responsável, seguidor ou que criou." },
+  ] },
+  { id: "faq-supervisor", grupo: "Perguntas", titulo: "O que o supervisor de uma equipe pode fazer?", blocos: [
+    { tipo: "p", texto: "Vê e edita o **Meu Quadro** das pessoas da equipe. Nas listas, vale o papel dele, como para qualquer pessoa." },
+  ] },
+];

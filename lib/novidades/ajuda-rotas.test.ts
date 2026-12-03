@@ -74,6 +74,7 @@ describe("ajudaDaRotaAtual", () => {
     assert.equal(ajudaDaRotaAtual("/inicio"), null);
     assert.equal(ajudaDaRotaAtual("/modulos"), null);
     assert.equal(ajudaDaRotaAtual("/gestao-gerencial/quadros"), null);
+    assert.equal(ajudaDaRotaAtual("/gestao"), "/gestao/ajuda", "0.3.357: a Gestão tem ajuda");
   });
 
   test("não confunde módulo que começa igual", () => {

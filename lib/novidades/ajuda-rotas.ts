@@ -24,12 +24,14 @@ export const ROTAS_AJUDA = [
   "/relatorio-nao-conformidade/ajuda",
   "/psicossocial/ajuda",
   "/questionarios-psicossociais/ajuda",
+  // 0.3.357: a Gestão ganhou a página Ajuda.
+  "/gestao/ajuda",
 ] as const;
 
 /**
  * A ajuda do modulo em que a pessoa esta agora, ou null.
  *
- * Devolve null de proposito no hub, na Gestao e nos modulos sem ajuda: mandar
+ * Devolve null de proposito no hub e nos modulos sem ajuda (a Gestao tem ajuda desde a 0.3.357): mandar
  * alguem do hub para a ajuda da Frota so para ler as novidades a deixaria
  * perdida num modulo que ela nao abriu.
  */
