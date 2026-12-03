@@ -25,4 +25,5 @@ test("o conteúdo real: ids únicos, todo tópico com texto e grupo; a busca ach
   for (const t of todos) assert.ok(t.grupo && t.titulo && t.blocos.length, t.id);
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "papel padrao").some((t) => t.id === "acessos-equipes"));
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "google agenda").some((t) => t.id === "agenda"));
+  assert.ok(filtrarAjuda(AJUDA_GESTAO, "por espaco e lista").some((t) => t.id === "acessos-por-lugar"), "0.3.358");
 });
