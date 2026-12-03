@@ -90,7 +90,7 @@ AS $function$
 #variable_conflict use_column
 begin
   if not coalesce(public.gestao_eh_gestor(public.gestao_email()), false) then
-    raise exception 'apenas gestores da GestÃ£o veem os acessos' using errcode = '42501';
+    raise exception 'apenas gestores da Gestão veem os acessos' using errcode = '42501';
   end if;
 
   return query
