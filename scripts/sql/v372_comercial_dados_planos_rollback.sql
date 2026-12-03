@@ -9,7 +9,7 @@ AS $function$
 declare
   v_email text := lower(nullif(auth.jwt() ->> 'email', ''));
   v_ok boolean;
-  -- Quem libera vÃª o trabalho em andamento. O vendedor sÃ³ recebe o que estÃ¡ concluÃ­do.
+  -- Quem libera vê o trabalho em andamento. O vendedor só recebe o que está concluído.
   v_libera boolean := public.comercial_pode_liberar();
 begin
   select (u.perfil = 'Admin' or u.modulos_permitidos is null or 'comercial' = any(u.modulos_permitidos)
@@ -19,7 +19,7 @@ begin
    where lower(u.email) = v_email and u.ativo_sistema = true
    limit 1;
   if not coalesce(v_ok, false) then
-    raise exception 'Sem permissÃ£o para o mÃ³dulo Comercial' using errcode = '42501';
+    raise exception 'Sem permissão para o módulo Comercial' using errcode = '42501';
   end if;
 
   return jsonb_build_object(
@@ -58,7 +58,7 @@ begin
           'nome_empresa', e.nome_empresa, 'cnpj', e.cnpj, 'municipio', e.municipio, 'uf', e.uf,
           'id_unidade', e.id_unidade, 'telefone', e.telefone, 'email', e.email),
         'maquinas', coalesce((
-          -- v331: os setores da mÃ¡quina vÃªm da ligaÃ§Ã£o da v160 (inspecao_maquinas.id_setor ficou congelado).
+          -- v331: os setores da máquina vêm da ligação da v160 (inspecao_maquinas.id_setor ficou congelado).
           select jsonb_agg(jsonb_build_object('nome', m.nome, 'grau_risco', m.grau_risco, 'adequacao', m.necessita_adequacao_nr12,
                                               'setores', coalesce((
                                                 select jsonb_agg(distinct sm.setor_ghe)
@@ -72,19 +72,19 @@ begin
         'medicoes', coalesce((
           select jsonb_agg(jsonb_build_object('agente', r.agente, 'qual', r.fisico_qual_medicao, 'setor', s.setor_ghe))
             from public.riscos r left join public.setores s on s.id_setor = r.id_setor
-           where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'FÃ­sico' and r.fisico_necessita_medicao = 'Sim'), '[]'::jsonb),
+           where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Físico' and r.fisico_necessita_medicao = 'Sim'), '[]'::jsonb),
         'quimicos', coalesce((
-          select jsonb_agg(distinct coalesce(nullif(trim(r.agente), ''), 'Agente quÃ­mico'))
-            from public.riscos r where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'QuÃ­mico'), '[]'::jsonb),
+          select jsonb_agg(distinct coalesce(nullif(trim(r.agente), ''), 'Agente químico'))
+            from public.riscos r where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Químico'), '[]'::jsonb),
         'quimicos_setores', coalesce((
           select jsonb_agg(distinct s.setor_ghe)
             from public.riscos r join public.setores s on s.id_setor = r.id_setor
-           where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'QuÃ­mico' and nullif(btrim(s.setor_ghe), '') is not null), '[]'::jsonb),
+           where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Químico' and nullif(btrim(s.setor_ghe), '') is not null), '[]'::jsonb),
         'psicossociais_setores', coalesce((
           select jsonb_agg(distinct s.setor_ghe)
             from public.riscos r join public.setores s on s.id_setor = r.id_setor
            where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Psicossocial' and nullif(btrim(s.setor_ghe), '') is not null), '[]'::jsonb),
-        'ergonomicos', (select count(*) from public.riscos r where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'ErgonÃ´mico'),
+        'ergonomicos', (select count(*) from public.riscos r where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Ergonômico'),
         'psicossociais', (select count(*) from public.riscos r where r.id_inspecao = i.id_inspecao and r.tipo_risco = 'Psicossocial'),
         'treinamentos', coalesce((
           select jsonb_agg(jsonb_build_object('nr', t.nr, 'titulo', t.titulo) order by t.ordem)
@@ -145,7 +145,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id_fechamento', f.id_fechamento, 'id_empresa', f.id_empresa, 'fechado_em', f.fechado_em,
         'fechado_por', f.fechado_por,
-        -- SÃ³ os riscos e sÃ³ o que a tela usa: o resto da foto (justificativa, nÃ­veis) Ã© da equipe.
+        -- Só os riscos e só o que a tela usa: o resto da foto (justificativa, níveis) é da equipe.
         'itens', coalesce((
           select jsonb_agg(jsonb_build_object(
             'setor', it ->> 'setor', 'setor_chave', it ->> 'setor_chave', 'id_fator', it ->> 'id_fator',
@@ -167,9 +167,9 @@ begin
            select 1 from public.comercial_atendimentos t
             where t.id_empresa = f.id_empresa and t.status = 'CONCLUIDO'))
     ), '[]'::jsonb),
-    -- v356: atendimentos de GRUPO (ConciliaÃ§Ã£o por grupo â€º Liberar). O vendedor sÃ³ recebe o concluÃ­do com a conciliaÃ§Ã£o
-    -- do grupo fechada; quem libera vÃª todos. Cada um leva as empresas do grupo, as intervenÃ§Ãµes (com as empresas que
-    -- tÃªm o setor) e os riscos Confirmar/AET do Ãºltimo fechamento do grupo.
+    -- v356: atendimentos de GRUPO (Conciliação por grupo › Liberar). O vendedor só recebe o concluído com a conciliação
+    -- do grupo fechada; quem libera vê todos. Cada um leva as empresas do grupo, as intervenções (com as empresas que
+    -- têm o setor) e os riscos Confirmar/AET do último fechamento do grupo.
     'grupos', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id_grupo', t.id_grupo, 'nome_grupo', g.nome, 'status', t.status, 'parecer', t.parecer,
