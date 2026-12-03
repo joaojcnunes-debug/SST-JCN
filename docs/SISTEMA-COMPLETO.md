@@ -1005,6 +1005,12 @@ Replicado do painel (v0.3.757–766) em 22/10/2026. Junta a AEP e o DRPS/Questio
 
 ### 9.1 Gestão — kanban (`/gestao`, `components/gestao/*`, `lib/hooks/useGestao.ts`)
 
+> **REGRA (decisão do usuário, 03/12/2026): toda mudança na Gestão atualiza a página Ajuda junto.** A Ajuda
+> (`/gestao/ajuda`, item "Ajuda" da barra lateral) é o guia de quem usa; mudar um comportamento, botão, nome de tela ou
+> permissão sem mudar a Ajuda deixa o usuário perdido. O texto mora em `lib/gestao/ajuda-conteudo.ts` (a Gestão em geral)
+> e `lib/gestao/ajuda-acessos.ts` (Membros e acessos); `lib/gestao/ajuda-busca.test.ts` confere ids únicos e a busca.
+> No MD que leva a mudança ao Painel, inclua a alteração da Ajuda no mesmo patch.
+
 Gerenciador de tarefas (estilo ClickUp/Runrun.it). Hierarquia **Espaço › Pasta › Quadro › Tarefa › Subtarefa**. Vistas quadro, lista, calendário, timeline; agrupar por status, responsável, prioridade ou etiqueta; filtros salvos; ações em massa; Meu Espaço, Meu Quadro pessoal, Caixa de Entrada (aprovações e notificações), Painel, Colaboradores e Equipes.
 
 - **Tabelas:** `gestao_quadros` (status padrão A_FAZER, EM_ANDAMENTO, EM_REVISAO, CONCLUIDO criados por trigger), `gestao_status` (personalizável; tipo `nao_iniciado | ativo | concluido`), `gestao_tarefas` (`TRF-…`: título, descrição, status, responsável, datas, prioridade Baixa/Media/Alta/Urgente, etiquetas, pontos, campos custom, recorrência), `gestao_subtarefas`, `gestao_tarefa_vinculados` (responsável/seguidor), `gestao_dependencias` (sem ciclos), `gestao_comentarios` (@menções), `gestao_anexos`, `gestao_tempo`, `gestao_tarefa_historico`, `gestao_campos`, `gestao_etiquetas`, `gestao_subtarefa_modelos`.

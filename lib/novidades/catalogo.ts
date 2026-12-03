@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-pagina-ajuda",
+    data: "2026-12-03",
+    tipo: "novidade",
+    titulo: "Gestão: página Ajuda com tudo o que a Gestão faz",
+    texto:
+      "Na barra lateral da Gestão, o item Ajuda abre o guia completo: espaços, pastas, listas e tarefas; os campos e as abas da " +
+      "tarefa; os modos de ver; Meu Espaço, Agenda e avisos; como configurar a lista (status, campos, formulários, automações, " +
+      "modelos, prazo de atendimento); Lixeira e Produtos; e Membros e acessos inteiro (equipes, papéis, compartilhar, perfis, " +
+      "pedidos e histórico). Tem busca, índice, perguntas frequentes e Exportar PDF.",
+    onde: "Gestão › barra lateral › Ajuda",
+    versoes: ["0.3.357"],
+  },
+  {
     id: "gestao-equipes-reorganizada",
     data: "2026-12-03",
     tipo: "melhoria",
