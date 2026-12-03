@@ -1,0 +1,36 @@
+// Equipes da Gestão (0.3.356, reorganização da aba Equipes; pedido do usuário em 03/12/2026): o papel padrão da equipe
+// e quem está nele. Regras puras, sem banco.
+
+import type { GestaoNivel } from "./niveis";
+
+export interface MembroComNivel {
+  id_equipe: string;
+  usuario_email: string;
+  nivel?: GestaoNivel | null;
+}
+
+/** O nível de um membro (vazio = "full", o padrão da coluna desde a v352). */
+export const nivelDoMembro = (m: Pick<MembroComNivel, "nivel">): GestaoNivel => m.nivel ?? "full";
+
+/** O papel mais comum na equipe (empate: o primeiro na ordem dos níveis); sem membros, Editor de todas. */
+export function nivelMaisComum(idEquipe: string, membros: MembroComNivel[]): GestaoNivel {
+  const conta = new Map<GestaoNivel, number>();
+  for (const m of membros) if (m.id_equipe === idEquipe) conta.set(nivelDoMembro(m), (conta.get(nivelDoMembro(m)) ?? 0) + 1);
+  let melhor: GestaoNivel = "edit_all";
+  let n = 0;
+  for (const [nivel, c] of conta) if (c > n) { melhor = nivel; n = c; }
+  return melhor;
+}
+
+/** O padrão da equipe: o gravado (v385) ou, antes da v385 no banco, o mais comum entre os membros. */
+export function padraoDaEquipe(equipe: { id: string; nivel_padrao?: GestaoNivel | null }, membros: MembroComNivel[]): GestaoNivel {
+  return equipe.nivel_padrao ?? nivelMaisComum(equipe.id, membros);
+}
+
+/** Quantos membros estão no padrão e quantos são exceção. */
+export function contagemPadrao(equipe: { id: string; nivel_padrao?: GestaoNivel | null }, membros: MembroComNivel[]) {
+  const padrao = padraoDaEquipe(equipe, membros);
+  const da = membros.filter((m) => m.id_equipe === equipe.id);
+  const noPadrao = da.filter((m) => nivelDoMembro(m) === padrao).length;
+  return { padrao, noPadrao, excecoes: da.length - noPadrao };
+}
