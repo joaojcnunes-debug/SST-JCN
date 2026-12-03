@@ -210,7 +210,9 @@ export function useDefinirUnidades() {
 
 // ── Equipes, Meu Quadro e Colaboradores (v235 / GESTAO-EQUIPES-01) ─────────────
 export type PapelEquipe = "membro" | "supervisor";
-export interface GestaoEquipe { id: string; nome: string; descricao: string | null; ativo: boolean; created_by: string | null; created_at: string }
+export interface GestaoEquipe { id: string; nome: string; descricao: string | null; ativo: boolean; created_by: string | null; created_at: string;
+  /** v385 (0.3.356): papel padrão de quem entra na equipe. */
+  nivel_padrao?: GestaoNivel | null }
 export interface GestaoEquipeMembro { id: string; id_equipe: string; usuario_email: string; papel: PapelEquipe; created_at: string;
   /** v366: o que este membro pode fazer nos acessos da equipe (antes de 11/11 o nível era do acesso da equipe). */
   nivel?: GestaoNivel | null }
@@ -593,5 +595,25 @@ export function useDecidirPedido() {
       toast.success(aprovou ? "Pedido aprovado: a pessoa foi avisada" : "Pedido recusado: a pessoa foi avisada");
     },
     onError: (e: unknown) => toast.error(mensagemErro(e, "Não foi possível decidir o pedido.")),
+  });
+}
+
+/** v385 (0.3.356): papel padrão da equipe; com `aplicar`, quem estava no padrão antigo passa para o novo. */
+export function useDefinirPadraoEquipe() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { idEquipe: string; nivel: GestaoNivel; aplicar: boolean; motivo?: string }) => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await (sb as unknown as GestaoRpc).rpc<number>("gestao_equipe_definir_padrao", {
+        p_id_equipe: a.idEquipe, p_nivel: a.nivel, p_aplicar: a.aplicar, p_motivo: a.motivo ?? null,
+      });
+      if (error) throw error;
+      return data ?? 0;
+    },
+    onSuccess: () => {
+      invalidarEquipes(qc);
+      for (const k of ["gestao-acessos", "gestao-equipe-membros", "gestao-meu-nivel"]) qc.invalidateQueries({ queryKey: [k] });
+    },
+    onError: (e) => toast.error(mensagemErro(e, "Não foi possível mudar o papel padrão.")),
   });
 }

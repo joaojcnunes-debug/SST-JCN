@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-equipes-reorganizada",
+    data: "2026-12-03",
+    tipo: "melhoria",
+    titulo: "Gestão: aba Equipes mais clara, com papel padrão e equipe nova passo a passo",
+    texto:
+      "Em Membros e acessos › Equipes, cada equipe abre com um resumo (quantas pessoas, onde entra) e o papel padrão da " +
+      "equipe. As pessoas e os lugares ficam em duas abas, Pessoas e Onde entra, e os formulários só aparecem ao clicar em " +
+      "+ Pessoas ou + Onde entra. Quem segue o papel padrão aparece como \"padrão da equipe\"; quem tem papel próprio fica " +
+      "destacado e volta ao padrão em um clique. Supervisor virou um selo (vê o Meu Quadro das pessoas da equipe). Nova " +
+      "equipe agora é passo a passo: nome, onde entra, quem entra e papel padrão.",
+    onde: "Gestão › Membros e acessos › Equipes",
+    versoes: ["0.3.356"],
+  },
+  {
     id: "gestao-pedir-acesso",
     data: "2026-12-02",
     tipo: "novidade",
