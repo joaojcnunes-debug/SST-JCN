@@ -6,6 +6,7 @@ import {
   listasCobertas,
   rotuloHeranca,
   resumoDoRecurso,
+  pessoasDoRecurso,
   chaveRecurso,
   descreverOrigem,
   ehGrupoSemEspaco,
@@ -144,8 +145,26 @@ test("resumo do recurso (0.3.358): equipes ativas, pessoas sem repetir e aberto 
     { id_equipe: "T9", usuario_email: "caio@x.com" },
   ];
   const abertos = new Map([["space:E1", "view_all" as const], ["list:Q3", "edit_all" as const]]);
-  assert.deepEqual(resumoDoRecurso(arv, "list", "Q1", grants, ativas, membros, abertos), { equipes: 2, pessoas: 2, aberta: "view_all", abertaHerdada: true });
-  assert.deepEqual(resumoDoRecurso(arv, "space", "E1", grants, ativas, membros, abertos), { equipes: 1, pessoas: 1, aberta: "view_all", abertaHerdada: false });
-  assert.deepEqual(resumoDoRecurso(arv, "list", "Q3", grants, ativas, membros, abertos), { equipes: 0, pessoas: 0, aberta: "edit_all", abertaHerdada: false });
-  assert.deepEqual(resumoDoRecurso(arv, "folder", "P1", grants, ativas, membros, new Map()), { equipes: 1, pessoas: 1, aberta: null, abertaHerdada: false });
+  assert.deepEqual(resumoDoRecurso(arv, "list", "Q1", grants, ativas, membros, abertos), { equipes: 2, diretas: 0, pessoas: 2, aberta: "view_all", abertaHerdada: true });
+  assert.deepEqual(resumoDoRecurso(arv, "space", "E1", grants, ativas, membros, abertos), { equipes: 1, diretas: 0, pessoas: 1, aberta: "view_all", abertaHerdada: false });
+  assert.deepEqual(resumoDoRecurso(arv, "list", "Q3", grants, ativas, membros, abertos), { equipes: 0, diretas: 0, pessoas: 0, aberta: "edit_all", abertaHerdada: false });
+  assert.deepEqual(resumoDoRecurso(arv, "folder", "P1", grants, ativas, membros, new Map()), { equipes: 1, diretas: 0, pessoas: 1, aberta: null, abertaHerdada: false });
+});
+
+test("pessoas com acesso direto (0.3.359): aqui e herdadas, a mais específica vence; equipe e restritivo ficam de fora; entram no resumo", () => {
+  const arv = montarArvore(espacos, pastas, listas);
+  const grants = [
+    { id: "d1", usuario_email: "Ana@x.com", recurso_tipo: "space", recurso_id: "E1", nivel: "view_all" as const },
+    { id: "d2", usuario_email: "ana@x.com", recurso_tipo: "list", recurso_id: "Q1", nivel: "edit_all" as const },
+    { id: "d3", usuario_email: "bia@x.com", recurso_tipo: "folder", recurso_id: "P1", nivel: "comment_all" as const },
+    { id: "d4", usuario_email: "caio@x.com", recurso_tipo: "list", recurso_id: "Q1", nivel: "view" as const, restritivo: true },
+    { id: "g1", id_equipe: "T1", recurso_tipo: "list", recurso_id: "Q1" },
+  ];
+  const r = pessoasDoRecurso(arv, "list", "Q1", grants);
+  assert.deepEqual(r.map((x) => [x.email, x.aqui, x.grant.id]), [["ana@x.com", true, "d2"], ["bia@x.com", false, "d3"]]);
+  assert.equal(rotuloHeranca(r[1].de), "herdado da pasta Serra");
+  assert.deepEqual(pessoasDoRecurso(arv, "list", "Q2", grants).map((x) => [x.email, x.aqui]), [["ana@x.com", false]]);
+  const membros = [{ id_equipe: "T1", usuario_email: "ana@x.com" }, { id_equipe: "T1", usuario_email: "davi@x.com" }];
+  assert.deepEqual(resumoDoRecurso(arv, "list", "Q1", grants, new Set(["T1"]), membros, new Map()), { equipes: 1, diretas: 2, pessoas: 3, aberta: null, abertaHerdada: false });
+  assert.deepEqual(resumoDoRecurso(arv, "list", "Q3", grants, new Set(["T1"]), membros, new Map()), { equipes: 0, diretas: 0, pessoas: 0, aberta: null, abertaHerdada: false });
 });

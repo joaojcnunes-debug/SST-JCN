@@ -17,8 +17,8 @@ const ICONE: Record<TipoRecurso, typeof List> = { space: LayoutGrid, folder: Fol
  * Membros e acessos › "Por espaço e lista" (0.3.358; pedido do usuário em 03/12/2026: "o que eu senti falta foi ter a opção
  * por espaço e lista"). A visão a partir do LUGAR, como no Jira e no ClickUp: à esquerda a árvore Espaço › Pasta › Lista
  * com quantas equipes e pessoas entram em cada um e se está aberto para toda a Gestão; à direita, o mesmo painel do
- * Compartilhar (PainelDoRecurso). O acesso continua só por equipe (decisão da 0.3.910): a antiga aba "Por lista" saiu por
- * dar acesso direto à pessoa, e esta não dá.
+ * Compartilhar (PainelDoRecurso). Desde a 0.3.359 o painel também dá acesso direto à pessoa (pedido do usuário), com as
+ * pessoas diretas sempre à vista.
  */
 export default function AbaPorLugar({
   d,
@@ -80,10 +80,10 @@ export default function AbaPorLugar({
             <Globe className="size-3.5" />
           </span>
         )}
-        {r.equipes === 0 && !r.aberta ? (
-          <span title="Nenhuma equipe tem acesso: só os administradores veem" className="flex shrink-0 items-center gap-0.5 text-[10px] text-amber-600"><Lock className="size-3" /> sem acesso</span>
+        {r.equipes === 0 && r.diretas === 0 && !r.aberta ? (
+          <span title="Nenhuma equipe nem pessoa tem acesso: só os administradores veem" className="flex shrink-0 items-center gap-0.5 text-[10px] text-amber-600"><Lock className="size-3" /> sem acesso</span>
         ) : (
-          <span className="shrink-0 text-[10px] text-gray-400" title="Equipes com acesso (dadas aqui ou herdadas) e as pessoas nelas">{r.equipes} {r.equipes === 1 ? "equipe" : "equipes"} · {r.pessoas} {r.pessoas === 1 ? "pessoa" : "pessoas"}</span>
+          <span className="shrink-0 text-[10px] text-gray-400" title={`Equipes com acesso (dadas aqui ou herdadas) e as pessoas nelas${r.diretas ? `, mais ${r.diretas} com acesso direto` : ""}`}>{r.equipes} {r.equipes === 1 ? "equipe" : "equipes"} · {r.pessoas} {r.pessoas === 1 ? "pessoa" : "pessoas"}</span>
         )}
       </div>
     );

@@ -219,27 +219,54 @@ export function equipesDoRecurso(
   return [...out.values()];
 }
 
+export interface GrantDireto { id: string; usuario_email?: string | null; id_equipe?: string | null; recurso_tipo?: string | null; recurso_id?: string | null; nivel?: GestaoNivel | null; restritivo?: boolean | null }
+
+/**
+ * 0.3.359 (pedido do usuário em 03/12/2026: "quero dar acesso independente da pessoa estar em uma equipe ou não"): as
+ * pessoas com acesso DIRETO que alcançam um lugar — dado nele ("aqui") ou num lugar acima ("herdado do espaço X"). Como
+ * nas equipes, cada pessoa aparece uma vez, com a concessão mais específica. Restritivo e concessão de equipe ficam de fora.
+ */
+export function pessoasDoRecurso(
+  arv: NoEspaco[],
+  tipo: TipoRecurso,
+  id: string,
+  grants: GrantDireto[],
+): { email: string; grant: GrantDireto; aqui: boolean; de: { tipo: TipoRecurso; id: string; nome: string } }[] {
+  const out = new Map<string, { email: string; grant: GrantDireto; aqui: boolean; de: { tipo: TipoRecurso; id: string; nome: string } }>();
+  cadeiaDoRecurso(arv, tipo, id).forEach((r, i) => {
+    for (const g of grants) {
+      const email = g.usuario_email?.toLowerCase();
+      if (!email || g.id_equipe || g.restritivo || g.recurso_tipo !== r.tipo || g.recurso_id !== r.id || out.has(email)) continue;
+      out.set(email, { email, grant: g, aqui: i === 0, de: r });
+    }
+  });
+  return [...out.values()];
+}
+
 /**
  * 0.3.358 (aba "Por espaço e lista"; pedido do usuário em 03/12/2026): o resumo de um lugar na árvore — quantas equipes
  * ATIVAS o alcançam (dadas nele ou herdadas), quantas pessoas diferentes há nelas e se ele está aberto para toda a
  * Gestão (a lista aberta, ou o espaço dela). Pasta não abre: herda o aberto do espaço.
+ * 0.3.359: `diretas` = pessoas com acesso direto (sem equipe); `pessoas` conta as das equipes e as diretas, sem repetir.
  */
 export function resumoDoRecurso(
   arv: NoEspaco[],
   tipo: TipoRecurso,
   id: string,
-  grants: GrantEquipe[],
+  grants: (GrantEquipe & GrantDireto)[],
   equipesAtivas: Set<string>,
   membros: { id_equipe: string; usuario_email: string }[],
   abertos: Map<string, GestaoNivel>,
-): { equipes: number; pessoas: number; aberta: GestaoNivel | null; abertaHerdada: boolean } {
+): { equipes: number; diretas: number; pessoas: number; aberta: GestaoNivel | null; abertaHerdada: boolean } {
   const eqs = equipesDoRecurso(arv, tipo, id, grants).filter((e) => equipesAtivas.has(e.id_equipe));
   const ids = new Set(eqs.map((e) => e.id_equipe));
   const pessoas = new Set(membros.filter((m) => ids.has(m.id_equipe)).map((m) => m.usuario_email.toLowerCase()));
+  const diretas = pessoasDoRecurso(arv, tipo, id, grants);
+  for (const p of diretas) pessoas.add(p.email);
   const propria = tipo === "folder" ? null : abertos.get(chaveRecurso(tipo, id)) ?? null;
   const espaco = cadeiaDoRecurso(arv, tipo, id).find((r) => r.tipo === "space");
   const doEspaco = tipo !== "space" && espaco ? abertos.get(chaveRecurso("space", espaco.id)) ?? null : null;
-  return { equipes: eqs.length, pessoas: pessoas.size, aberta: propria ?? doEspaco, abertaHerdada: !propria && !!doEspaco };
+  return { equipes: eqs.length, diretas: diretas.length, pessoas: pessoas.size, aberta: propria ?? doEspaco, abertaHerdada: !propria && !!doEspaco };
 }
 
 /** "herdado do espaço SST" / "herdado da pasta Serra" — o texto de onde vem uma concessão de cima. */
