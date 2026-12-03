@@ -38,7 +38,13 @@ export type TopicoBib =
   | "situacao"
   | "tempo";
 
-export const TOPICOS_COMUNS: TopicoBib[] = ["meio", "situacao", "tempo"];
+/**
+ * 0.3.361 (pedido do usuário em 03/12/2026: "esses tópicos têm que ser iguais ao modelo de fontes geradoras, evidências,
+ * descrição do risco"): meio de propagação, situação e tempo de exposição deixaram de ser listas comuns com um texto de
+ * padrão por fator. Agora são tópicos POR FATOR, com a marca `padrao` de cada opção (v386 copiou a lista comum para
+ * cada fator). Fica vazia: nenhum tópico é comum.
+ */
+export const TOPICOS_COMUNS: TopicoBib[] = [];
 
 export const ROTULO_TOPICO: Record<TopicoBib, string> = {
   perigo: "Perigo",
@@ -60,6 +66,10 @@ export const TOPICOS_DO_FATOR: TopicoBib[] = [
   "perigo",
   "fonte",
   "evidencia",
+  // 0.3.361: por fator, na mesma ordem do inventário da AEP.
+  "meio",
+  "situacao",
+  "tempo",
   "descricao",
   "danos",
   "medida",
@@ -158,44 +168,24 @@ export function itensDe(
   );
 }
 
-/** Texto padrão do fator para meio/situação/tempo (em psi_biblioteca_fatores). */
-export function padraoComum(b: Biblioteca | null | undefined, fator: string, topico: TopicoBib): string {
-  const f = b?.fatores?.[fator];
-  if (!f) return "";
-  return topico === "meio" ? f.meio_propagacao : topico === "situacao" ? f.situacao_padrao : topico === "tempo" ? f.tempo_exposicao_padrao : "";
+/**
+ * 0.3.361: os textos ATIVOS de um tópico em todos os fatores (e os da lista comum antiga), sem repetir — para quem não
+ * tem fator, como o editor de risco psicossocial (RiscoForm), que oferecia a lista comum de meio e de tempo.
+ */
+export function textosDoTopico(b: Biblioteca | null | undefined, topico: TopicoBib): string[] {
+  const vistos = new Map<string, string>();
+  for (const i of b?.itens ?? []) {
+    if (i.topico !== topico || i.status !== "ativo") continue;
+    const k = i.texto.trim().toLowerCase();
+    if (!vistos.has(k)) vistos.set(k, i.texto.trim());
+  }
+  return [...vistos.values()].sort((x, y) => x.localeCompare(y, "pt-BR"));
 }
 
 /** Ids marcados por padrão num tópico do fator. */
 export function idsPadrao(b: Biblioteca | null | undefined, fator: string, topico: TopicoBib): string[] {
   const opcoes = itensDe(b, fator, topico);
-  if (ehComum(topico)) {
-    const alvo = padraoComum(b, fator, topico).trim().toLowerCase();
-    return opcoes.filter((i) => i.texto.trim().toLowerCase() === alvo).map((i) => i.id_item);
-  }
   return opcoes.filter((i) => i.padrao).map((i) => i.id_item);
-}
-
-/** Coluna de `psi_biblioteca_fatores` que guarda o padrão de cada tópico comum. */
-export const COLUNA_PADRAO_COMUM = {
-  meio: "meio_propagacao",
-  situacao: "situacao_padrao",
-  tempo: "tempo_exposicao_padrao",
-} as const;
-
-/**
- * Fatores cujo padrão (meio/situação/tempo) é ESTE texto.
- *
- * O padrão do fator é guardado como TEXTO e casa com a opção da lista comum
- * pelo texto (`idsPadrao`, acima). Renomear a opção sem levar junto o padrão
- * desfazia o casamento em silêncio: o fator ficava sem nada marcado por
- * padrão (04/11/2026). Mesma comparação de `idsPadrao` — sem caixa, sem espaço
- * nas pontas.
- */
-export function fatoresComPadrao(b: Biblioteca | null | undefined, topico: TopicoBib, texto: string): string[] {
-  if (!ehComum(topico)) return [];
-  const alvo = texto.trim().toLowerCase();
-  if (!alvo) return [];
-  return Object.keys(b?.fatores ?? {}).filter((f) => padraoComum(b, f, topico).trim().toLowerCase() === alvo);
 }
 
 /** "1.3 — texto" quando a opção tem código (fontes geradoras). */

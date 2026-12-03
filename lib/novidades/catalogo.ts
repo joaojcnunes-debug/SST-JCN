@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aep-meio-situacao-tempo-por-fator",
+    data: "2026-12-03",
+    tipo: "melhoria",
+    titulo: "AEP: meio de propagação, situação e tempo de exposição por fator, com padrão Não aplicável, Controlado e Permanente",
+    texto:
+      "Na biblioteca psicossocial, meio de propagação, situação e tempo de exposição passaram a ser como fontes geradoras e " +
+      "evidências: cada fator tem a sua lista, com a marca de padrão em cada opção, e dá para incluir, editar, bloquear e " +
+      "sugerir ali mesmo. Todos os fatores vêm com Não aplicável, Controlado e Permanente como padrão (Controlado e " +
+      "Permanente são opções novas), e o inventário de risco da AEP já abre com elas.",
+    onde: "AEP › Biblioteca psicossocial · AEP › inventário de risco",
+    impacto: "Vale para todas as AEPs: as escolhas feitas à mão nesses três campos foram trocadas pelo padrão novo.",
+    versoes: ["0.3.361"],
+  },
+  {
     id: "gestao-acesso-direto-pessoa",
     data: "2026-12-03",
     tipo: "novidade",
