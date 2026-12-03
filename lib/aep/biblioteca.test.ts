@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existeNaBiblioteca, fatoresComPadrao, idsPadrao, itensDe, montarBiblioteca } from "./biblioteca";
+import { existeNaBiblioteca, idsPadrao, itensDe, montarBiblioteca, textosDoTopico } from "./biblioteca";
 import { idsSelecionados } from "./inventario";
 
 const b = montarBiblioteca(
@@ -15,24 +15,23 @@ const b = montarBiblioteca(
   ],
 );
 
-describe("fatoresComPadrao", () => {
-  test("acha os fatores cujo padrão é o texto — mesma comparação de idsPadrao", () => {
-    assert.deepEqual(fatoresComPadrao(b, "meio", "Interação social").sort(), ["assedio", "sobrecarga"]);
-    // Coerência: são exatamente os fatores em que a opção sai marcada por padrão.
-    assert.deepEqual(idsPadrao(b, "sobrecarga", "meio"), ["M1"]);
-    assert.deepEqual(idsPadrao(b, "isolamento", "meio"), []);
-  });
-
-  test("cada tópico comum olha a sua coluna", () => {
-    assert.deepEqual(fatoresComPadrao(b, "tempo", "Habitual").sort(), ["assedio", "isolamento"]);
-    assert.deepEqual(fatoresComPadrao(b, "situacao", "Anormal"), ["isolamento"]);
-  });
-
-  test("tópico por fator e texto vazio não casam nada", () => {
-    // Nos tópicos por fator o padrão é a marca `padrao` do item, não texto.
-    assert.deepEqual(fatoresComPadrao(b, "perigo", "Assédio moral"), []);
-    assert.deepEqual(fatoresComPadrao(b, "meio", "  "), []);
-    assert.deepEqual(fatoresComPadrao(null, "meio", "Interação social"), []);
+describe("meio, situação e tempo por fator (0.3.361)", () => {
+  test("cada fator tem a sua lista e o padrão é a marca da opção, como nos outros tópicos", () => {
+    const bf = montarBiblioteca(
+      [{ fator: "assedio", ordem: 1 }, { fator: "sobrecarga", ordem: 2 }],
+      [
+        { id_item: "C1", fator: null, topico: "meio", texto: "Lista comum antiga", status: "ativo" },
+        { id_item: "A1", fator: "assedio", topico: "meio", texto: "Não aplicável", status: "ativo", padrao: true },
+        { id_item: "A2", fator: "assedio", topico: "meio", texto: "Relações interpessoais", status: "ativo", padrao: false },
+        { id_item: "A3", fator: "assedio", topico: "tempo", texto: "Permanente", status: "ativo", padrao: true },
+        { id_item: "S1", fator: "sobrecarga", topico: "situacao", texto: "Controlado", status: "ativo", padrao: true },
+      ],
+    );
+    assert.deepEqual(itensDe(bf, "assedio", "meio").map((i) => i.id_item), ["A1", "A2"], "a lista comum antiga não aparece");
+    assert.deepEqual(idsPadrao(bf, "assedio", "meio"), ["A1"]);
+    assert.deepEqual(idsPadrao(bf, "assedio", "tempo"), ["A3"]);
+    assert.deepEqual(idsPadrao(bf, "sobrecarga", "situacao"), ["S1"]);
+    assert.deepEqual(idsPadrao(bf, "sobrecarga", "meio"), [], "cada fator só vê as suas");
   });
 });
 
@@ -47,5 +46,20 @@ describe("opção bloqueada (0.3.348)", () => {
     assert.deepEqual(idsSelecionados({}, "assedio", "perigo", bb), ["A"]);
     assert.deepEqual(idsSelecionados({ inventario: { assedio: { sel: { perigo: ["A", "B"] } } } }, "assedio", "perigo", bb), ["A", "B"]);
     assert.equal(existeNaBiblioteca(bb, "assedio", "perigo", " bloqueada ")?.status, "bloqueado");
+  });
+});
+
+describe("textosDoTopico (0.3.361)", () => {
+  test("junta as opções ativas de todos os fatores e da lista comum antiga, sem repetir, em ordem", () => {
+    const bt = montarBiblioteca([], [
+      { id_item: "1", fator: "assedio", topico: "meio", texto: "Não aplicável", status: "ativo" },
+      { id_item: "2", fator: "sobrecarga", topico: "meio", texto: " Não aplicável ", status: "ativo" },
+      { id_item: "3", fator: null, topico: "meio", texto: "Relações interpessoais", status: "ativo" },
+      { id_item: "4", fator: "assedio", topico: "meio", texto: "Bloqueada", status: "bloqueado" },
+      { id_item: "5", fator: "assedio", topico: "tempo", texto: "Permanente", status: "ativo" },
+    ]);
+    assert.deepEqual(textosDoTopico(bt, "meio"), ["Não aplicável", "Relações interpessoais"]);
+    assert.deepEqual(textosDoTopico(bt, "tempo"), ["Permanente"]);
+    assert.deepEqual(textosDoTopico(null, "meio"), []);
   });
 });

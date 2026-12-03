@@ -33,10 +33,12 @@ const BIB = montarBiblioteca(
     item("S2", "assedio", "sugestao", "Pendente", { padrao: true, status: "pendente" }),
     item("A1", "assedio", "acao", "Código de conduta", { padrao: true }),
     item("A2", "assedio", "acao", "Capacitar lideranças", { padrao: true }),
-    item("ME1", null, "meio", "Relações interpessoais"),
-    item("ME2", null, "meio", "Não Aplicável"),
-    item("SI1", null, "situacao", "Normal"),
-    item("T1", null, "tempo", "Habitual e permanente"),
+    // 0.3.361: meio, situação e tempo são por fator, com a marca de padrão (a lista comum antiga não conta mais).
+    item("ME1", "assedio", "meio", "Relações interpessoais", { padrao: true }),
+    item("ME2", "assedio", "meio", "Não Aplicável"),
+    item("ME0", null, "meio", "Lista comum antiga", { padrao: true }),
+    item("SI1", "assedio", "situacao", "Normal", { padrao: true }),
+    item("T1", "assedio", "tempo", "Habitual e permanente", { padrao: true }),
     item("X1", "sobrecarga", "acao", "Outro fator", { padrao: true }),
     { id_item: "ruim", topico: "inexistente", texto: "x" },
   ],
@@ -51,7 +53,7 @@ const GESTAO = normalizarChecklistGestao({
   },
 });
 
-test("biblioteca: opções por fator, comuns sem fator, só ativas; padrão comum pelo texto do fator", () => {
+test("biblioteca: opções por fator (também meio, situação e tempo), só ativas; padrão pela marca da opção", () => {
   assert.deepEqual(itensDe(BIB, "assedio", "sugestao").map((i) => i.id_item), ["S1"]);
   assert.deepEqual(itensDe(BIB, "assedio", "meio").map((i) => i.id_item).sort(), ["ME1", "ME2"]);
   assert.deepEqual(idsPadrao(BIB, "assedio", "meio"), ["ME1"]);

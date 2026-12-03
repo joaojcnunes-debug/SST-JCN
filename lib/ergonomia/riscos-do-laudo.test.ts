@@ -115,9 +115,9 @@ test("fator da AEP leva o inventário inteiro para os campos do risco (0.3.348)"
       { id_item: "R1", fator: "assedio", topico: "medida_recomendada", texto: "Política de prevenção", status: "ativo", padrao: true },
       { id_item: "S1", fator: "assedio", topico: "sugestao", texto: "Treinar lideranças", status: "ativo", padrao: true },
       { id_item: "A1", fator: "assedio", topico: "acao", texto: "Criar comitê", status: "ativo", padrao: true },
-      { id_item: "C1", fator: null, topico: "meio", texto: "Relações interpessoais", status: "ativo" },
-      { id_item: "C2", fator: null, topico: "situacao", texto: "Normal", status: "ativo" },
-      { id_item: "C3", fator: null, topico: "tempo", texto: "Habitual e permanente", status: "ativo" },
+      { id_item: "C1", fator: "assedio", topico: "meio", texto: "Relações interpessoais", status: "ativo", padrao: true }, // 0.3.361: por fator
+      { id_item: "C2", fator: "assedio", topico: "situacao", texto: "Normal", status: "ativo", padrao: true },
+      { id_item: "C3", fator: "assedio", topico: "tempo", texto: "Habitual e permanente", status: "ativo", padrao: true },
     ],
   );
   const setor = {

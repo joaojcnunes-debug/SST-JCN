@@ -41,7 +41,7 @@ import {
 import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import { opcoesDaLista } from "@/lib/riscos/listas";
 import { useBibliotecaPsi } from "@/lib/hooks/useBibliotecaPsi";
-import { itensDe } from "@/lib/aep/biblioteca";
+import { textosDoTopico } from "@/lib/aep/biblioteca";
 import { ITENS_ORGANIZACIONAL } from "@/lib/aep/checklist-itens";
 import type {
   CategoriaCatalogo,
@@ -510,7 +510,8 @@ export default function RiscoForm({
   // "Permanente"…). Sem a biblioteca (fora do ar, offline), ficam as gerais. A Situação continua a geral (Controlada…):
   // a "situação" da biblioteca (Normal / Emergência) é outra coisa e não vem para o risco.
   const { data: bibliotecaPsi } = useBibliotecaPsi();
-  const listaPsi = (topico: "meio" | "tempo") => (isPsico ? itensDe(bibliotecaPsi, "", topico).map((i) => i.texto) : []);
+  // 0.3.361: meio e tempo passaram a ser por fator na biblioteca; aqui (sem fator) entram as opções de todos, sem repetir.
+  const listaPsi = (topico: "meio" | "tempo") => (isPsico ? textosDoTopico(bibliotecaPsi, topico) : []);
   const opcoesMeio = opcoesDaLista(listaPsi("meio"), opcoesDaLista(configs?.meios_propagacao, MEIOS_PROPAGACAO_DEFAULT), form.meio_propagacao);
   const opcoesTempo = opcoesDaLista(listaPsi("tempo"), opcoesDaLista(configs?.tempos_exposicao, TEMPOS_EXPOSICAO_DEFAULT), form.tempo_exposicao);
 

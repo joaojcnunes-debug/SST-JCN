@@ -2038,7 +2038,7 @@ export default function AepSetoresPage({ idRelatorio }: { idRelatorio: string })
                             isAdmin={isAdmin}
                             onIncluirBiblioteca={(t, texto) =>
                               incluirBiblioteca.mutate(
-                                { fator: ["meio", "situacao", "tempo"].includes(t) ? null : fator, topico: t, texto },
+                                { fator, topico: t, texto }, // 0.3.361: meio/situação/tempo também são do fator
                                 {
                                   // Admin: vira opção marcada e sai dos manuais.
                                   onSuccess: (item) => {
