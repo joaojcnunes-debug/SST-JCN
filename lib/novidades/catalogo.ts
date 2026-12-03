@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-acesso-direto-pessoa",
+    data: "2026-12-03",
+    tipo: "novidade",
+    titulo: "Gestão: dar acesso a uma pessoa sem precisar de equipe",
+    texto:
+      "No Compartilhar da lista, da pasta ou do espaço (e na aba Por espaço e lista), Adicionar pessoa agora vem em Só nesta " +
+      "lista: a pessoa recebe o lugar com o papel escolhido, sem entrar em equipe. Quem ainda não é da Gestão entra nela. As " +
+      "pessoas com acesso direto aparecem numa seção própria, com o papel (dá para mudar), de onde vem e o botão de tirar. " +
+      "Numa equipe continua a um clique.",
+    onde: "Gestão › Compartilhar · Membros e acessos › Por espaço e lista",
+    versoes: ["0.3.359"],
+  },
+  {
     id: "gestao-acessos-por-espaco-lista",
     data: "2026-12-03",
     tipo: "melhoria",

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ChevronDown, ChevronRight, Folder, Globe, LayoutGrid, List, Lock, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, Globe, LayoutGrid, List, Lock, ShieldCheck, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
 import SeletorNivel from "@/components/gestao/SeletorNivel";
@@ -11,7 +11,7 @@ import AbaEfetivo from "@/components/gestao/acessos/AbaEfetivo";
 import BuscaUnica, { type OpcaoBusca } from "@/components/gestao/acessos/BuscaUnica";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
-import { cadeiaDoRecurso, equipesDoRecurso, listasCobertas, rotuloHeranca, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
+import { cadeiaDoRecurso, equipesDoRecurso, listasCobertas, pessoasDoRecurso, rotuloHeranca, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
 import { ROTULO_PAPEL, rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,10 @@ const inputCls = "rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm
  * pessoa, quem acessa de fato (lista) ou as listas cobertas (espaço/pasta). Nasceu no Compartilhar (Etapa 1 de Membros e
  * acessos, 0.3.351; pedido do usuário em 01/12/2026, inspirado no Share do ClickUp e nos membros do quadro do Trello) e
  * foi separado na 0.3.358 para a aba "Por espaço e lista" de Membros e acessos usar o mesmo painel.
- * O acesso continua só por equipe (decisão da 0.3.910); as gravações são as mesmas RPCs logadas de Membros e acessos.
+ * 0.3.359 (pedido do usuário em 03/12/2026: "quero dar acesso independente da pessoa estar em uma equipe ou não"): volta o
+ * acesso DIRETO à pessoa (o banco nunca deixou de ter: gestao_alterar_acesso, com histórico). Para não repetir o problema
+ * que tirou o botão na 0.3.910 (acesso direto escondido segurando quem saía da equipe), as pessoas com acesso direto
+ * ficam numa seção própria, com a origem e o botão de tirar. As gravações são as mesmas RPCs logadas de Membros e acessos.
  */
 export default function PainelDoRecurso({
   d,
@@ -46,11 +49,14 @@ export default function PainelDoRecurso({
   const [pessoa, setPessoa] = useState("");
   const [equipeDaPessoa, setEquipeDaPessoa] = useState("");
   const [nivelPessoa, setNivelPessoa] = useState<GestaoNivel>("edit_all");
+  // 0.3.359: decisão do usuário — "Só neste lugar" vem marcado; "Numa equipe" fica a um clique.
+  const [modoAdd, setModoAdd] = useState<"lugar" | "equipe">("lugar");
 
   const { tipo, id } = recurso;
   const cadeia = useMemo(() => cadeiaDoRecurso(d.arvore, tipo, id), [d.arvore, tipo, id]);
   const caminho = [...cadeia].reverse().map((r) => r.nome).join(" › ");
   const equipes = useMemo(() => equipesDoRecurso(d.arvore, tipo, id, d.acessos), [d.arvore, d.acessos, tipo, id]);
+  const diretas = useMemo(() => pessoasDoRecurso(d.arvore, tipo, id, d.acessos), [d.arvore, d.acessos, tipo, id]);
   const cobertas = useMemo(() => (tipo !== "list" ? listasCobertas(d.arvore, tipo, id) : []), [d.arvore, tipo, id]);
   const admins = useMemo(() => d.usuarios.filter((u) => u.perfil === "Admin"), [d.usuarios]);
   const equipeMembros = d.equipeMembros;
@@ -148,6 +154,36 @@ export default function PainelDoRecurso({
     if (await executar(passos, "entrada na equipe", `${nome} entrou na equipe ${nomeEq} — ${rotuloNivel(nivelPessoa)}`)) {
       setPessoa("");
     }
+  }
+
+  // ── 0.3.359: acesso direto à pessoa ──
+  const nomeDe = (email: string) => d.nomePorEmail.get(email.toLowerCase()) ?? email;
+  const jaDiretoAqui = !!pessoa && diretas.some((p) => p.aqui && p.email === pessoa.toLowerCase());
+
+  async function darAcessoDireto() {
+    if (!pessoa) return;
+    const nome = nomeDe(pessoa);
+    const motivo = await pedirMotivo("Dar acesso à pessoa", `${nome} passa a acessar ${caminho} como ${rotuloNivel(nivelPessoa)}, sem precisar de equipe.`);
+    if (!motivo) return;
+    // Quem ainda não está ativo na Gestão entra nela (o perfil Admin já vê tudo e não precisa).
+    const foraDaGestao = !d.membrosAtivos.has(pessoa.toLowerCase()) && d.perfilPorEmail.get(pessoa.toLowerCase()) !== "Admin";
+    const passos: Passo[] = [
+      ...(foraDaGestao ? [{ op: "membro" as const, email: pessoa }] : []),
+      { op: "pessoa", email: pessoa, tipo, id, nivel: nivelPessoa },
+    ];
+    if (await executar(passos, motivo, `${nome} com acesso a ${nomeRecurso} — ${rotuloNivel(nivelPessoa)}`)) setPessoa("");
+  }
+
+  async function mudarNivelDireto(email: string, nivel: GestaoNivel) {
+    const motivo = await pedirMotivo("Mudar o papel", `${nomeDe(email)} em ${caminho}: ${rotuloNivel(nivel)}.`);
+    if (!motivo) return;
+    await executar([{ op: "pessoa", email, tipo, id, nivel }], motivo, `${nomeDe(email)} — ${rotuloNivel(nivel)} em ${nomeRecurso}`);
+  }
+
+  async function tirarDireto(email: string) {
+    const motivo = await pedirMotivo("Tirar o acesso direto", `${nomeDe(email)} deixa de acessar ${caminho} por este acesso direto (o que vem das equipes continua).`);
+    if (!motivo) return;
+    await executar([{ op: "pessoa", email, tipo, id, nivel: null }], motivo, `${nomeDe(email)} sem o acesso direto a ${nomeRecurso}`);
   }
 
   const jaNaEquipe = !!pessoa && !!equipeDaPessoa && (membrosPorEquipe.get(equipeDaPessoa) ?? []).some((m) => m.usuario_email.toLowerCase() === pessoa.toLowerCase());
@@ -266,12 +302,63 @@ export default function PainelDoRecurso({
             </div>
           </section>
 
+          {/* 1b) Pessoas com acesso direto (0.3.359) */}
+          <section className="rounded-lg border border-gray-200">
+            <div className="border-b border-gray-100 bg-gray-50/70 px-3 py-1.5 text-xs font-semibold text-gray-700">Pessoas com acesso direto ({diretas.length})</div>
+            <div className="space-y-1 p-2">
+              {diretas.length === 0 && <p className="px-1 py-1 text-xs text-gray-400">Ninguém tem acesso direto aqui: o acesso vem só das equipes.</p>}
+              {diretas.map((p) => (
+                <div key={p.email} className="flex flex-wrap items-center gap-2 rounded-md border border-gray-100 px-2 py-1.5">
+                  <AvatarPessoa nome={nomeDe(p.email)} className="size-6 text-[9px]" />
+                  <span className="min-w-[10rem] flex-1 truncate text-sm text-gray-800" title={p.email}>{nomeDe(p.email)}</span>
+                  {p.aqui ? (
+                    <SeletorNivel value={(p.grant.nivel ?? "view_all") as GestaoNivel} onChange={(n) => mudarNivelDireto(p.email, n)} className={`${inputCls} w-[13rem] max-w-full py-1 text-xs`} title="Papel da pessoa neste lugar" />
+                  ) : (
+                    <span className="shrink-0 text-[11px] text-gray-500">{rotuloNivel((p.grant.nivel ?? "view_all") as GestaoNivel)}</span>
+                  )}
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium", p.aqui ? "bg-marca-light text-marca-primary" : "bg-gray-100 text-gray-600")}>
+                    {p.aqui ? `dado nesta ${ROTULO_TIPO[tipo].toLowerCase()}` : rotuloHeranca(p.de)}
+                  </span>
+                  {p.aqui ? (
+                    <button type="button" disabled={gravando} title="Tirar o acesso direto" onClick={() => tirarDireto(p.email)} className="flex size-7 shrink-0 items-center justify-center rounded-md text-gray-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
+                      <Trash2 className="size-4" />
+                    </button>
+                  ) : (
+                    <span className="size-7 shrink-0" title={`Para tirar, mude no ${p.de.tipo === "space" ? "espaço" : "pasta"} ${p.de.nome}`} />
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* 2) Pôr uma pessoa */}
           <section className="rounded-lg border border-gray-200">
             <div className="border-b border-gray-100 bg-gray-50/70 px-3 py-1.5 text-xs font-semibold text-gray-700">Adicionar pessoa</div>
             <div className="space-y-2 p-2">
-              {equipesComAcessoAtivas.length === 0 ? (
-                <p className="text-xs text-gray-500">O acesso é dado por equipe: primeiro dê acesso a uma equipe acima, depois ponha a pessoa nela.</p>
+              <div className="inline-flex rounded-md border border-gray-200 p-0.5 text-xs">
+                {([["lugar", tipo === "space" ? "Só neste espaço" : tipo === "folder" ? "Só nesta pasta" : "Só nesta lista"], ["equipe", "Numa equipe"]] as const).map(([m, rot]) => (
+                  <button key={m} type="button" onClick={() => setModoAdd(m)} className={cn("inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium", modoAdd === m ? "bg-marca-primary text-white" : "text-gray-600 hover:bg-gray-50")}>
+                    {m === "lugar" ? <UserRound className="size-3.5" /> : <Users className="size-3.5" />} {rot}
+                  </button>
+                ))}
+              </div>
+              {modoAdd === "lugar" ? (
+                <>
+                  <BuscaUnica opcoes={opcoesPessoa} value={pessoa} onChange={setPessoa} placeholder="Buscar pessoa por nome ou e-mail…" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-gray-500">com o papel</span>
+                    <SeletorNivel value={nivelPessoa} onChange={setNivelPessoa} className={`${inputCls} w-[15.5rem] max-w-full`} title={`Papel da pessoa em ${nomeRecurso}`} />
+                    <button type="button" onClick={darAcessoDireto} disabled={!pessoa || jaDiretoAqui || gravando} className="ml-auto inline-flex items-center gap-1 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50">
+                      <UserPlus className="size-4" /> Dar acesso
+                    </button>
+                  </div>
+                  {jaDiretoAqui && <p className="text-[11px] text-amber-700">Esta pessoa já tem acesso direto aqui: mude o papel na lista acima.</p>}
+                  <p className="text-[11px] text-gray-400">
+                    A pessoa acessa só {tipo === "list" ? "esta lista" : tipo === "folder" ? "esta pasta e as listas dela" : "este espaço e as listas dele"}, sem entrar em equipe. Quem ainda não é da Gestão entra nela.
+                  </p>
+                </>
+              ) : equipesComAcessoAtivas.length === 0 ? (
+                <p className="text-xs text-gray-500">Nenhuma equipe tem acesso aqui ainda: dê acesso a uma equipe acima, ou use &quot;Só neste lugar&quot;.</p>
               ) : (
                 <>
                   <BuscaUnica opcoes={opcoesPessoa} value={pessoa} onChange={setPessoa} placeholder="Buscar pessoa por nome ou e-mail…" />

@@ -1,5 +1,6 @@
 // Ajuda da Gestão — a parte de Membros e acessos (0.3.357). Escrita a partir do que a tela e o banco fazem desde as
-// Etapas 1–4 de Membros e acessos (0.3.351–0.3.355), da reorganização da aba Equipes (0.3.356) e da aba Por espaço e lista (0.3.358).
+// Etapas 1–4 de Membros e acessos (0.3.351–0.3.355), da reorganização da aba Equipes (0.3.356), da aba Por espaço e lista
+// (0.3.358) e do acesso direto à pessoa (0.3.359).
 
 import type { TopicoAjuda } from "./ajuda-busca";
 
@@ -10,12 +11,13 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     id: "acessos-visao",
     grupo: G,
     titulo: "Quem vê o quê",
-    resumo: "O acesso é dado por **equipe**: a equipe diz onde as pessoas entram e cada pessoa tem um papel.",
+    resumo: "O acesso é dado a uma **equipe** ou **direto à pessoa**, sempre com um papel.",
     blocos: [
-      { tipo: "p", texto: "Toda lista é **privada** por padrão: só entra quem recebeu acesso por uma equipe, e os administradores. Quem não tem acesso nem vê a lista na barra lateral." },
+      { tipo: "p", texto: "Toda lista é **privada** por padrão: só entra quem recebeu acesso (por uma equipe ou direto) e os administradores. Quem não tem acesso nem vê a lista na barra lateral." },
       { tipo: "lista", itens: [
         "**Equipe** = um grupo de pessoas que trabalham nos mesmos lugares. Ela diz **onde** entram (espaços, pastas, listas) e **quem** entra.",
         "**Papel** = o que cada pessoa pode fazer nesses lugares: Leitor, Comentarista, Editor ou Gestor da lista.",
+        "**Acesso direto** = uma pessoa recebe um lugar sozinha, sem entrar em equipe (no Compartilhar, em **Adicionar pessoa › Só nesta lista**). Bom para um caso pontual; para um grupo que trabalha junto, a equipe é mais fácil de manter.",
         "**Herança:** acesso dado num espaço vale para todas as pastas e listas dele; o dado numa pasta vale para as listas dela.",
         "**Administradores** (perfil Admin e os gestores da Gestão) veem e fazem tudo, sem precisar de equipe.",
       ] },
@@ -64,7 +66,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     blocos: [
       { tipo: "p", texto: "À esquerda fica a árvore **Espaço › Pasta › Lista**, com busca. Cada lugar mostra quantas equipes entram nele (dadas ali ou herdadas de cima) e quantas pessoas há nelas. O globo verde quer dizer que o lugar está **aberto para toda a Gestão**, e **sem acesso** quer dizer que só os administradores veem." },
       { tipo: "p", texto: "Clique num lugar: à direita aparece o mesmo painel do **Compartilhar**, com Quem pode ver, as equipes com acesso e de onde vem cada uma, **Dar acesso a uma equipe**, **Adicionar pessoa** e, na lista, quem acessa pessoa por pessoa." },
-      { tipo: "dica", texto: "Use esta aba para conferir uma lista ou um espaço inteiro, e a aba **Equipes** para montar uma equipe. O acesso continua sendo dado sempre a uma equipe." },
+      { tipo: "dica", texto: "Use esta aba para conferir uma lista ou um espaço inteiro, e a aba **Equipes** para montar uma equipe. Aqui também dá para dar acesso direto a uma pessoa, sem equipe." },
     ],
   },
   {
@@ -75,12 +77,14 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     blocos: [
       { tipo: "lista", itens: [
         "Mostra as **equipes com acesso** e de onde vem cada uma: \"dada nesta lista\" ou \"herdado do espaço\".",
-        "**Dar acesso a uma equipe** e **adicionar pessoa** (numa equipe que já tem acesso) ali mesmo.",
+        "**Dar acesso a uma equipe** ali mesmo.",
+        "**Pessoas com acesso direto:** quem recebeu o lugar sem equipe, com o papel (dá para mudar), de onde vem (\"dado nesta lista\" ou \"herdado do espaço\") e o botão de tirar.",
+        "**Adicionar pessoa:** **Só nesta lista** (ou pasta, ou espaço) dá acesso direto, sem equipe, e já vem marcado; **Numa equipe** põe a pessoa numa equipe que já tem acesso (e ela ganha todos os acessos da equipe). Quem ainda não é da Gestão entra nela.",
         "Na lista, **quem acessa pessoa por pessoa**, com o papel e a regra que manda.",
         "**Quem pode ver:** deixa a lista ou o espaço **privado** ou **aberto para toda a Gestão** como Leitor, Comentarista ou Editor.",
       ] },
       { tipo: "p", texto: "No topo de cada lista aparecem os **avatares dos membros**; para o gestor, clicar neles abre o Compartilhar." },
-      { tipo: "dica", texto: "**Aberto** é um piso: todo membro da Gestão vê a lista naquele papel, e quem tem papel maior por equipe continua com o maior. O espaço aberto vale para todas as listas dele." },
+      { tipo: "dica", texto: "**Aberto** é um piso: todo membro da Gestão vê a lista naquele papel, e quem tem papel maior (por equipe ou direto) continua com o maior. O espaço aberto vale para todas as listas dele." },
     ],
   },
   {
@@ -138,7 +142,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
 
 export const PERGUNTAS_ACESSOS: TopicoAjuda[] = [
   { id: "faq-nao-vejo-lista", grupo: "Perguntas", titulo: "Não vejo uma lista que um colega vê. Por quê?", blocos: [
-    { tipo: "p", texto: "A lista é privada e você não está numa equipe que entra nela. Use **Pedir acesso** na barra lateral, ou peça a um gestor da Gestão." },
+    { tipo: "p", texto: "A lista é privada e você não recebeu acesso a ela (nem por equipe, nem direto). Use **Pedir acesso** na barra lateral, ou peça a um gestor da Gestão." },
   ] },
   { id: "faq-nao-configuro", grupo: "Perguntas", titulo: "Por que não consigo mudar os status ou os campos da lista?", blocos: [
     { tipo: "p", texto: "Configurar a lista é do **Gestor da lista**. Editor cria e edita tarefas, mas não muda status, campos, automações nem a ordem das colunas." },
@@ -148,5 +152,9 @@ export const PERGUNTAS_ACESSOS: TopicoAjuda[] = [
   ] },
   { id: "faq-supervisor", grupo: "Perguntas", titulo: "O que o supervisor de uma equipe pode fazer?", blocos: [
     { tipo: "p", texto: "Vê e edita o **Meu Quadro** das pessoas da equipe. Nas listas, vale o papel dele, como para qualquer pessoa." },
+  ] },
+  // 0.3.359: tirar alguém de uma equipe não tira o acesso direto.
+  { id: "faq-acesso-direto", grupo: "Perguntas", titulo: "Tirei a pessoa da equipe e ela ainda vê a lista. Por quê?", blocos: [
+    { tipo: "p", texto: "Ela deve ter **acesso direto** à lista (ou ao espaço). Abra o **Compartilhar** da lista: a seção **Pessoas com acesso direto** mostra quem recebeu sem equipe; tire ali. Em Membros e acessos › **Por pessoa** aparece tudo o que a pessoa acessa e de onde vem." },
   ] },
 ];
