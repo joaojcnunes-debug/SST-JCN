@@ -100,7 +100,7 @@ export default function TirarDaEquipeDialog({
               </ul>
               <p className="text-xs text-gray-500">
                 &quot;Manter só as próprias&quot; dá acesso direto a essas listas como <strong>{rotuloNivel("edit")}</strong>: {saida.nome} vê só as tarefas
-                em que está. Dá para tirar depois no Compartilhar da lista.
+                em que está. Se depois ela voltar a essas listas por uma equipe, a Gestão pergunta se tira esse acesso direto.
               </p>
             </>
           ) : (

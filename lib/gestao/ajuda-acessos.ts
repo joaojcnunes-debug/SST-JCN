@@ -57,6 +57,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
       { tipo: "p", texto: "**Papel padrão:** ao trocar, a Gestão pergunta se quem estava no padrão antigo passa para o novo. As exceções ficam como estão." },
       { tipo: "p", texto: "**Supervisor** (o selo com o olho): vê e edita o **Meu Quadro** das pessoas daquela equipe. Não muda o papel nas listas." },
       { tipo: "dica", texto: "Equipe **inativa** não dá acesso a ninguém. Tirar alguém de uma equipe tira só o acesso que vinha dela: a pessoa **continua** responsável, seguidora ou alocada nas tarefas. Mas, sem acesso à lista, ela deixa de vê-las — por isso, se houver tarefa aberta dela numa lista que vai perder, a Gestão avisa e oferece **Manter só as próprias** (acesso direto como Editor · só as próprias nessas listas)." },
+      { tipo: "p", texto: "**Voltando por outra equipe:** os vínculos da pessoa nas tarefas continuam lá e voltam a valer. Mas o acesso direto dado na lista vale mais do que o da equipe que entra pela pasta ou pelo espaço — a pessoa ficaria presa nele. Por isso, ao pôr alguém numa equipe, se ele tiver um acesso direto assim, a Gestão pergunta se **tira o acesso direto** para valer o papel da equipe." },
     ],
   },
   {

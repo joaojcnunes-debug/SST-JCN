@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contagemPadrao, filtrarEquipes, listasQuePerde, nivelMaisComum, padraoDaEquipe } from "./equipes";
+import { contagemPadrao, diretosQueLimitam, filtrarEquipes, listasQuePerde, nivelMaisComum, padraoDaEquipe } from "./equipes";
 import { montarArvore } from "./acessos";
 
 const membros = [
@@ -64,4 +64,26 @@ test("listas que a pessoa deixa de ver ao sair da equipe (0.3.366): só as que n
   assert.deepEqual(listasQuePerde(arv, "TERE", "claudia@x.com", grants, new Set(["AGENDA"])).map((l) => l.id), ["Q1"]);
   assert.deepEqual(listasQuePerde(arv, "TERE", "claudia@x.com", grants, new Set()).map((l) => l.id).sort(), ["Q1", "Q2"], "equipe inativa/sem a pessoa não segura");
   assert.deepEqual(listasQuePerde(arv, "OUTRA", "claudia@x.com", grants, new Set()), []);
+});
+
+test("acesso direto que limita quem entra na equipe (0.3.367): só o mais específico que o da equipe", () => {
+  const arv = montarArvore(
+    [{ id: "E1", nome: "Geral", ordem: 1 }],
+    [{ id: "P1", id_espaco: "E1", nome: "Chabra", ordem: 0 }],
+    [
+      { id_quadro: "Q1", nome: "Teresópolis", id_espaco: "E1", id_pasta: "P1" },
+      { id_quadro: "Q2", nome: "Friburgo", id_espaco: "E1", id_pasta: "P1" },
+      { id_quadro: "Q3", nome: "Solta", id_espaco: null, id_pasta: null },
+    ],
+  );
+  const grants = [
+    { id: "g1", id_equipe: "NOVA", recurso_tipo: "folder", recurso_id: "P1" },
+    { id: "g2", id_equipe: "NOVA", recurso_tipo: "list", recurso_id: "Q2" },
+    { id: "d1", usuario_email: "Claudia@x.com", recurso_tipo: "list", recurso_id: "Q1", nivel: "edit" as const },
+    { id: "d2", usuario_email: "claudia@x.com", recurso_tipo: "list", recurso_id: "Q2", nivel: "edit" as const },
+    { id: "d3", usuario_email: "claudia@x.com", recurso_tipo: "list", recurso_id: "Q3", nivel: "edit" as const },
+  ];
+  // Q1: equipe pela pasta, direto na lista → limita. Q2: equipe também na lista → somam. Q3: equipe não alcança.
+  assert.deepEqual(diretosQueLimitam(arv, "NOVA", "claudia@x.com", grants).map((x) => [x.id, x.nome, x.nivel]), [["Q1", "Teresópolis", "edit"]]);
+  assert.deepEqual(diretosQueLimitam(arv, "OUTRA", "claudia@x.com", grants), []);
 });

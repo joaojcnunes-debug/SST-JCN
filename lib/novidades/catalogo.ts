@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-direto-que-limita",
+    data: "2026-12-04",
+    tipo: "melhoria",
+    titulo: "Gestão: ao pôr alguém numa equipe, aviso de acesso direto que limitaria o papel",
+    texto:
+      "Quem volta a uma lista por outra equipe continua com os vínculos nas tarefas. Mas um acesso direto na lista (como o " +
+      "Manter só as próprias) vale mais do que o da equipe que entra pela pasta ou pelo espaço. Agora, ao pôr a pessoa na " +
+      "equipe (+ Pessoas, Adicionar pessoa › Numa equipe ou equipe nova), a Gestão pergunta se tira esse acesso direto, " +
+      "para valer o papel da equipe.",
+    onde: "Gestão › Membros e acessos",
+    versoes: ["0.3.367"],
+  },
+  {
     id: "gestao-so-proprias-subtarefa-e-troca-de-equipe",
     data: "2026-12-04",
     tipo: "correcao",
