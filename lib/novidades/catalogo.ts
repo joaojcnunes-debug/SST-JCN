@@ -41,6 +41,17 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-busca-equipe",
+    data: "2026-12-04",
+    tipo: "melhoria",
+    titulo: "Gestão: busca na lista de equipes",
+    texto:
+      "Em Membros e acessos › Equipes, o campo Buscar equipe ou pessoa filtra a lista pelo nome da equipe ou pelo nome de " +
+      "quem está nela, sem precisar de acento. Buscar uma pessoa mostra as equipes dela.",
+    onde: "Gestão › Membros e acessos › Equipes",
+    versoes: ["0.3.363"],
+  },
+  {
     id: "comercial-medicoes-quimicos-ergonomicos",
     data: "2026-12-03",
     tipo: "correcao",
