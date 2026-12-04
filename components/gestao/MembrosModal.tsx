@@ -107,7 +107,7 @@ export default function MembrosModal({
         {aba === "historico" && <AbaHistorico d={d} />}
 
         <p className="flex items-center gap-1 text-[11px] text-gray-400">
-          <ShieldCheck className="size-3.5" /> Administradores (perfil Admin) veem tudo e não precisam de acesso. Toda alteração fica no Histórico (o motivo é opcional).
+          <ShieldCheck className="size-3.5" /> Gestores da Gestão (dono e administradores) veem tudo e não precisam de acesso; o perfil Admin do painel não. Toda alteração fica no Histórico (o motivo é opcional).
         </p>
       </div>
       {dialogo}

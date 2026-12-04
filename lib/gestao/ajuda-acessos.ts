@@ -13,13 +13,13 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     titulo: "Quem vê o quê",
     resumo: "O acesso é dado a uma **equipe** ou **direto à pessoa**, sempre com um papel.",
     blocos: [
-      { tipo: "p", texto: "Toda lista é **privada** por padrão: só entra quem recebeu acesso (por uma equipe ou direto) e os administradores. Quem não tem acesso nem vê a lista na barra lateral." },
+      { tipo: "p", texto: "Toda lista é **privada** por padrão: só entra quem recebeu acesso (por uma equipe ou direto) e os gestores da Gestão. Quem não tem acesso nem vê a lista na barra lateral." },
       { tipo: "lista", itens: [
         "**Equipe** = um grupo de pessoas que trabalham nos mesmos lugares. Ela diz **onde** entram (espaços, pastas, listas) e **quem** entra.",
         "**Papel** = o que cada pessoa pode fazer nesses lugares: Leitor, Comentarista, Editor ou Gestor da lista.",
         "**Acesso direto** = uma pessoa recebe um lugar sozinha, sem entrar em equipe (no Compartilhar, em **Adicionar pessoa › Só nesta lista**). Bom para um caso pontual; para um grupo que trabalha junto, a equipe é mais fácil de manter.",
         "**Herança:** acesso dado num espaço vale para todas as pastas e listas dele; o dado numa pasta vale para as listas dela.",
-        "**Administradores** (perfil Admin e os gestores da Gestão) veem e fazem tudo, sem precisar de equipe.",
+        "**Gestores da Gestão** (o dono e os administradores dela) veem e fazem tudo, sem precisar de equipe. O **perfil Admin do painel** não: na Gestão ele vê só o que as equipes e os acessos diretos derem, como qualquer pessoa.",
       ] },
       { tipo: "dica", texto: "Só os **gestores da Gestão** (dono e administradores) dão e tiram acesso. Quem não é gestor pode **pedir acesso** (veja abaixo)." },
     ],
@@ -65,7 +65,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     titulo: "Por espaço e lista",
     resumo: "Membros e acessos › **Por espaço e lista**: quem entra em cada lugar, olhando a partir do lugar.",
     blocos: [
-      { tipo: "p", texto: "À esquerda fica a árvore **Espaço › Pasta › Lista**, com busca. Cada lugar mostra quantas equipes entram nele (dadas ali ou herdadas de cima) e quantas pessoas há nelas. O globo verde quer dizer que o lugar está **aberto para toda a Gestão**, e **sem acesso** quer dizer que só os administradores veem." },
+      { tipo: "p", texto: "À esquerda fica a árvore **Espaço › Pasta › Lista**, com busca. Cada lugar mostra quantas equipes entram nele (dadas ali ou herdadas de cima) e quantas pessoas há nelas. O globo verde quer dizer que o lugar está **aberto para toda a Gestão**, e **sem acesso** quer dizer que só os gestores da Gestão veem." },
       { tipo: "p", texto: "Clique num lugar: à direita aparece o mesmo painel do **Compartilhar**, com Quem pode ver, as equipes com acesso e de onde vem cada uma, **Dar acesso a uma equipe**, **Adicionar pessoa** e, na lista, quem acessa pessoa por pessoa." },
       { tipo: "dica", texto: "Use esta aba para conferir uma lista ou um espaço inteiro, e a aba **Equipes** para montar uma equipe. Aqui também dá para dar acesso direto a uma pessoa, sem equipe." },
     ],
@@ -94,7 +94,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     titulo: "Por pessoa: entrada e saída",
     resumo: "Membros e acessos › **Por pessoa**: o que cada pessoa acessa de fato, e entrada e saída de funcionários.",
     blocos: [
-      { tipo: "p", texto: "Busque a pessoa: aparecem todas as listas que ela acessa, o papel e de onde vem (equipe, espaço, aberto, administrador)." },
+      { tipo: "p", texto: "Busque a pessoa: aparecem todas as listas que ela acessa, o papel e de onde vem (equipe, espaço, aberto, gestor da Gestão)." },
       { tipo: "lista", itens: [
         "**Aplicar perfil:** dá à pessoa um perfil de acesso pronto (veja Perfis). A Gestão sugere o perfil pelo cargo ou função dela.",
         "**Copiar acesso de…:** dá as mesmas equipes, papéis e unidades de outra pessoa.",

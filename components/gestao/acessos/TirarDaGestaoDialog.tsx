@@ -53,7 +53,7 @@ export default function TirarDaGestaoDialog({
   const opcoesDestino = useMemo<OpcaoBusca[]>(
     () =>
       d.usuarios
-        .filter((u) => u.email.toLowerCase() !== k && (u.perfil === "Admin" || d.membrosAtivos.has(u.email.toLowerCase())))
+        .filter((u) => u.email.toLowerCase() !== k && (d.membrosAtivos.has(u.email.toLowerCase())))
         .map((u) => ({ id: u.email, titulo: u.nome, sub: u.email })),
     [d.usuarios, d.membrosAtivos, k],
   );

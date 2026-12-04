@@ -113,7 +113,7 @@ export function TabelaPermissoes({ className }: { className?: string }) {
           ))}
           <tr className="border-t border-gray-100 bg-gray-50/60">
             <td colSpan={5} className="px-2 py-1.5 text-gray-500">
-              Dar e tirar acesso: só os gestores da Gestão. Administradores (perfil Admin) veem e fazem tudo. Com &quot;só as
+              Dar e tirar acesso: só os gestores da Gestão (dono e administradores), que também veem e fazem tudo. O perfil Admin do painel segue o papel dele, como todos. Com &quot;só as
               próprias&quot;, o papel vale só nas tarefas em que a pessoa está. Exemplo: {rotuloNivel("edit")}.
             </td>
           </tr>

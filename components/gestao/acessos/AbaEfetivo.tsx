@@ -79,22 +79,23 @@ export default function AbaEfetivo({
       d.usuarios
         .filter((u) => !perfil || u.perfil === perfil)
         .map((u) => {
-          const admin = u.perfil === "Admin";
+          // 0.3.364: "gestor" = dono/administrador da Gestão (o perfil Admin do painel não vê mais tudo aqui).
+          const admin = ["owner", "admin"].includes(d.papelPorEmail.get(u.email.toLowerCase()) ?? "");
           const fora = !admin && !d.membrosAtivos.has(u.email.toLowerCase());
           return {
             id: u.email,
             titulo: u.nome,
             sub: u.email,
-            marca: admin ? "Admin" : fora ? "fora da Gestão" : undefined,
+            marca: admin ? "gestor" : fora ? "fora da Gestão" : undefined,
             marcaCls: fora ? "bg-gray-100 text-gray-500" : "bg-marca-light text-marca-primary",
           };
         }),
-    [d.usuarios, d.membrosAtivos, perfil],
+    [d.usuarios, d.membrosAtivos, d.papelPorEmail, perfil],
   );
   const opcoesLista = useMemo<OpcaoBusca[]>(() => listas.map((l) => ({ id: l.id, titulo: l.caminho })), [listas]);
 
   // ── Tirar da Gestão (por pessoa): sai das equipes, perde os acessos diretos e fica inativa no
-  // roster (mantém o papel, para reativar igual). A conta do painel não muda. Perfil Admin vê tudo
+  // roster (mantém o papel, para reativar igual). A conta do painel não muda. Gestor da Gestão vê tudo
   // pelo perfil, então não há o que tirar aqui.
   const papel = email ? d.papelPorEmail.get(email.toLowerCase()) : undefined;
   const podeTirarDaGestao = !!email && !!papel && d.perfilPorEmail.get(email.toLowerCase()) !== "Admin";

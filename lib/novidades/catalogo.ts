@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-admin-nao-ve-tudo",
+    data: "2026-12-04",
+    tipo: "atencao",
+    titulo: "Gestão: o perfil Admin do sistema não vê mais tudo na Gestão",
+    texto:
+      "Na Gestão, quem vê e gerencia todas as listas sem precisar de equipe passa a ser só o dono e os administradores da " +
+      "Gestão. O perfil Admin do sistema vê só os espaços e listas em que foi colocado (por equipe ou acesso direto), como " +
+      "qualquer pessoa, e em Colaboradores vê as equipes que supervisiona. Forçar uma etapa barrada e mexer em automações " +
+      "continuam valendo para ele nas listas que acessa.",
+    onde: "Gestão",
+    impacto: "Admin que precisar ver uma lista deve ser posto numa equipe dela, receber acesso direto ou virar administrador da Gestão.",
+    versoes: ["0.3.364"],
+  },
+  {
     id: "gestao-busca-equipe",
     data: "2026-12-04",
     tipo: "melhoria",
