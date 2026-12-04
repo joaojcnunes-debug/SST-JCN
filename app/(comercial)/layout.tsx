@@ -8,11 +8,12 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { FileText, Grid3x3, Handshake, Home, LayoutTemplate, Tags } from "lucide-react";
+import { Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRequireModule } from "@/lib/hooks/useRequireModule";
+import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
 
 const NAVEGACAO: NavSection = { label: "Navegação", items: [{ href: "/inicio", label: "Início", icon: Home }] };
 
@@ -41,10 +42,15 @@ const ORCAMENTOS: NavSection[] = [
   NAVEGACAO,
 ];
 
+// 0.3.369 (precificação, Fase 1): a Base de custos só aparece para o gestor de preços (a RLS também só deixa ele ler).
+const BASE_CUSTOS = { href: "/comercial-orcamentos/custos", label: "Base de custos", icon: Calculator };
+const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS] }, NAVEGACAO];
+
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();
   useRequireModule("comercial");
   const orcamentos = (usePathname() ?? "").startsWith("/comercial-orcamentos");
+  const { data: gestorPrecos } = useEhGestorPrecos();
 
   return (
     <div className="casca min-h-screen">
@@ -52,7 +58,7 @@ export default function ComercialLayout({ children }: { children: ReactNode }) {
         title={orcamentos ? "Orçamentos" : "Comercial"}
         subtitle={orcamentos ? "Comercial" : "Oportunidades"}
         logoHref={orcamentos ? "/comercial-orcamentos" : "/comercial"}
-        sections={orcamentos ? ORCAMENTOS : OPORTUNIDADES}
+        sections={orcamentos ? (gestorPrecos ? ORCAMENTOS_GESTOR : ORCAMENTOS) : OPORTUNIDADES}
         backHref="/modulos?c=comercial"
       />
       <div className="casca-folha md:pl-[220px] print:pl-0">

@@ -50,6 +50,12 @@ export interface PrecoCatalogo {
   valor: number;
   ativo: boolean;
   ordem: number;
+  /** 0.3.369 (banco v389): calculado = valor vem da base de custos (o `valor` guarda o preço de referência da Chabra). */
+  modo?: "calculado" | "manual";
+  /** 0 = avulso, 1 = mensal, 12 = anual, 24 = bienal… */
+  periodicidade_meses?: number;
+  /** Valor manual exige o motivo. */
+  motivo_valor_manual?: string | null;
 }
 
 /** Uma linha do orçamento (Treinamentos e Avulso). */
