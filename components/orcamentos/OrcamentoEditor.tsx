@@ -10,6 +10,7 @@
 // 0.3.371 (precificação, Fase 3 — docs/precificacao/FASE3.md): do cartão das Oportunidades, as intervenções entram por TEMA (um
 // item por intervenção, com o preço do encontro psicossocial); do cartão do grupo, já com as empresas e os dados do cliente; o quadro
 // dos meses mostra os meses do plano sem tema e os temas indicados que ficaram de fora.
+// 0.3.373 (Fase 5, banco v393): o quadro Assistente IA (AssistenteIa.tsx) abaixo das Observações, no orçamento já salvo.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -74,6 +75,8 @@ import { inp, rot } from "./estilos";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
 import { DadosDoCliente, PrecoDoItemLinha, QuadroPrecoSugerido } from "./PrecoSugerido";
+import AssistenteIa from "./AssistenteIa";
+import { juntarObservacoes } from "@/lib/comercial/ia/prompts";
 import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
 import type { Direcionadores } from "@/lib/precificacao/calcular";
 import type { EmpresaComercial } from "@/lib/comercial/oportunidades";
@@ -571,6 +574,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
           <textarea rows={3} value={observacoes} disabled={somenteLeitura} onChange={(e) => setObservacoes(e.target.value)} className={cn(inp, "mt-1")} />
         </label>
       </section>
+
+      {/* 0.3.373 (v393, Fase 5): assistente IA do orçamento salvo (textos, e-mail de envio, follow-up). */}
+      {existente && <AssistenteIa o={existente} onUsarObservacoes={somenteLeitura ? undefined : (t) => setObservacoes((a) => juntarObservacoes(a, t))} />}
 
       {salvarComo && (() => {
         const igual = salvarComo.nome.trim() ? modeloComNome(modelosProntos, salvarComo.nome) : undefined;
