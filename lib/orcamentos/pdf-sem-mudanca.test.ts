@@ -41,3 +41,34 @@ test("PDF de Avulso: idêntico com e sem os dados do preço sugerido e o idPreco
   assert.ok(html(base("avulso", antigo)).includes("Diagnóstico psicossocial"));
   assert.equal(html(base("avulso", comNovos)), html(base("avulso", antigo)));
 });
+
+// 0.3.371 (Fase 3): o grupo sem itens sai igual (com o grupo das Oportunidades gravado); com itens, ganha a página dos treinamentos.
+const grupo = (itens?: DadosOrcamento["itens"]): DadosOrcamento => ({
+  data: "2026-12-04", essencial: essencialVazio(), ...(itens ? { itens, pagamento: "Mês a mês." } : {}),
+  grupo: { empresas: [{ id: "a", nome: "Empresa A", cnpj: null, funcionarios: 60, valorIndividual: 900 }, { id: "b", nome: "Empresa B", cnpj: null, funcionarios: 60, valorIndividual: 900 }], valorGrupo: 1500, anexoDistribuicao: false },
+});
+const temas = [
+  { id: "T1", descricao: "Liderança", detalhe: "Setores: Produção", quantidade: 1, unidade: "por mês", valor: 3874.58, tema: "INT-1", idItens: ["CGI-1", "CGI-2"], horasEncontro: 2, mes: 1, idPreco: "PRC-ENCONTRO-PSICO" },
+  { id: "T2", descricao: "Pausas", quantidade: 1, unidade: "por mês", valor: 3874.58, tema: "INT-2", idItens: ["CGI-3"], horasEncontro: 2, mes: 2 },
+];
+
+test("PDF do grupo: sem itens, igual com e sem o grupo das Oportunidades; com temas, a página dos treinamentos", () => {
+  assert.equal(html(base("grupo", { ...grupo(), idGrupoComercial: "GRP-1", ...novos })), html(base("grupo", grupo())));
+  const com = html(base("grupo", grupo(temas)));
+  assert.ok(com.includes("Treinamentos psicossociais"));
+  assert.ok(com.includes("um tema por mês"));
+  assert.ok(com.includes("Liderança"));
+  assert.ok(com.includes("7.749,16"));
+  assert.ok(com.includes("Estes valores não fazem parte do valor mensal do grupo."));
+  assert.ok(!html(base("grupo", grupo())).includes("Treinamentos psicossociais"));
+});
+
+test("PDF de Treinamentos só de temas: 'um tema por mês' e Qtd. (não 'por participante'); com item comum, como antes", () => {
+  const t = html(base("treinamentos", { data: "2026-12-04", itens: temas }));
+  assert.ok(t.includes("um tema por mês"));
+  assert.ok(!t.includes("valores por participante"));
+  assert.ok(t.includes(">Tema<"));
+  const misto = html(base("treinamentos", { data: "2026-12-04", itens: [...temas, { id: "N", descricao: "NR-35", quantidade: 10, unidade: "por participante", valor: 80 }] }));
+  assert.ok(misto.includes("valores por participante"));
+  assert.ok(misto.includes(">Part.<"));
+});

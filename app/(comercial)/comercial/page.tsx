@@ -385,7 +385,9 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
   const nVender = c.oportunidades.filter((o) => A_VENDER.includes(o.situacao)).length;
   // 0.3.368: o seletor Por setor / Por risco só aparece quando o cartão tem intervenções psicossociais.
   const temIntervencoes = c.oportunidades.some((o) => o.produto === "Intervenção psicossocial" && (o.intervencoes?.length ?? 0) > 0);
-  const [porExportar, setPorExportar] = useState<OrganizarPor>("setor");
+  // 0.3.371 (Fase 3): "Por tema" (o padrão) vale para o orçamento; o Excel, o PDF e a tabela saem por setor nele.
+  const [porCartao, setPorCartao] = useState<OrganizarPor | "tema">("tema");
+  const porExportar: OrganizarPor = porCartao === "tema" ? "setor" : porCartao;
   return (
     <li
       className={cn(
@@ -472,18 +474,18 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
             {/* 0.3.368 (pedido do usuário): Excel, PDF e orçamento com as intervenções por setor ou por risco. */}
             {temIntervencoes && (
               <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white p-0.5 text-xs font-medium shadow-sm" role="group" aria-label="Organizar as intervenções do Excel, do PDF e do orçamento">
-                {(["setor", "risco"] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => setPorExportar(k)} aria-pressed={porExportar === k}
-                    title="Como as intervenções psicossociais saem no Excel, no PDF e no orçamento"
-                    className={cn("rounded-md px-2.5 py-1", porExportar === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
-                    {k === "setor" ? "Por setor" : "Por risco"}
+                {(["tema", "setor", "risco"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => setPorCartao(k)} aria-pressed={porCartao === k}
+                    title={k === "tema" ? "Orçamento com um item por tema (intervenção), com o preço do encontro mensal. O Excel e o PDF saem por setor." : "Como as intervenções psicossociais saem no Excel, no PDF e no orçamento"}
+                    className={cn("rounded-md px-2.5 py-1", porCartao === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
+                    {k === "tema" ? "Por tema" : k === "setor" ? "Por setor" : "Por risco"}
                   </button>
                 ))}
               </div>
             )}
             <ExportarCartao c={c} unidade={unidade} por={porExportar} />
             {/* 0.3.339 (pedido do usuário): o orçamento já vem com a empresa e os serviços a vender (0.3.343: ou com o grupo). */}
-            <Link href={`${c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}${temIntervencoes && porExportar === "risco" ? "&por=risco" : ""}`}
+            <Link href={`${c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}${temIntervencoes ? `&por=${porCartao}` : ""}`}
               className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90">
               <FileText className="size-3.5" /> Gerar orçamento
             </Link>
@@ -571,7 +573,7 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
           {c.oportunidades
             .filter((o) => o.produto === "Intervenção psicossocial" && o.intervencoes?.length)
             .map((o) => (
-              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} por={porExportar} setPor={setPorExportar} nomesEmpresas={c.grupo ? new Map(c.grupo.empresas.map((x) => [x.idEmpresa, x.nome])) : undefined} />
+              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} por={porExportar} setPor={setPorCartao} nomesEmpresas={c.grupo ? new Map(c.grupo.empresas.map((x) => [x.idEmpresa, x.nome])) : undefined} />
             ))}
 
       {c.liberadaPeloGrupo && (

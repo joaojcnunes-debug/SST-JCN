@@ -4,6 +4,8 @@
  *   preço = custo ÷ (1 − impostos − comissão − margem)        piso = preço × (1 − desconto máximo)
  *   custo = Σ horas da etapa × custo da hora da função + unidades × km × R$/km + custos diretos (+ material, fase 3)
  *   horas da etapa = (fixas + por trabalhador × trab. + por setor × setores + por unidade × unidades + por turma × turmas) × fator
+ *   0.3.371 (Fase 3): na etapa com `soma_horas_encontro`, cada turma soma também as horas do encontro (padrão 2 h; o item do
+ *   orçamento pode mudar). Encontro psicossocial: turmas × (encontro + 0,5 h de registro).
  *   fator de complexidade: baixa 1,00 · média 1,15 · alta 1,30 (não entra no km)
  *   custo da hora = PJ > 0 ? PJ × (1 + overhead) : (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead)
  *
@@ -46,6 +48,8 @@ export interface EtapaCusto {
   horas_por_unidade: number;
   /** Fase 3 (encontros por turma). */
   horas_por_turma?: number;
+  /** 0.3.371 (v391): cada turma soma também as horas do encontro (`Direcionadores.horas_encontro`, padrão 2 h). */
+  soma_horas_encontro?: boolean;
 }
 
 export interface ComposicaoCusto {
@@ -63,7 +67,12 @@ export interface Direcionadores {
   unidades: number;
   km_por_unidade: number;
   complexidade: Complexidade;
+  /** 0.3.371 (v391): a duração do encontro (h) nas etapas com `soma_horas_encontro`. Sem ela, HORAS_ENCONTRO_PADRAO. */
+  horas_encontro?: number;
 }
+
+/** A duração padrão do encontro psicossocial (h), igual à do banco (v391). */
+export const HORAS_ENCONTRO_PADRAO = 2;
 
 /** O cliente de referência do Catálogo de preços (Fase 1). */
 export const CLIENTE_REFERENCIA: Direcionadores = { trabalhadores: 50, setores: 5, unidades: 1, km_por_unidade: 30, complexidade: "media" };
@@ -124,6 +133,7 @@ export function calcular(entrada: {
   const km = Math.max(0, num(dir.km_por_unidade));
   const fator = c.aplica_complexidade === false ? 1 : FATOR_COMPLEXIDADE[dir.complexidade] ?? FATOR_COMPLEXIDADE.media;
   const nTurmas = turmas({ trabalhadores: trab, unidades }, p.tamanho_max_turma);
+  const encontro = dir.horas_encontro == null ? HORAS_ENCONTRO_PADRAO : Math.max(0, num(dir.horas_encontro));
 
   let horas = 0;
   let custo = 0;
@@ -131,7 +141,7 @@ export function calcular(entrada: {
   for (const e of etapas) {
     const h =
       (num(e.horas_fixas) + num(e.horas_por_trabalhador) * trab + num(e.horas_por_setor) * setores + num(e.horas_por_unidade) * unidades +
-        num(e.horas_por_turma) * nTurmas) *
+        (num(e.horas_por_turma) + (e.soma_horas_encontro ? encontro : 0)) * nTurmas) *
       fator;
     const f = funcoes.find((x) => norm(x.nome) === norm(e.funcao));
     if (!f) throw new ErroPreco(`A etapa "${e.nome}" usa a função "${e.funcao}", que não existe na base de custos da marca.`);
