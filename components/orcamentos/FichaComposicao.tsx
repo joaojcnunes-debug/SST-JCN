@@ -106,7 +106,7 @@ function Numero({ rotulo, valor, forte }: { rotulo: string; valor: string; forte
   );
 }
 
-const ETAPA_VAZIA = (ordem: number, funcao: string): EtapaItem => ({ nome: "", funcao, horas_fixas: 0, horas_por_trabalhador: 0, horas_por_setor: 0, horas_por_unidade: 0, horas_por_turma: 0, ordem });
+const ETAPA_VAZIA = (ordem: number, funcao: string): EtapaItem => ({ nome: "", funcao, horas_fixas: 0, horas_por_trabalhador: 0, horas_por_setor: 0, horas_por_unidade: 0, horas_por_turma: 0, soma_horas_encontro: false, ordem });
 
 function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaOrcamento; dir: Direcionadores }) {
   const { data: versoes = [] } = useVersoesCustos();
@@ -149,7 +149,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
       {versao?.status === "estimado" && <SeloEstimado />}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[54rem] text-sm">
+        <table className="w-full min-w-[60rem] text-sm">
           <thead className="text-left text-xs font-semibold text-gray-500">
             <tr>
               <th className="pb-1 pr-2">Etapa</th>
@@ -158,6 +158,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
               <th className="w-24 pb-1 pr-2">Por trabalhador</th>
               <th className="w-20 pb-1 pr-2">Por setor</th>
               <th className="w-20 pb-1 pr-2">Por unidade</th>
+              <th className="w-28 pb-1 pr-2" title="Turmas = máx(unidades, trabalhadores ÷ tamanho máximo da turma). Marque '+ encontro' para cada turma somar também as horas do encontro (padrão 2 h; o orçamento pode mudar).">Por turma</th>
               <th className="w-20 pb-1 pr-2 text-right">Horas</th>
               <th className="w-24 pb-1 pr-2 text-right">Custo</th>
               <th className="w-24" />
@@ -181,6 +182,12 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
                       <input type="number" min={0} step={k === "horas_por_trabalhador" ? 0.01 : 0.25} value={e[k]} onChange={(x) => mudar(i, { [k]: Number(x.target.value) })} className={inp} aria-label={`${k} de ${e.nome}`} />
                     </td>
                   ))}
+                  <td className="py-1 pr-2">
+                    <input type="number" min={0} step={0.25} value={e.horas_por_turma ?? 0} onChange={(x) => mudar(i, { horas_por_turma: Number(x.target.value) })} className={inp} aria-label={`horas_por_turma de ${e.nome}`} />
+                    <label className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-600" title="Cada turma soma também as horas do encontro">
+                      <input type="checkbox" checked={!!e.soma_horas_encontro} onChange={(x) => mudar(i, { soma_horas_encontro: x.target.checked })} /> + encontro
+                    </label>
+                  </td>
                   <td className="py-1.5 pr-2 text-right tabular-nums text-gray-700">{c ? fmtH(c.horas) : "—"}</td>
                   <td className="py-1.5 pr-2 text-right font-medium tabular-nums">{c ? fmtBRL(c.custo) : "—"}</td>
                   <td className="py-1 text-right whitespace-nowrap">
@@ -209,6 +216,15 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
           <span className={rot}>Custo direto por trabalhador (R$)</span>
           <input type="number" min={0} step={0.01} value={comp.custo_direto_por_trabalhador} onChange={(e) => setComp({ ...comp, custo_direto_por_trabalhador: Number(e.target.value) })} className={cn(inp, "mt-1")} />
           <span className="mt-0.5 block text-[11px] text-gray-500">Ex.: exame ou clínica por pessoa.</span>
+        </label>
+        {/* 0.3.371 (Fase 3): as duas opções que o encontro psicossocial usa (já existiam no banco desde a v389). */}
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={!!comp.usa_material} onChange={(e) => setComp({ ...comp, usa_material: e.target.checked })} />
+          <span>Material por participante<span className="block text-[11px] text-gray-500">Soma trabalhadores × material por participante da base de custos.</span></span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={comp.aplica_complexidade !== false} onChange={(e) => setComp({ ...comp, aplica_complexidade: e.target.checked })} />
+          <span>Aplica a complexidade<span className="block text-[11px] text-gray-500">Desmarcado, a complexidade do cliente não muda as horas (ex.: encontro psicossocial).</span></span>
         </label>
       </div>
 

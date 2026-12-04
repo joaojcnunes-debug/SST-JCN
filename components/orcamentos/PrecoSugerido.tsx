@@ -104,6 +104,13 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
           {gestor && (m?.implantacao ?? 0) > 0 && (
             <p className="text-xs text-gray-600">Só você (gestor de preços) vê: custo {fmtBRL(m?.custo ?? 0)} e margem {fmtBRL(m?.margem ?? 0)} por mês.</p>
           )}
+          {/* 0.3.371 (Fase 3): a seção dos treinamentos do grupo tem o seu sugerido (fora do mensal). */}
+          {modelo === "grupo" && nItens > 0 && (
+            <p className="text-xs text-gray-700">
+              Treinamentos da seção ({nItens} com preço calculado): sugerido <b>{fmtBRL(p.sugeridoItens ?? 0)}</b> · piso {fmtBRL(p.pisoItens ?? 0)}
+              {gestor && p.custoItens != null ? ` · custo ${fmtBRL(p.custoItens)} · margem ${fmtBRL(p.margemItens ?? 0)}` : ""}
+            </p>
+          )}
           {!somenteLeitura && onUsarSugerido && sugeridoComparado > 0 && (
             <button type="button" onClick={() => onUsarSugerido(sugeridoComparado)} className="text-xs font-medium text-marca-primary hover:underline">
               Usar o sugerido ({fmtBRL(sugeridoComparado)}{vida ? " por vida" : ""})

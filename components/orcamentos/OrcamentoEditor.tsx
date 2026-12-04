@@ -7,11 +7,14 @@
 // (documento próprio ou anexo dos outros modelos) — as seções estão em SecoesFase2.tsx.
 // 0.3.342 (banco v377): o campo Modelo também lista os modelos prontos do Catálogo de modelos (aplicar preenche tudo,
 // menos o cliente), e "Salvar como modelo" grava o orçamento da tela como modelo pronto.
+// 0.3.371 (precificação, Fase 3 — docs/precificacao/FASE3.md): do cartão das Oportunidades, as intervenções entram por TEMA (um
+// item por intervenção, com o preço do encontro psicossocial); do cartão do grupo, já com as empresas e os dados do cliente; o quadro
+// dos meses mostra os meses do plano sem tema e os temas indicados que ficaram de fora.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, FileDown, LayoutTemplate, Loader2, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, FileDown, LayoutTemplate, Loader2, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
@@ -24,7 +27,14 @@ import {
 } from "@/lib/comercial/oportunidades";
 import {
   PAGAMENTO_PADRAO,
+  PAGAMENTO_TEMAS,
   ROTULO_MODELO,
+  itemDoTema,
+  mesesDoOrcamento,
+  soTemas,
+  temasDeFora,
+  totalItens,
+  type OrganizarItens,
   SERVICOS_ESSENCIAL,
   TITULO_CIPA,
   abreFaixa,
@@ -77,7 +87,20 @@ const dirDoCartao = (c: EmpresaComercial | undefined): Direcionadores =>
   );
 
 
-export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial, porInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null; porInicial?: "setor" | "risco" }) {
+/** 0.3.371: no grupo, os dados do cliente somam as empresas (os cartões de cada uma, com a AEP/inspeção) e as unidades são as empresas. */
+function dirDoGrupo(cartao: EmpresaComercial, comercial: readonly EmpresaComercial[]): Direcionadores {
+  const base = dirDoCartao(cartao);
+  const membros = (cartao.grupo?.empresas ?? []).map((m) => dirDoCartao(comercial.find((x) => x.empresa.idEmpresa === m.idEmpresa)));
+  const trab = membros.reduce((n, d) => n + d.trabalhadores, 0);
+  const setores = membros.reduce((n, d) => n + d.setores, 0);
+  return { ...base, trabalhadores: Math.max(trab, base.trabalhadores), setores: Math.max(setores, base.setores) };
+}
+
+/** 0.3.371: as empresas do cartão do grupo, para o Grupo de empresas (funcionários e valores o vendedor completa). */
+const empresasDoCartao = (c: EmpresaComercial) =>
+  (c.grupo?.empresas ?? []).map((x) => ({ id: novoIdItem(), idEmpresa: x.idEmpresa, nome: x.nome, cnpj: x.cnpj ? formatCNPJ(x.cnpj) : null, funcionarios: null, valorIndividual: 0 }));
+
+export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial, porInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null; porInicial?: OrganizarItens }) {
   const router = useRouter();
   const somenteLeitura = !!existente && existente.situacao !== "rascunho";
   const { data: empresas = [] } = useEmpresas();
@@ -110,7 +133,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const { data: gestorPrecos = false } = useEhGestorPrecos();
 
   // As oportunidades a vender da empresa (o que o Comercial já indicou). 0.3.343: vindo do cartão do grupo (?grupo=…), as do grupo.
-  const cartaoGrupo = grupoInicial && !existente ? comercial.find((x) => x.grupo?.idGrupo === grupoInicial) : undefined;
+  // 0.3.371: o orçamento guarda o grupo (dados.idGrupoComercial), para o quadro dos meses e a venda ao aprovar.
+  const idGrupoComercial = existente ? existente.dados.idGrupoComercial ?? null : grupoInicial ?? null;
+  const cartaoGrupo = idGrupoComercial ? comercial.find((x) => x.grupo?.idGrupo === idGrupoComercial) : undefined;
   const oportunidades = useMemo<OportunidadeSugestao[]>(() => {
     const c = cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa);
     return (c?.oportunidades ?? [])
@@ -120,23 +145,33 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
         nomeProduto: NOME_PRODUTO[o.produto],
         detalhes: o.detalhes,
         setores: o.setores,
-        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade })),
+        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade, idIntervencao: i.idIntervencao ?? null })),
+        plano: o.plano ?? null,
       }));
   }, [comercial, idEmpresa, cartaoGrupo]);
 
   // 0.3.368: as intervenções psicossociais entram organizadas por setor ou por risco (escolha do cartão das Oportunidades).
-  const [por, setPor] = useState<"setor" | "risco">(porInicial ?? "setor");
+  // 0.3.371: ou por tema (o padrão do cartão).
+  const [por, setPor] = useState<OrganizarItens>(porInicial ?? "setor");
+  // 0.3.371: itens de tema recém-trazidos recebem o preço sugerido assim que a conta chega (o catálogo traz o do cliente de referência).
+  const [preencher, setPreencher] = useState<string[]>([]);
   const [modelo, setModelo] = useState<ModeloOrcamento>(existente?.modelo ?? "essencial");
   // Na primeira vez que a empresa vem do cartão (Oportunidades), já sugere o modelo e os itens.
   const [sugeriu, setSugeriu] = useState(!!existente);
   if (!sugeriu && (empresaInicial || cartaoGrupo) && !carregandoComercial && !carregandoCatalogo && oportunidades.length > 0) {
     setSugeriu(true);
     if (cartaoGrupo && !cliente.trim()) setCliente(cartaoGrupo.empresa.nome);
-    const m = modeloSugerido(oportunidades);
+    const porTema = por === "tema";
+    const m = modeloSugerido(oportunidades, { porTema, grupo: !!cartaoGrupo });
     setModelo(m);
-    setItens(sugerirItens(oportunidades, catalogo, por));
-    setPagamento(PAGAMENTO_PADRAO[m]);
-    const d = dirDoCartao(cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa));
+    const sugeridos = sugerirItens(oportunidades, catalogo, por);
+    setItens(sugeridos);
+    setPreencher(sugeridos.filter((i) => i.tema && i.idPreco).map((i) => i.id));
+    setPagamento(porTema && sugeridos.some((i) => i.tema) ? PAGAMENTO_TEMAS : PAGAMENTO_PADRAO[m === "grupo" ? "avulso" : m]);
+    // 0.3.371: do cartão do grupo, as empresas já entram (o vendedor completa funcionários e valores).
+    if (m === "grupo" && cartaoGrupo?.grupo)
+      setGrupo({ ...grupoVazio(), empresas: empresasDoCartao(cartaoGrupo) });
+    const d = cartaoGrupo ? dirDoGrupo(cartaoGrupo, comercial) : dirDoCartao(comercial.find((x) => x.empresa.idEmpresa === idEmpresa));
     setDir(d);
     if (funcionarios == null && d.trabalhadores > 0) setFuncionarios(d.trabalhadores);
   }
@@ -192,11 +227,16 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
 
   const trocarModelo = (m: ModeloOrcamento) => {
     setModelo(m);
-    if ((m === "treinamentos" || m === "avulso") && !pagamento.trim()) setPagamento(PAGAMENTO_PADRAO[m]);
+    if ((m === "treinamentos" || m === "avulso") && !pagamento.trim()) setPagamento(soTemas(itens) ? PAGAMENTO_TEMAS : PAGAMENTO_PADRAO[m]);
+    // 0.3.371: vindo do cartão do grupo, o Grupo de empresas já recebe as empresas dele.
+    if (m === "grupo" && grupo.empresas.length === 0 && cartaoGrupo?.grupo)
+      setGrupo({ ...grupo, empresas: empresasDoCartao(cartaoGrupo) });
   };
 
   // Grava só o que o modelo usa (os outros campos ficam na tela, se voltar ao modelo anterior antes de salvar).
   const comItens = modelo === "treinamentos" || modelo === "avulso";
+  // 0.3.371 (Fase 3): o Grupo de empresas tem a seção dos treinamentos psicossociais (só vai para o PDF com itens).
+  const itensNoGrupo = modelo === "grupo" && itens.length > 0;
   const comExames = modelo === "exames" || (aceitaAnexoExames(modelo) && anexarExames);
   const dados: DadosOrcamento = {
     data,
@@ -206,7 +246,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     ...(modelo === "grupo" ? { grupo } : {}),
     ...(modelo === "vida" ? { vida } : {}),
     ...(modelo === "cipa" ? { cipa } : {}),
-    ...(comItens ? { itens, pagamento } : {}),
+    ...(comItens || itensNoGrupo ? { itens, pagamento } : {}),
+    ...(idGrupoComercial ? { idGrupoComercial } : {}),
     ...(comExames ? { tabelaExames, anexarExames: modelo !== "exames" } : {}),
     // 0.3.370: trabalhadores = o campo do quadro do cliente; no grupo, o dos dados do cliente (ou a soma das empresas).
     ...(temPrecoSugerido(modelo) && dir
@@ -221,6 +262,26 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const prevPreco = usePrecificarOrcamento(marca, modelo, dados, comPreco && !somenteLeitura);
   const precificacao = somenteLeitura ? existente?.dados.precificacao : dados.direcionadores ? prevPreco.data : null;
   const sem = semaforosDaTela(modelo, dados, precificacao);
+  // Os temas recém-trazidos: o valor passa a ser o sugerido assim que a conta (com os dados do cliente) chega.
+  useEffect(() => {
+    if (!preencher.length || !precificacao?.itens || somenteLeitura) return;
+    const prontos = preencher.filter((id) => precificacao.itens?.[id]);
+    if (!prontos.length) return;
+    setItens((l) => l.map((i) => (prontos.includes(i.id) ? { ...i, valor: precificacao.itens![i.id].preco } : i)));
+    setPreencher((l) => l.filter((id) => !prontos.includes(id)));
+  }, [precificacao, preencher, somenteLeitura]);
+
+  // O Plano de intervenções do cartão (meses e o mês de cada tema).
+  const planoDoCartao = oportunidades.find((o) => o.produto === "Intervenção psicossocial" && o.plano)?.plano ?? null;
+  const temaNosItens = itens.some((i) => i.tema);
+  const quadroMeses = temaNosItens ? mesesDoOrcamento(planoDoCartao, itens) : null;
+  const deFora = temaNosItens && !somenteLeitura ? temasDeFora(oportunidades, itens) : [];
+  const incluirTema = (t: (typeof deFora)[number]) => {
+    const novo = { ...itemDoTema(t, catalogo, t.produto, t.plano), mes: quadroMeses?.vazios[0] ?? null };
+    setItens((l) => [...l, novo]);
+    if (novo.idPreco) setPreencher((l) => [...l, novo.id]);
+  };
+
   const usarSugerido = (v: number) => {
     if (modelo === "essencial") setEssencial({ ...essencial, valorMensal: v });
     else if (modelo === "grupo") setGrupo({ ...grupo, valorGrupo: v });
@@ -360,24 +421,31 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
           <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano />
         </section>
       )}
-      {usaServicosEssencial(modelo) ? (
+      {usaServicosEssencial(modelo) && (
         <PlanoEssencial e={essencial} onMudar={setEssencial} somenteLeitura={somenteLeitura} soServicos={modelo !== "essencial"} />
-      ) : !comItens ? null : (
+      )}
+      {(comItens || modelo === "grupo") && (
         <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-gray-900">{modelo === "treinamentos" ? "Treinamentos (valor por participante)" : "Itens"}</h2>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-900">
+                {modelo === "grupo" ? "Treinamentos psicossociais e serviços adicionais (fora do valor mensal)" : modelo === "treinamentos" ? (soTemas(itens) ? "Treinamentos (um tema por mês)" : "Treinamentos (valor por participante)") : "Itens"}
+              </h2>
+              {modelo === "grupo" && <p className="text-xs text-gray-500">Opcional. Com itens, o PDF ganha uma página com eles e o total, à parte do valor mensal do grupo.</p>}
+            </div>
             {!somenteLeitura && (
               <div className="flex flex-wrap gap-2">
                 {oportunidades.length > 0 && (
                   <>
                     {oportunidades.some((o) => o.intervencoes?.length) && (
-                      <select value={por} onChange={(e) => setPor(e.target.value as "setor" | "risco")} title="Como as intervenções psicossociais entram ao trazer das oportunidades"
+                      <select value={por} onChange={(e) => setPor(e.target.value as OrganizarItens)} title="Como as intervenções psicossociais entram ao trazer das oportunidades"
                         className="rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-900">
+                        <option value="tema">Intervenções por tema</option>
                         <option value="setor">Intervenções por setor</option>
                         <option value="risco">Intervenções por risco</option>
                       </select>
                     )}
-                    <button type="button" onClick={() => setItens((l) => [...l, ...sugerirItens(oportunidades, catalogo, por)])}
+                    <button type="button" onClick={() => { const n = sugerirItens(oportunidades, catalogo, por); setItens((l) => [...l, ...n]); setPreencher((l) => [...l, ...n.filter((i) => i.tema && i.idPreco).map((i) => i.id)]); }}
                       className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100">
                       <Sparkles className="size-3.5" /> Trazer das oportunidades ({oportunidades.length})
                     </button>
@@ -407,8 +475,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
               <table className="w-full min-w-[44rem] text-sm">
                 <thead className="text-left text-xs font-semibold text-gray-500">
                   <tr>
-                    <th className="pb-1 pr-2">{modelo === "treinamentos" ? "Treinamento" : "Descrição"}</th>
-                    <th className="w-20 pb-1 pr-2">{modelo === "treinamentos" ? "Part." : "Qtd."}</th>
+                    <th className="pb-1 pr-2">{soTemas(itens) ? "Tema" : modelo === "treinamentos" ? "Treinamento" : "Descrição"}</th>
+                    <th className="w-20 pb-1 pr-2">{modelo === "treinamentos" && !soTemas(itens) ? "Part." : "Qtd."}</th>
                     <th className="w-36 pb-1 pr-2">Unidade</th>
                     <th className="w-32 pb-1 pr-2">Valor unit. (R$)</th>
                     <th className="w-28 pb-1 pr-2 text-right">Subtotal</th>
@@ -429,7 +497,26 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                       <td className="py-1.5 pr-2">
                         <input value={i.descricao} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { descricao: e.target.value })} className={inp} placeholder="Descrição" />
                         <input value={i.detalhe ?? ""} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { detalhe: e.target.value || null })} className={cn(inp, "mt-1 text-xs")} placeholder="Detalhe (opcional)" />
-                        {i.produto && <span className="mt-0.5 block text-[11px] text-amber-700">Oportunidade: {i.produto}</span>}
+                        {i.produto && <span className="mt-0.5 block text-[11px] text-amber-700">Oportunidade: {i.produto}{i.idItens?.length ? ` · ${i.idItens.length} linha${i.idItens.length !== 1 ? "s" : ""} setor × risco` : ""}</span>}
+                        {i.tema && (
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
+                            <label className="inline-flex items-center gap-1" title="A duração de cada encontro: entra no preço sugerido">
+                              Encontro de
+                              <input type="number" min={0.5} step={0.5} value={i.horasEncontro ?? 2} disabled={somenteLeitura}
+                                onChange={(e) => mudarItem(i.id, { horasEncontro: Number(e.target.value) || null })} className="w-14 rounded border border-gray-300 px-1 py-0.5 text-[11px]" /> h
+                            </label>
+                            {planoDoCartao && (
+                              <label className="inline-flex items-center gap-1">
+                                Mês
+                                <select value={i.mes ?? ""} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { mes: e.target.value ? Number(e.target.value) : null })}
+                                  className="rounded border border-gray-300 px-1 py-0.5 text-[11px]">
+                                  <option value="">sem mês</option>
+                                  {quadroMeses?.meses.map((m) => <option key={m.n} value={m.n}>{m.rotulo}</option>)}
+                                </select>
+                              </label>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-1.5 pr-2"><input type="number" min={0} value={i.quantidade} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { quantidade: Number(e.target.value) })} className={inp} /></td>
                       <td className="py-1.5 pr-2"><input value={i.unidade} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { unidade: e.target.value })} className={inp} /></td>
@@ -453,6 +540,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                 </tbody>
               </table>
             </div>
+          )}
+          {quadroMeses && (planoDoCartao || deFora.length > 0) && (
+            <QuadroMeses meses={quadroMeses} deFora={deFora} onIncluir={incluirTema} somenteLeitura={somenteLeitura} />
           )}
           <label className="block">
             <span className={rot}>Forma de pagamento</span>
@@ -525,6 +615,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
             <>
               <span className="text-gray-500">{modelo === "cipa" ? "Nova mensalidade" : ehMensal(modelo) ? "Valor mensal" : "Total"}:</span>{" "}
               <strong className="tabular-nums text-gray-900">{fmtBRL(total)}</strong>
+              {itensNoGrupo && <span className="ml-3 text-gray-500">Treinamentos: <strong className="tabular-nums text-gray-900">{fmtBRL(totalItens(itens))}</strong></span>}
             </>
           )}
         </div>
@@ -632,5 +723,57 @@ function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos }: { e: DadosEs
         A página de investimento traz as 3 exclusões padrão (exames complementares, avaliações ambientais — exceto ruído e calor — e intervenções psicossociais){soServicos ? "." : " e, com limite, a cláusula do excedente."}
       </p>
     </section>
+  );
+}
+
+/** 0.3.371 (Fase 3): os meses do plano com os temas do orçamento; os vazios destacados e os temas indicados que ficaram de fora. */
+function QuadroMeses({ meses, deFora, onIncluir, somenteLeitura }: {
+  meses: ReturnType<typeof mesesDoOrcamento>;
+  deFora: ReturnType<typeof temasDeFora>;
+  onIncluir: (t: ReturnType<typeof temasDeFora>[number]) => void;
+  somenteLeitura: boolean;
+}) {
+  return (
+    <div className="space-y-2 rounded-lg border border-indigo-100 bg-indigo-50/30 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <CalendarDays className="size-4 text-indigo-700" />
+        <h3 className="text-sm font-semibold text-gray-900">Cronograma do plano</h3>
+        {meses.meses.length > 0 && (
+          <span className={cn("text-xs", meses.vazios.length ? "font-medium text-amber-800" : "text-gray-500")}>
+            {meses.vazios.length ? `${meses.vazios.length} mês(es) sem tema` : "todos os meses com tema"}
+          </span>
+        )}
+        <span className="ml-auto text-[11px] text-gray-500">Só na tela: o PDF não muda.</span>
+      </div>
+      {meses.meses.length > 0 && (
+        <ol className="grid gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+          {meses.meses.map((m) => (
+            <li key={m.n} className={cn("rounded-md border px-2 py-1.5 text-xs", m.itens.length ? "border-gray-200 bg-white" : "border-dashed border-amber-400 bg-amber-50")}>
+              <p className="font-semibold text-gray-700">{m.rotulo}</p>
+              {m.itens.length ? m.itens.map((i) => <p key={i.id} className="truncate text-gray-600" title={i.descricao}>{i.descricao}</p>) : <p className="text-amber-800">vazio</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {meses.semMes.length > 0 && <p className="text-xs text-gray-600">Sem mês no plano: {meses.semMes.map((i) => i.descricao).join(", ")}.</p>}
+      {deFora.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold text-gray-700">Temas indicados que ficaram de fora ({deFora.length})</p>
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {deFora.map((t) => (
+              <li key={t.chave} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white py-0.5 pl-2.5 pr-1 text-xs text-gray-700">
+                {t.nome}
+                {!somenteLeitura && (
+                  <button type="button" onClick={() => onIncluir(t)} title={meses.vazios.length ? "Inclui no primeiro mês vazio" : "Inclui no orçamento"}
+                    className="inline-flex items-center gap-0.5 rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-700">
+                    <Plus className="size-3" /> Incluir
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

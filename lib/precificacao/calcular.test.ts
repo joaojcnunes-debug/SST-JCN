@@ -81,3 +81,31 @@ test("percentual na tela ↔ fração no banco", () => {
   assert.equal(paraPct(0.11), 11);
   assert.equal(dePct(12.5), 0.125);
 });
+
+// 0.3.371 (Fase 3, banco v391): o item "Treinamento psicossocial – encontro" do seed.
+const encontro: EtapaCusto[] = [
+  { ...e("Preparação", "Psicólogo(a)", 4, 0, 0, 0) },
+  { ...e("Encontro", "Psicólogo(a)", 0, 0, 0, 0), horas_por_turma: 0.5, soma_horas_encontro: true },
+  { ...e("Deslocamento", "Psicólogo(a)", 0, 0, 0, 1) },
+];
+const compEncontro = { usa_material: true, aplica_complexidade: false };
+
+test("referência do Prompt 3: encontro psicossocial com 120 trab., 4 locais, 30 km e 2 h → R$ 3.874,58 por mês", () => {
+  const r = calcular({ etapas: encontro, composicao: compEncontro, funcoes, parametros, dir: { ...genesis, horas_encontro: 2 } });
+  // turmas = máx(4, ⌈120 ÷ 30⌉) = 4; horas = 4 + 4 × (2 + 0,5) + 4 × 1 = 18; custo = 18 × 99 + 4 × 30 × 1,20 + 120 × 3 = 2.286
+  assert.equal(r.horas, 18);
+  assert.equal(r.custo, 2286);
+  assert.equal(r.preco, 3874.58);
+  assert.equal(r.piso, 3487.12);
+  // sem horas_encontro vale o padrão (2 h); a complexidade não entra
+  assert.equal(calcular({ etapas: encontro, composicao: compEncontro, funcoes, parametros, dir: { ...genesis, complexidade: "alta" } }).preco, 3874.58);
+});
+
+test("encontro: a duração muda as horas de cada turma; mais trabalhadores, mais turmas", () => {
+  const tres = calcular({ etapas: encontro, composicao: compEncontro, funcoes, parametros, dir: { ...genesis, horas_encontro: 3 } });
+  assert.equal(tres.horas, 22); // 4 + 4 × 3,5 + 4
+  const grande = calcular({ etapas: encontro, composicao: compEncontro, funcoes, parametros, dir: { ...genesis, trabalhadores: 200, horas_encontro: 2 } });
+  assert.equal(grande.horas, 4 + 7 * 2.5 + 4); // 7 turmas
+  // etapa sem a marca não soma o encontro
+  assert.equal(calcular({ etapas: [{ ...encontro[1], soma_horas_encontro: false }], funcoes, parametros, dir: { ...genesis, km_por_unidade: 0 } }).horas, 2 * 1.15);
+});

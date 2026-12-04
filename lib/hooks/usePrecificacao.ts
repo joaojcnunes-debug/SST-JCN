@@ -204,7 +204,7 @@ export function useComposicao(idPreco: string | null) {
           usa_material: !!comp.usa_material,
           aplica_complexidade: comp.aplica_complexidade ?? true,
         },
-        etapas: ((e.data ?? []) as EtapaItem[]).map((x) => numeros(x, NUM_ETAPA)),
+        etapas: ((e.data ?? []) as EtapaItem[]).map((x) => ({ ...numeros(x, NUM_ETAPA), soma_horas_encontro: !!x.soma_horas_encontro })),
       };
     },
   });
@@ -236,6 +236,7 @@ export function useSalvarComposicao() {
         .map((e, i) => {
           const l: Record<string, unknown> = { id_preco: idPreco, nome: e.nome.trim(), funcao: e.funcao.trim(), ordem: i + 1 };
           for (const k of NUM_ETAPA) l[k] = Number(e[k] ?? 0);
+          l.soma_horas_encontro = !!e.soma_horas_encontro; // 0.3.371 (v391)
           if (e.id_etapa) l.id_etapa = e.id_etapa;
           return l;
         });
@@ -270,7 +271,8 @@ export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrca
     modelo,
     dir: dados.direcionadores ?? null,
     e: dados.essencial ? { r: dados.essencial.servicosRemovidos, x: dados.essencial.servicosExtras.map((s) => s.titulo), c: dados.essencial.cipa } : null,
-    i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade]),
+    // 0.3.371: a duração do encontro de cada tema muda o preço do item.
+    i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null]),
   });
   const [atrasada, setAtrasada] = useState(chave);
   useEffect(() => {

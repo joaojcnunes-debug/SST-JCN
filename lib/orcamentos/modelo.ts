@@ -9,7 +9,8 @@
  */
 
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
-import type { Direcionadores } from "@/lib/precificacao/calcular";
+import { HORAS_ENCONTRO_PADRAO, type Direcionadores } from "@/lib/precificacao/calcular";
+import { chaveTema, rotuloModalidade, type PlanoDoVendedor } from "@/lib/comercial/plano";
 
 export type ModeloOrcamento = "essencial" | "grupo" | "vida" | "cipa" | "treinamentos" | "avulso" | "exames";
 export type SituacaoOrcamento = "rascunho" | "enviado" | "aprovado" | "recusado";
@@ -81,6 +82,16 @@ export interface ItemOrcamento {
   grupo?: string | null;
   /** 0.3.370: o item do catálogo de onde veio (para o preço sugerido, quando o item é calculado). */
   idPreco?: string | null;
+  /**
+   * 0.3.371 (Fase 3): item de um TEMA (as intervenções psicossociais juntas pelo nome): a chave do tema (`chaveTema`) e TODAS
+   * as linhas setor × risco dele (comercial_atendimento_intervencoes.id_item), para a venda marcar todas ao aprovar.
+   */
+  tema?: string | null;
+  idItens?: string[];
+  /** 0.3.371: a duração do encontro do tema (h), que entra no preço sugerido. Sem ela, 2 h. */
+  horasEncontro?: number | null;
+  /** 0.3.371: o mês do plano (1..N) em que o tema entra; só na tela (o PDF não muda nesta fase). */
+  mes?: number | null;
 }
 
 /** 0.3.368: as faixas da tabela de itens — um item abre faixa quando tem grupo e o anterior não tinha o mesmo. */
@@ -188,6 +199,8 @@ export interface DadosOrcamento {
   direcionadores?: Direcionadores;
   /** 0.3.370: gravado pelo BANCO ao salvar o rascunho (gatilho da v390) — sugerido, piso e semáforo; nunca custo nem margem. */
   precificacao?: PrecificacaoOrcamento;
+  /** 0.3.371: o orçamento veio do cartão de um grupo das Oportunidades (a venda, ao aprovar, vai para as empresas do grupo). */
+  idGrupoComercial?: string | null;
 }
 
 // ── Preço sugerido (0.3.370, banco v390 — docs/precificacao/FASE2.md) ─────────────────────────────────────────────────────
@@ -231,6 +244,11 @@ export interface PrecificacaoOrcamento {
   itens?: Record<string, PrecoDoItem>;
   sugerido?: number;
   piso?: number;
+  /** 0.3.371 (v391): a soma dos itens calculados (no Grupo de empresas, a seção dos treinamentos; o sugerido é o do mês). */
+  sugeridoItens?: number;
+  pisoItens?: number;
+  custoItens?: number;
+  margemItens?: number;
   /** Serviços do plano sem item calculado no catálogo (ficam fora do sugerido). */
   semPreco?: string[];
   erros?: string[];
@@ -276,7 +294,8 @@ export function semaforosDaTela(modelo: ModeloOrcamento, d: DadosOrcamento, p: P
         ? semaforo(valorComparado(modelo, d), p.mensal.porVida, p.mensal.pisoPorVida)
         : semaforo(valorComparado(modelo, d), p.mensal.sugerido, p.mensal.piso);
     }
-    if (modelo === "treinamentos" || modelo === "avulso") {
+    // 0.3.371: os itens do Grupo de empresas (a seção dos treinamentos psicossociais) também.
+    if (modelo === "treinamentos" || modelo === "avulso" || modelo === "grupo") {
       for (const i of d.itens ?? []) {
         const x = p.itens?.[i.id];
         if (x) itens[i.id] = semaforo(subtotalItem(i), x.preco, x.piso);
@@ -390,6 +409,12 @@ export const PAGAMENTO_PADRAO: Record<"treinamentos" | "avulso", string> = {
   avulso: "O valor será faturado junto à cobrança mensal contratual.",
 };
 
+/** 0.3.371: o pagamento dos treinamentos por tema (um tema por mês). */
+export const PAGAMENTO_TEMAS = "Cada tema é realizado em um mês do cronograma e faturado junto à mensalidade, no mês seguinte ao encontro.";
+
+/** 0.3.371 (banco v391): o item "Treinamento psicossocial – encontro" do catálogo (preço de cada tema). */
+export const ID_PRECO_ENCONTRO = "PRC-ENCONTRO-PSICO";
+
 export function essencialVazio(): DadosEssencial {
   return { valorMensal: 0, limiteFuncionarios: null, valorExcedente: 20, cipa: "quando", servicosRemovidos: [], servicosExtras: [] };
 }
@@ -423,6 +448,12 @@ export function servicosDoEssencial(e: DadosEssencial): ServicoPadrao[] {
 export const centavos = (v: number) => Math.round((Number.isFinite(v) ? v : 0) * 100) / 100;
 
 export const subtotalItem = (i: Pick<ItemOrcamento, "quantidade" | "valor">) => centavos((i.quantidade || 0) * (i.valor || 0));
+
+/** A soma dos itens (no Grupo de empresas, o total da seção dos treinamentos, fora do valor mensal). */
+export const totalItens = (itens: readonly ItemOrcamento[] | undefined) => centavos((itens ?? []).reduce((s, i) => s + subtotalItem(i), 0));
+
+/** 0.3.371: os itens são todos de tema (um tema por mês): o PDF não fala em "por participante". */
+export const soTemas = (itens: readonly ItemOrcamento[] | undefined) => !!itens?.length && itens.every((i) => !!i.tema);
 
 // ── Grupo de empresas ──
 
@@ -559,7 +590,7 @@ export function totalOrcamento(modelo: ModeloOrcamento, d: DadosOrcamento): numb
     case "vida": return d.vida ? mensalPorVida(d.vida, d.funcionarios) : 0;
     case "cipa": return d.cipa ? novaMensalidadeCipa(d.cipa) : 0;
     case "exames": return 0;
-    default: return centavos((d.itens ?? []).reduce((s, i) => s + subtotalItem(i), 0));
+    default: return totalItens(d.itens);
   }
 }
 
@@ -601,6 +632,11 @@ export function rotuloNumero(o: Pick<Orcamento, "numero" | "versao">): string {
 export function pendencias(modelo: ModeloOrcamento, cliente: string, d: DadosOrcamento): string[] {
   const p: string[] = [];
   if (!cliente.trim()) p.push(modelo === "grupo" ? "Informe o nome do grupo." : "Informe o cliente.");
+  const conferirItens = (itens: readonly ItemOrcamento[]) => {
+    if (itens.some((i) => !i.descricao.trim())) p.push("Há item sem descrição.");
+    const semValor = itens.filter((i) => !(i.valor > 0)).length;
+    if (semValor) p.push(`${semValor === 1 ? "1 item está" : `${semValor} itens estão`} sem valor.`);
+  };
   const exames = (t: DadosExames | undefined) => {
     const l = t?.exames ?? [];
     if (l.length === 0) p.push("Inclua ao menos um exame na tabela.");
@@ -632,11 +668,11 @@ export function pendencias(modelo: ModeloOrcamento, cliente: string, d: DadosOrc
   } else {
     const itens = d.itens ?? [];
     if (itens.length === 0) p.push("Inclua ao menos um item.");
-    if (itens.some((i) => !i.descricao.trim())) p.push("Há item sem descrição.");
-    const semValor = itens.filter((i) => !(i.valor > 0)).length;
-    if (semValor) p.push(`${semValor === 1 ? "1 item está" : `${semValor} itens estão`} sem valor.`);
+    conferirItens(itens);
     if (modelo === "treinamentos" && itens.some((i) => !(i.quantidade > 0))) p.push("Há treinamento sem número de participantes.");
   }
+  // 0.3.371: a seção dos treinamentos do Grupo de empresas, quando tem itens.
+  if (modelo === "grupo" && d.itens?.length) conferirItens(d.itens);
   if (aceitaAnexoExames(modelo) && d.anexarExames) exames(d.tabelaExames);
   return p;
 }
@@ -649,8 +685,12 @@ export interface OportunidadeSugestao {
   nomeProduto: string;
   detalhes: string[];
   setores: { nome: string; expostos: number }[];
-  intervencoes?: { idItem: string; setor: string; risco: string; intervencao: string; modalidade: string | null }[];
+  intervencoes?: { idItem: string; setor: string; risco: string; intervencao: string; modalidade: string | null; idIntervencao?: string | null }[];
+  /** 0.3.371: o Plano de intervenções (meses e o mês de cada tema). */
+  plano?: PlanoDoVendedor | null;
 }
+
+export type OrganizarItens = "setor" | "risco" | "tema";
 
 /** Nota interna da equipe nos detalhes da oportunidade (a mesma regra da tela do Comercial): não vai para o cliente. */
 export const ehNotaInterna = (d: string) => /antes da indicação|não conta como|^Há \d/.test(d);
@@ -673,7 +713,7 @@ export const novoIdItem = () => `IT${Date.now().toString(36)}${(seq++).toString(
  * setores e os expostos), intervenções psicossociais (uma por intervenção) e os demais serviços (um por serviço). O
  * valor vem do catálogo quando o nome casa; senão, R$ 0,00 (a tela avisa).
  */
-export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], catalogo: readonly PrecoCatalogo[], por: "setor" | "risco" = "setor"): ItemOrcamento[] {
+export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], catalogo: readonly PrecoCatalogo[], por: OrganizarItens = "setor"): ItemOrcamento[] {
   const out: ItemOrcamento[] = [];
   for (const bruta of oportunidades) {
     const o = { ...bruta, detalhes: bruta.detalhes.filter((d) => !ehNotaInterna(d)) };
@@ -683,6 +723,8 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
         const p = precoDoCatalogo(catalogo, d, "treinamento");
         out.push({ id: novoIdItem(), descricao: p?.nome ?? d, quantidade: 1, unidade: "por participante", valor: p?.valor ?? 0, produto: o.produto, idPreco: p?.id_preco ?? null });
       }
+    } else if (o.produto === "Intervenção psicossocial" && o.intervencoes?.length && por === "tema") {
+      out.push(...itensPorTema(o, catalogo));
     } else if (o.produto === "Intervenção psicossocial" && o.intervencoes?.length) {
       // 0.3.368 (pedido do usuário): organizadas por setor (faixa do setor, risco no detalhe) ou por risco (o contrário).
       const risco = por === "risco";
@@ -763,8 +805,10 @@ export function dadosParaModelo(d: DadosOrcamento): DadosOrcamento {
   // 0.3.370: os dados do cliente e o preço calculado para ele também não vão para o modelo.
   delete out.direcionadores;
   delete out.precificacao;
+  delete out.idGrupoComercial;
   if (out.grupo) out.grupo = { ...out.grupo, empresas: [], valorGrupo: 0 };
-  if (out.itens) out.itens = out.itens.map((i) => { const c = { ...i }; delete c.idItem; return c; });
+  // 0.3.371: as linhas do tema e o mês são do plano daquele cliente.
+  if (out.itens) out.itens = out.itens.map((i) => { const c = { ...i }; delete c.idItem; delete c.idItens; delete c.mes; return c; });
   return out;
 }
 
@@ -777,9 +821,19 @@ export function dadosDoModelo(m: Pick<ModeloPronto, "dados">, hoje: string): Dad
 /** O modelo pronto com o mesmo nome (sem diferença de maiúsculas e espaços), para substituir em vez de duplicar. */
 export const modeloComNome = (lista: readonly ModeloPronto[], nome: string) => lista.find((m) => norm(m.nome) === norm(nome));
 
-/** O modelo que combina com as oportunidades: só treinamentos → Treinamentos; senão, Avulso. */
-export function modeloSugerido(oportunidades: readonly Pick<OportunidadeSugestao, "produto">[]): "treinamentos" | "avulso" {
-  return oportunidades.length > 0 && oportunidades.every((o) => o.produto === "Treinamentos NR") ? "treinamentos" : "avulso";
+/**
+ * O modelo que combina com as oportunidades: só treinamentos → Treinamentos; senão, Avulso. 0.3.371 (Fase 3): por tema, as
+ * intervenções psicossociais contam como treinamento; do cartão de um grupo, havendo serviço de documento (o resto), vai para o
+ * Grupo de empresas (os temas entram na seção dos treinamentos).
+ */
+export function modeloSugerido(
+  oportunidades: readonly Pick<OportunidadeSugestao, "produto">[],
+  opcoes: { porTema?: boolean; grupo?: boolean } = {},
+): "treinamentos" | "avulso" | "grupo" {
+  const treino = (o: Pick<OportunidadeSugestao, "produto">) => o.produto === "Treinamentos NR" || (!!opcoes.porTema && o.produto === "Intervenção psicossocial");
+  const soTreino = oportunidades.length > 0 && oportunidades.every(treino);
+  if (opcoes.grupo && opcoes.porTema) return soTreino ? "treinamentos" : "grupo";
+  return soTreino ? "treinamentos" : "avulso";
 }
 
 /** Os serviços do Comercial nos itens (para oferecer "registrar venda" ao aprovar), sem repetir. */
@@ -788,8 +842,115 @@ export function produtosDosItens(itens: readonly ItemOrcamento[]): { produto: st
   for (const i of itens) {
     if (!i.produto) continue;
     const l = m.get(i.produto) ?? [];
-    if (i.idItem) l.push(i.idItem);
+    // 0.3.371: o item de um tema traz todas as linhas setor × risco dele.
+    for (const id of [...(i.idItem ? [i.idItem] : []), ...(i.idItens ?? [])]) if (!l.includes(id)) l.push(id);
     m.set(i.produto, l);
   }
   return [...m].map(([produto, idItens]) => ({ produto, idItens }));
 }
+
+// ── 0.3.371 (precificação, Fase 3 — docs/precificacao/FASE3.md): orçamento por tema ─────────────────────────────────────────
+
+const juntar = (lista: string[], v: string | null | undefined) => {
+  const x = v?.trim();
+  if (x && !lista.some((y) => norm(y) === norm(x))) lista.push(x);
+};
+
+/** O mês (1..N) do tema no plano: o primeiro mês em que a intervenção aparece no cronograma. */
+export function mesDoTemaNoPlano(plano: PlanoDoVendedor | null | undefined, nome: string): number | null {
+  if (!plano) return null;
+  const rotulos = plano.cronograma.map((m) => m.rotulo);
+  let menor: number | null = null;
+  for (const l of plano.linhas) {
+    if (norm(l.intervencao) !== norm(nome)) continue;
+    const n = rotulos.indexOf(l.mes) + 1;
+    if (n > 0 && (menor == null || n < menor)) menor = n;
+  }
+  return menor;
+}
+
+export interface TemaDaOportunidade {
+  chave: string;
+  nome: string;
+  setores: string[];
+  riscos: string[];
+  modalidades: string[];
+  idItens: string[];
+}
+
+/** Os temas (intervenções juntas pela chave do tema) das linhas a vender, na ordem do nome. */
+export function temasDaOportunidade(o: Pick<OportunidadeSugestao, "intervencoes">): TemaDaOportunidade[] {
+  const m = new Map<string, TemaDaOportunidade>();
+  for (const i of o.intervencoes ?? []) {
+    if (!i.intervencao.trim()) continue;
+    const chave = chaveTema({ id_intervencao: i.idIntervencao ?? null, nome: i.intervencao });
+    const t = m.get(chave) ?? { chave, nome: i.intervencao.trim(), setores: [], riscos: [], modalidades: [], idItens: [] };
+    juntar(t.setores, i.setor);
+    juntar(t.riscos, i.risco);
+    juntar(t.modalidades, i.modalidade);
+    if (!t.idItens.includes(i.idItem)) t.idItens.push(i.idItem);
+    m.set(chave, t);
+  }
+  return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** O item de um tema: preço do encontro psicossocial (catálogo), 1 encontro por mês, com todas as linhas do tema. */
+export function itemDoTema(t: TemaDaOportunidade, catalogo: readonly PrecoCatalogo[], produto: string, plano?: PlanoDoVendedor | null): ItemOrcamento {
+  const p = catalogo.find((x) => x.id_preco === ID_PRECO_ENCONTRO && x.ativo);
+  return {
+    id: novoIdItem(),
+    descricao: t.nome,
+    detalhe: [
+      t.setores.length ? `Setores: ${t.setores.join(", ")}` : "",
+      t.riscos.length ? `Riscos: ${t.riscos.join(", ")}` : "",
+      t.modalidades.map(rotuloModalidade).join(" + "),
+    ].filter(Boolean).join(" · "),
+    quantidade: 1,
+    unidade: p?.unidade ?? "por mês",
+    valor: p?.valor ?? 0,
+    produto,
+    idPreco: p?.id_preco ?? null,
+    tema: t.chave,
+    idItens: [...t.idItens],
+    horasEncontro: HORAS_ENCONTRO_PADRAO,
+    mes: mesDoTemaNoPlano(plano, t.nome),
+  };
+}
+
+/** Um item por TEMA (no Gênesis, 71 linhas setor × risco viram 8 itens). */
+function itensPorTema(o: OportunidadeSugestao, catalogo: readonly PrecoCatalogo[]): ItemOrcamento[] {
+  return temasDaOportunidade(o).map((t) => itemDoTema(t, catalogo, o.produto, o.plano));
+}
+
+/** Os temas indicados (a vender) que não estão nos itens do orçamento. */
+export function temasDeFora(oportunidades: readonly OportunidadeSugestao[], itens: readonly ItemOrcamento[]): (TemaDaOportunidade & { produto: string; plano: PlanoDoVendedor | null })[] {
+  const noOrcamento = new Set(itens.map((i) => i.tema).filter(Boolean));
+  const nomes = new Set(itens.map((i) => norm(i.descricao)));
+  return oportunidades
+    .filter((o) => o.produto === "Intervenção psicossocial")
+    .flatMap((o) => temasDaOportunidade(o).map((t) => ({ ...t, produto: o.produto, plano: o.plano ?? null })))
+    .filter((t) => !noOrcamento.has(t.chave) && !nomes.has(norm(t.nome)));
+}
+
+export interface MesDoOrcamento {
+  n: number;
+  rotulo: string;
+  itens: ItemOrcamento[];
+}
+
+/**
+ * Os meses do plano com os temas do orçamento (pelo `mes` de cada item): os meses sem tema ficam vazios (a tela destaca e
+ * sugere os temas de fora). Os itens de tema sem mês (ou com mês fora do plano) vão para `semMes`.
+ */
+export function mesesDoOrcamento(plano: PlanoDoVendedor | null | undefined, itens: readonly ItemOrcamento[]): { meses: MesDoOrcamento[]; vazios: number[]; semMes: ItemOrcamento[] } {
+  const total = plano ? Math.max(plano.meses, plano.cronograma.length) : 0;
+  const meses: MesDoOrcamento[] = Array.from({ length: total }, (_, k) => ({ n: k + 1, rotulo: plano?.cronograma[k]?.rotulo ?? `Mês ${k + 1}`, itens: [] }));
+  const semMes: ItemOrcamento[] = [];
+  for (const i of itens) {
+    if (!i.tema) continue;
+    if (i.mes && i.mes >= 1 && i.mes <= total) meses[i.mes - 1].itens.push(i);
+    else semMes.push(i);
+  }
+  return { meses, vazios: meses.filter((m) => m.itens.length === 0).map((m) => m.n), semMes };
+}
+

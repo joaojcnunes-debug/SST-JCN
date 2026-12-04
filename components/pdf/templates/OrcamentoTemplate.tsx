@@ -4,6 +4,8 @@
 // data por extenso e assinaturas em 2 colunas. A4 retrato, páginas montadas aqui (margem zero no gerador).
 // Fase 2 (0.3.340): grupo de empresas (desconto e anexo de distribuição), valor por vida, inclusão do Designado CIPA e
 // tabela de exames (documento próprio ou anexo). Cada modelo monta a sua lista de páginas; a numeração sai dela.
+// 0.3.371 (Fase 3): o Grupo de empresas com itens ganha a página dos treinamentos psicossociais (sem itens, sai igual), e
+// Treinamentos só de temas (um tema por mês) não fala em "por participante".
 
 import { Fragment, type ReactNode } from "react";
 import type { Marca } from "@/lib/orcamentos/marcas";
@@ -27,16 +29,49 @@ import {
   paginarExames,
   rotuloNumero,
   servicosDoEssencial,
+  soTemas,
   somaIndividual,
   subtotalItem,
+  totalItens,
   totalOrcamento,
   valorPorColaborador,
   vidasInformadas,
   type DadosEssencial,
   type DadosExames,
   type ExameTabela,
+  type ItemOrcamento,
   type Orcamento,
 } from "@/lib/orcamentos/modelo";
+
+/** A tabela de itens (Treinamentos, Avulso e, 0.3.371, a seção dos treinamentos do grupo). */
+function TabelaItens({ itens, treino, total }: { itens: ItemOrcamento[]; treino: boolean; total: number }) {
+  const temas = soTemas(itens);
+  return (
+    <table className="it">
+      <thead>
+        <tr><th>{treino ? (temas ? "Tema" : "Treinamento") : "Serviço"}</th><th className="n">{treino && !temas ? "Part." : "Qtd."}</th><th className="n">Valor unit.</th><th className="n">Subtotal</th></tr>
+      </thead>
+      <tbody>
+        {itens.map((i, n) => {
+          // 0.3.368: faixa do setor ou do risco, quando os itens vieram das intervenções organizadas.
+          const faixa = abreFaixa(itens, n);
+          return (
+            <Fragment key={i.id}>
+              {faixa && <tr className="faixa"><td colSpan={4}>{faixa}</td></tr>}
+              <tr>
+                <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}</td>
+                <td className="n">{i.quantidade}</td>
+                <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
+                <td className="n">R$ {fmtValor(subtotalItem(i))}</td>
+              </tr>
+            </Fragment>
+          );
+        })}
+        <tr className="tot"><td colSpan={3}>Total</td><td className="n">R$ {fmtValor(total)}</td></tr>
+      </tbody>
+    </table>
+  );
+}
 
 export function estiloOrcamento(m: Marca): string {
   const c = m.cores;
@@ -370,6 +405,21 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
         ),
       });
       out.push({ titulo: "Serviços", sub: o.cliente_nome, corpo: (<><div className="sec">SERVIÇOS INCLUSOS EM CADA EMPRESA</div><Servicos e={e!} /></>) });
+      // 0.3.371 (Fase 3): os treinamentos psicossociais (e serviços adicionais) do grupo, fora do valor mensal.
+      if (d.itens?.length) {
+        const temas = soTemas(d.itens);
+        out.push({
+          titulo: "Treinamentos", sub: o.cliente_nome, corpo: (
+            <>
+              {pill(temas ? "Treinamentos psicossociais" : "Treinamentos e serviços adicionais", temas ? "um tema por mês" : "fora do valor mensal")}
+              <div className="sec">{temas ? "TEMAS" : "ITENS DA PROPOSTA"}</div>
+              <TabelaItens itens={d.itens} treino={temas} total={totalItens(d.itens)} />
+              <div className="nota">Estes valores não fazem parte do valor mensal do grupo.</div>
+              {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
+            </>
+          ),
+        });
+      }
       out.push({
         titulo: "Investimento", sub: o.cliente_nome, corpo: (
           <>
@@ -503,35 +553,14 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       const itens = d.itens ?? [];
       const total = totalOrcamento(o.modelo, d);
       const treino = o.modelo === "treinamentos";
+      const temas = treino && soTemas(itens);
       out.push({
         titulo: "Orçamento", sub: emitido, corpo: (
           <>
             <Cliente cols={clientePadrao} />
-            {pill(treino ? "Treinamentos de SST" : "Serviços", treino ? "valores por participante" : "serviço complementar ao contrato")}
-            <div className="sec">{treino ? "TREINAMENTOS" : "ITENS DA PROPOSTA"}</div>
-            <table className="it">
-              <thead>
-                <tr><th>{treino ? "Treinamento" : "Serviço"}</th><th className="n">{treino ? "Part." : "Qtd."}</th><th className="n">Valor unit.</th><th className="n">Subtotal</th></tr>
-              </thead>
-              <tbody>
-                {itens.map((i, n) => {
-                  // 0.3.368: faixa do setor ou do risco, quando os itens vieram das intervenções organizadas.
-                  const faixa = abreFaixa(itens, n);
-                  return (
-                    <Fragment key={i.id}>
-                      {faixa && <tr className="faixa"><td colSpan={4}>{faixa}</td></tr>}
-                      <tr>
-                        <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}</td>
-                        <td className="n">{i.quantidade}</td>
-                        <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
-                        <td className="n">R$ {fmtValor(subtotalItem(i))}</td>
-                      </tr>
-                    </Fragment>
-                  );
-                })}
-                <tr className="tot"><td colSpan={3}>Total</td><td className="n">R$ {fmtValor(total)}</td></tr>
-              </tbody>
-            </table>
+            {pill(treino ? (temas ? "Treinamentos psicossociais" : "Treinamentos de SST") : "Serviços", treino ? (temas ? "um tema por mês" : "valores por participante") : "serviço complementar ao contrato")}
+            <div className="sec">{treino ? (temas ? "TEMAS" : "TREINAMENTOS") : "ITENS DA PROPOSTA"}</div>
+            <TabelaItens itens={itens} treino={treino} total={total} />
             {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
             <Observacoes o={o} />
             <Assinaturas m={m} o={o} />

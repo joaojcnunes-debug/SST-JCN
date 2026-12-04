@@ -2,6 +2,8 @@
 
 // Comercial › Orçamentos › um orçamento (0.3.339, banco v375): editar o rascunho, mudar a situação (enviado, aprovado,
 // recusado), criar uma versão nova do que já saiu, ver as outras versões e, ao aprovar, registrar a venda no Comercial.
+// 0.3.371: o orçamento do cartão de um grupo (dados.idGrupoComercial) registra a venda nas empresas do grupo que ainda não têm, e o
+// item de um tema marca todas as linhas setor × risco dele.
 
 import { use } from "react";
 import Link from "next/link";
@@ -16,6 +18,7 @@ import { useComercial, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { MARCAS } from "@/lib/orcamentos/marcas";
 import { ROTULO_MODELO, ROTULO_SITUACAO, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
 import { cn, fmtData } from "@/lib/utils";
+import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 
 export default function OrcamentoPage({ params }: { params: Promise<{ id: string }> }) {
   const id = decodeURIComponent(use(params).id);
@@ -33,21 +36,47 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
 
   const versoes = todos.filter((x) => x.numero === o.numero).sort((a, b) => b.versao - a.versao);
   const maisNova = versoes[0]?.id_orcamento === o.id_orcamento;
-  // Ao aprovar: os serviços do Comercial nos itens que ainda não têm venda registrada.
-  const empresaComercial = o.id_empresa ? comercial.find((c) => c.empresa.idEmpresa === o.id_empresa) : undefined;
-  const vendas = o.situacao === "aprovado" && o.id_empresa
-    ? produtosDosItens(o.dados.itens ?? []).filter(({ produto, idItens }) => {
-        const op = empresaComercial?.oportunidades.find((x) => x.produto === produto);
-        if (!op) return false;
-        if (idItens.length) return idItens.some((idItem) => !op.intervencoes?.find((i) => i.idItem === idItem)?.venda);
-        return !op.venda;
+  // Ao aprovar: os serviços do Comercial nos itens que ainda não têm venda registrada (da empresa ou, 0.3.371, do grupo).
+  const idGrupo = o.dados.idGrupoComercial ?? null;
+  const empresaComercial = idGrupo
+    ? comercial.find((c) => c.grupo?.idGrupo === idGrupo)
+    : o.id_empresa ? comercial.find((c) => c.empresa.idEmpresa === o.id_empresa) : undefined;
+  // Onde falta a venda: na empresa do orçamento ou, no grupo, nas empresas do grupo em que a linha (ou o serviço) está.
+  const linhaSemVenda = (op: NonNullable<typeof empresaComercial>["oportunidades"][number], idItem: string) => {
+    const l = op.intervencoes?.find((i) => i.idItem === idItem);
+    if (!l) return false;
+    return l.empresas ? empresasSemVenda(l).length > 0 : !l.venda;
+  };
+  const vendas = o.situacao === "aprovado" && empresaComercial
+    ? produtosDosItens(o.dados.itens ?? []).flatMap(({ produto, idItens }) => {
+        const op = empresaComercial.oportunidades.find((x) => x.produto === produto);
+        if (!op) return [];
+        if (idItens.length) {
+          const faltam = idItens.filter((idItem) => linhaSemVenda(op, idItem));
+          return faltam.length ? [{ produto, idItens: faltam }] : [];
+        }
+        return (op.empresas ? empresasSemVenda(op).length > 0 : !op.venda) ? [{ produto, idItens }] : [];
       })
     : [];
 
   const registrarVendas = async (produto: string, idItens: string[]) => {
     const obs = `Orçamento ${rotuloNumero(o)} aprovado (${fmtBRL(o.total)})`;
-    if (idItens.length) for (const idItem of idItens) await registrar.mutateAsync({ idEmpresa: o.id_empresa!, produto, observacao: obs, idItem }).catch(() => undefined);
-    else await registrar.mutateAsync({ idEmpresa: o.id_empresa!, produto, observacao: obs }).catch(() => undefined);
+    const op = empresaComercial?.oportunidades.find((x) => x.produto === produto);
+    const onde = (idItem?: string): string | string[] => {
+      if (!idGrupo) return o.id_empresa!;
+      const alvo = idItem ? op?.intervencoes?.find((i) => i.idItem === idItem) : op;
+      return alvo?.empresas ? empresasSemVenda(alvo) : [];
+    };
+    if (idItens.length) {
+      for (const idItem of idItens) {
+        const id = onde(idItem);
+        if (Array.isArray(id) && id.length === 0) continue;
+        await registrar.mutateAsync({ idEmpresa: id, produto, observacao: obs, idItem }).catch(() => undefined);
+      }
+    } else {
+      const id = onde();
+      if (!(Array.isArray(id) && id.length === 0)) await registrar.mutateAsync({ idEmpresa: id, produto, observacao: obs }).catch(() => undefined);
+    }
   };
 
   return (

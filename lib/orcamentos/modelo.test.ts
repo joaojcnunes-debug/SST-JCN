@@ -314,3 +314,100 @@ test("os serviços do Plano Essencial são os mesmos que o banco conhece (comerc
     "Exames Toxicológicos", "Designado CIPA – NR-5", "CAT", "eSocial", "Portal do Cliente", "Credenciamento", "Suporte Multidisciplinar",
   ]);
 });
+
+// ── 0.3.371 (Fase 3): orçamento por tema ──────────────────────────────────────────────────────────────────────────────────
+import { ID_PRECO_ENCONTRO, mesDoTemaNoPlano, mesesDoOrcamento, soTemas, temasDeFora, totalItens, type OportunidadeSugestao } from "./modelo";
+import type { PlanoDoVendedor } from "@/lib/comercial/plano";
+
+const SETORES = ["Produção", "Expedição", "Administrativo"];
+const RISCOS = ["Assédio", "Sobrecarga", "Conflito"];
+const TEMAS = ["Liderança", "Comunicação não violenta", "Gestão do estresse", "Assédio moral", "Pausas", "Ergonomia cognitiva", "Conflitos", "Saúde mental"];
+// Gênesis: 71 linhas setor × risco × intervenção, 8 temas.
+const linhas = Array.from({ length: 71 }, (_, k) => ({
+  idItem: `CGI-${k + 1}`,
+  setor: SETORES[k % 3],
+  risco: RISCOS[Math.floor(k / 3) % 3],
+  intervencao: TEMAS[k % 8],
+  modalidade: k % 2 ? "Presencial" : "Ao vivo",
+  idIntervencao: `INT-${k % 8}`,
+}));
+const planoGenesis: PlanoDoVendedor = {
+  planejamento: "tema_por_mes", gravado: true, inicio: "2027-01-01", meses: 10,
+  linhas: TEMAS.slice(0, 6).map((t, k) => ({ intervencao: t, risco: "Assédio", metodo: "Presencial", mes: ["jan/2027", "fev/2027", "mar/2027", "mar/2027", "mai/2027", "jun/2027"][k] })),
+  continuos: [],
+  cronograma: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out"].map((m) => ({ rotulo: `${m}/2027`, intervencoes: [] })),
+};
+const opGenesis: OportunidadeSugestao = { produto: "Intervenção psicossocial", nomeProduto: "Intervenção psicossocial", detalhes: [], setores: [], intervencoes: linhas, plano: planoGenesis };
+const catEncontro = [{ id_preco: ID_PRECO_ENCONTRO, tipo: "treinamento" as const, nome: "Treinamento psicossocial – encontro", descricao: null, unidade: "por mês", valor: 1993.22, ativo: true, ordem: 0, modo: "calculado" as const, periodicidade_meses: 1 }];
+
+test("por tema: as 71 linhas do Gênesis viram 8 itens, cada um com todas as suas linhas e o preço do encontro", () => {
+  const itens = sugerirItens([opGenesis], catEncontro, "tema");
+  assert.equal(itens.length, 8);
+  assert.deepEqual(itens.map((i) => i.descricao), [...TEMAS].sort((a, b) => a.localeCompare(b, "pt-BR")));
+  assert.equal(itens.reduce((n, i) => n + (i.idItens?.length ?? 0), 0), 71);
+  const lid = itens.find((i) => i.descricao === "Liderança")!;
+  assert.deepEqual(lid.idItens, linhas.filter((l) => l.intervencao === "Liderança").map((l) => l.idItem));
+  assert.equal(lid.tema, "INT-0");
+  assert.equal(lid.idPreco, ID_PRECO_ENCONTRO);
+  assert.equal(lid.valor, 1993.22);
+  assert.equal(lid.quantidade, 1);
+  assert.equal(lid.horasEncontro, 2);
+  assert.equal(lid.detalhe, "Setores: Produção, Administrativo, Expedição · Riscos: Assédio, Conflito, Sobrecarga · Online (ao vivo)");
+  assert.equal(lid.mes, 1);
+  assert.equal(itens.find((i) => i.descricao === "Saúde mental")!.mes, null); // fora do plano
+  assert.ok(soTemas(itens));
+  // sem o item no catálogo: R$ 0,00, sem idPreco (a tela avisa)
+  assert.equal(sugerirItens([opGenesis], [], "tema")[0].valor, 0);
+});
+
+test("por tema: a venda ao aprovar marca todas as linhas de cada tema ('71 de 71')", () => {
+  const itens = sugerirItens([opGenesis], catEncontro, "tema");
+  const [v] = produtosDosItens(itens);
+  assert.equal(v.produto, "Intervenção psicossocial");
+  assert.equal(v.idItens.length, 71);
+  assert.equal(new Set(v.idItens).size, 71);
+  // tirar um tema: as linhas dele não são vendidas
+  const sem = produtosDosItens(itens.filter((i) => i.descricao !== "Liderança"));
+  assert.equal(sem[0].idItens.length, 71 - linhas.filter((l) => l.intervencao === "Liderança").length);
+});
+
+test("meses do cronograma: vazios destacados, temas de fora sugeridos, item sem mês à parte", () => {
+  const itens = sugerirItens([opGenesis], catEncontro, "tema").filter((i) => i.descricao !== "Pausas");
+  const m = mesesDoOrcamento(planoGenesis, itens);
+  assert.equal(m.meses.length, 10);
+  assert.deepEqual(m.meses[2].itens.map((i) => i.descricao).sort(), ["Assédio moral", "Gestão do estresse"]);
+  assert.deepEqual(m.vazios, [4, 5, 7, 8, 9, 10]); // maio era o de Pausas, que saiu
+  assert.deepEqual(m.semMes.map((i) => i.descricao).sort(), ["Conflitos", "Saúde mental"]);
+  const fora = temasDeFora([opGenesis], itens);
+  assert.deepEqual(fora.map((t) => t.nome), ["Pausas"]);
+  assert.equal(fora[0].idItens.length, linhas.filter((l) => l.intervencao === "Pausas").length);
+  assert.equal(mesDoTemaNoPlano(planoGenesis, "pausas"), 5);
+  assert.equal(mesDoTemaNoPlano(null, "Pausas"), null);
+  assert.deepEqual(mesesDoOrcamento(null, itens), { meses: [], vazios: [], semMes: itens });
+});
+
+test("modelo sugerido por tema: só intervenções/treinamentos → Treinamentos; grupo com documento → Grupo de empresas", () => {
+  assert.equal(modeloSugerido([{ produto: "Intervenção psicossocial" }], { porTema: true, grupo: true }), "treinamentos");
+  assert.equal(modeloSugerido([{ produto: "Intervenção psicossocial" }, { produto: "AET" }], { porTema: true, grupo: true }), "grupo");
+  assert.equal(modeloSugerido([{ produto: "Intervenção psicossocial" }, { produto: "AET" }], { porTema: true }), "avulso");
+  assert.equal(modeloSugerido([{ produto: "Intervenção psicossocial" }]), "avulso"); // por setor/risco, como antes
+  assert.equal(modeloSugerido([{ produto: "Intervenção psicossocial" }], { porTema: true }), "treinamentos");
+});
+
+test("grupo com a seção dos treinamentos: pendências dos itens, total à parte e semáforo dos itens", () => {
+  const itens = sugerirItens([opGenesis], catEncontro, "tema").slice(0, 2);
+  const g = { empresas: [{ id: "1", nome: "A", cnpj: null, funcionarios: 10, valorIndividual: 500 }, { id: "2", nome: "B", cnpj: null, funcionarios: 10, valorIndividual: 500 }], valorGrupo: 900, anexoDistribuicao: false };
+  const d = { data: "2026-12-04", grupo: g, itens };
+  assert.deepEqual(pendencias("grupo", "Grupo Gênesis", d), []);
+  assert.deepEqual(pendencias("grupo", "Grupo Gênesis", { ...d, itens: [{ ...itens[0], valor: 0 }] }), ["1 item está sem valor."]);
+  assert.equal(totalOrcamento("grupo", d), 900); // o mensal; os treinamentos ficam à parte
+  assert.equal(totalItens(itens), 3986.44);
+  const p = { itens: { [itens[0].id]: { preco: 3874.58, piso: 3487.12 } } };
+  assert.equal(semaforosDaTela("grupo", d, p).itens[itens[0].id], "vermelho");
+  // modelo pronto não leva as linhas nem o mês nem o grupo das Oportunidades
+  const mp = dadosParaModelo({ ...d, idGrupoComercial: "GRP-1" });
+  assert.equal(mp.idGrupoComercial, undefined);
+  assert.equal(mp.itens![0].idItens, undefined);
+  assert.equal(mp.itens![0].mes, undefined);
+  assert.equal(mp.itens![0].tema, itens[0].tema);
+});

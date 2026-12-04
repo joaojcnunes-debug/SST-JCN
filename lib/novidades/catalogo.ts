@@ -41,6 +41,22 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-por-tema-encontro-psicossocial",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Orçamentos: intervenções psicossociais por tema, com o preço do encontro mensal",
+    texto:
+      "No cartão das Oportunidades, a chave ganhou \"Por tema\" (o padrão). Gerar orçamento junta as intervenções pelo tema: " +
+      "um item por intervenção, com todas as linhas setor × risco dela e o preço do novo item \"Treinamento psicossocial – " +
+      "encontro\" (turmas por local, duração do encontro, deslocamento e material). Do cartão de um grupo, o orçamento já vem " +
+      "com as empresas e os dados do cliente; com serviços de documento, vai para o Grupo de empresas, com uma seção de " +
+      "treinamentos. O quadro Cronograma do plano mostra os meses sem tema e os temas indicados que ficaram de fora. Ao aprovar, " +
+      "a venda marca todas as linhas de cada tema (também nas empresas do grupo).",
+    onde: "Comercial › Oportunidades › cartão › Gerar orçamento",
+    impacto: "Por setor e Por risco continuam como antes. Os orçamentos que já existem continuam iguais, com o mesmo PDF.",
+    versoes: ["0.3.371"],
+  },
+  {
     id: "orcamentos-preco-sugerido-semaforo",
     data: "2026-12-04",
     tipo: "novidade",
