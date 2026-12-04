@@ -113,6 +113,10 @@ export function useSalvarPreco() {
         ativo: p.ativo ?? true,
         ordem: p.ordem ?? 0,
         atualizado_por: nome,
+        // 0.3.369 (banco v389): modo, periodicidade e motivo (só o gestor muda modo e periodicidade; o banco confere).
+        modo: p.modo ?? "manual",
+        periodicidade_meses: p.periodicidade_meses ?? 0,
+        motivo_valor_manual: p.motivo_valor_manual?.trim() || null,
       };
       const r = p.id_preco
         ? await sb().from("comercial_catalogo_precos").update(campos).eq("id_preco", p.id_preco)
@@ -122,7 +126,10 @@ export function useSalvarPreco() {
         throw r.error;
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_CATALOGO }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CHAVE_CATALOGO });
+      qc.invalidateQueries({ queryKey: ["comercial-precos-referencia"] });
+    },
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao gravar o preço")),
   });
 }

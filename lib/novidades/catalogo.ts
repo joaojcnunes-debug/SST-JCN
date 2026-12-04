@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-precificacao-base-custos",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Orçamentos: o Catálogo de preços passa a calcular o valor a partir dos custos",
+    texto:
+      "Na nova tela Base de custos (só para quem cuida dos preços), cada marca tem o custo da hora de cada função e os " +
+      "percentuais de impostos, comissão, margem e desconto máximo. No Catálogo de preços, os itens calculados têm uma ficha de " +
+      "composição (etapas, quem executa e quantas horas), e o valor padrão e o piso saem dessa conta. Os itens manuais " +
+      "continuam como estão, agora com o motivo do valor. Quem vende vê só o preço e o piso.",
+    onde: "Comercial › Orçamentos › Catálogo de preços · Base de custos",
+    impacto: "Os custos ainda são de exemplo (selo Valores estimados). Os orçamentos e o PDF não mudam nesta etapa.",
+    versoes: ["0.3.369"],
+  },
+  {
     id: "comercial-exportar-por-setor-ou-risco",
     data: "2026-12-04",
     tipo: "melhoria",

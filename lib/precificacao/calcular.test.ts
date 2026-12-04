@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
+
+// A base estimada do seed (v389) e da planilha Calculadora-Precificacao-SST.xlsx.
+const parametros: ParametrosCusto = {
+  impostos_pct: 0.11, comissao_pct: 0.05, margem_pct: 0.25, desconto_max_pct: 0.1, overhead_pct: 0.3,
+  custo_km: 1.2, material_por_participante: 3, tamanho_max_turma: 30,
+};
+const f = (nome: string, salario: number, pj = 0): FuncaoCusto => ({ nome, salario, encargos_pct: 0.8, beneficios: salario ? 900 : 0, horas_produtivas_mes: salario ? 130 : 0, valor_hora_pj: pj });
+const funcoes = [f("Psicólogo(a)", 5000), f("Técnico(a) SST", 3500), f("Engenheiro(a) SST", 9000), f("Administrativo", 2500), f("Médico(a) do trabalho", 0)];
+const e = (nome: string, funcao: string, fixas: number, trab: number, setor: number, unid: number): EtapaCusto =>
+  ({ nome, funcao, horas_fixas: fixas, horas_por_trabalhador: trab, horas_por_setor: setor, horas_por_unidade: unid });
+const diagnostico = [
+  e("Planejamento e abertura", "Engenheiro(a) SST", 3, 0, 0, 0),
+  e("Aplicação do questionário", "Técnico(a) SST", 0, 0.1, 0, 2),
+  e("Observação por setor (AEP)", "Técnico(a) SST", 0, 0, 1.5, 0),
+  e("Tabulação e análise", "Psicólogo(a)", 2, 0.02, 1, 0),
+  e("Relatório e plano de ação", "Psicólogo(a)", 6, 0, 1, 0),
+  e("Revisão, PGR e assinatura", "Engenheiro(a) SST", 2, 0, 0.25, 0),
+  e("Devolutiva", "Psicólogo(a)", 2, 0, 0, 0),
+  e("Deslocamento", "Técnico(a) SST", 0, 0, 0, 1),
+  e("Lançamentos no sistema", "Administrativo", 2, 0.01, 0, 0),
+];
+const genesis = { trabalhadores: 120, setores: 14, unidades: 4, km_por_unidade: 30, complexidade: "media" as const };
+
+test("custo da hora: CLT com overhead, PJ com overhead, sem custo", () => {
+  assert.equal(Math.round(custoHora(funcoes[0], 0.3) * 100) / 100, 99);
+  assert.equal(Math.round(custoHora(funcoes[1], 0.3) * 100) / 100, 72);
+  assert.equal(Math.round(custoHora(funcoes[2], 0.3) * 100) / 100, 171);
+  assert.equal(Math.round(custoHora(funcoes[3], 0.3) * 100) / 100, 54);
+  assert.equal(custoHora(f("Médico", 0, 200), 0.3), 260);
+  assert.equal(custoHora(funcoes[4], 0.3), 0);
+});
+
+test("referência da planilha: Diagnóstico psicossocial do Gênesis (120 trab., 14 setores, 4 unidades, 30 km, média)", () => {
+  const r = calcular({ etapas: diagnostico, funcoes, parametros, dir: genesis });
+  assert.equal(r.horas, 111.665);
+  assert.equal(r.custo, 10339.79); // conta exata 10.339,785 (o prompt arredondou para baixo: ≈ 10.339,78)
+  assert.equal(r.preco, 17525.06);
+  assert.equal(r.piso, 15772.55);
+  assert.equal(r.impostos, 1927.76);
+  assert.equal(r.comissao, 876.25);
+  assert.equal(r.margem, 4381.26);
+  assert.deepEqual(r.etapas.map((x) => x.horas), [3.45, 23, 24.15, 21.16, 23, 6.325, 2.3, 4.6, 3.68]);
+  // o mesmo valor que o banco devolveu no ensaio da v389
+});
+
+test("complexidade multiplica as horas (inclusive deslocamento), não o km", () => {
+  const baixa = calcular({ etapas: diagnostico, funcoes, parametros, dir: { ...genesis, complexidade: "baixa" } });
+  const alta = calcular({ etapas: diagnostico, funcoes, parametros, dir: { ...genesis, complexidade: "alta" } });
+  assert.equal(baixa.horas, 97.1);
+  assert.equal(alta.horas, 126.23);
+  const soKm = calcular({ etapas: [], funcoes, parametros, dir: { ...genesis, complexidade: "alta" } });
+  assert.equal(soKm.custo, 144); // 4 unidades × 30 km × R$ 1,20
+  const semFator = calcular({ etapas: diagnostico, composicao: { aplica_complexidade: false }, funcoes, parametros, dir: { ...genesis, complexidade: "alta" } });
+  assert.equal(semFator.horas, 97.1);
+});
+
+test("custos diretos e material entram no custo", () => {
+  const r = calcular({ etapas: [], composicao: { custo_direto_fixo: 100, custo_direto_por_trabalhador: 2, usa_material: true }, funcoes, parametros, dir: { ...CLIENTE_REFERENCIA, km_por_unidade: 0 } });
+  assert.equal(r.custo, 100 + 2 * 50 + 3 * 50);
+  assert.equal(r.preco, Math.round((350 / 0.59) * 100) / 100);
+});
+
+test("turmas: uma por unidade, mais quando passa do tamanho da turma", () => {
+  assert.equal(turmas({ trabalhadores: 120, unidades: 4 }, 30), 4);
+  assert.equal(turmas({ trabalhadores: 200, unidades: 2 }, 30), 7);
+  assert.equal(turmas({ trabalhadores: 0, unidades: 0 }, 30), 0);
+});
+
+test("erros: divisor ≤ 0,2, função sem custo e função que não existe", () => {
+  assert.throws(() => calcular({ etapas: diagnostico, funcoes, parametros: { ...parametros, margem_pct: 0.65 }, dir: genesis }), ErroPreco);
+  assert.throws(() => calcular({ etapas: [e("Consulta", "Médico(a) do trabalho", 1, 0, 0, 0)], funcoes, parametros, dir: genesis }), /sem custo/);
+  assert.throws(() => calcular({ etapas: [e("X", "Fonoaudiólogo", 1, 0, 0, 0)], funcoes, parametros, dir: genesis }), /não existe/);
+  // função sem custo com 0 hora não atrapalha
+  assert.doesNotThrow(() => calcular({ etapas: [e("Consulta", "Médico(a) do trabalho", 0, 0, 0, 0)], funcoes, parametros, dir: genesis }));
+});
+
+test("percentual na tela ↔ fração no banco", () => {
+  assert.equal(paraPct(0.11), 11);
+  assert.equal(dePct(12.5), 0.125);
+});

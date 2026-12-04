@@ -1,0 +1,270 @@
+"use client";
+
+// Precificação (0.3.369, banco v389 — docs/precificacao/FASE1.md): base de custos por marca, ficha de composição dos itens do
+// catálogo e o preço calculado. Custos, composição e etapas só o gestor de preços lê (RLS); a vendedora recebe preço e piso
+// pelas funções do banco (comercial_calcular_preco / comercial_precos_referencia), sem custo nem margem.
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { mensagemErro } from "@/lib/errors";
+import { useUserStore } from "@/lib/store";
+import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
+import type { ComposicaoCusto, EtapaCalculada, EtapaCusto, FuncaoCusto, ParametrosCusto } from "@/lib/precificacao/calcular";
+
+// As tabelas da v389 ainda não estão no tipo `Database`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const sb = () => createSupabaseBrowserClient() as any;
+
+export interface VersaoCustos extends ParametrosCusto {
+  id_versao: string;
+  marca: MarcaOrcamento;
+  vigente_desde: string;
+  status: "estimado" | "real";
+  observacao: string | null;
+  vigente: boolean;
+  criado_por: string | null;
+  criado_em: string;
+}
+
+export interface FuncaoVersao extends FuncaoCusto {
+  id_funcao: string;
+  id_versao: string;
+  ordem: number;
+}
+
+export interface EtapaItem extends EtapaCusto {
+  id_etapa?: string;
+  ordem: number;
+}
+
+/** O resultado do banco: a vendedora recebe só modo/preço/piso/estimado; o gestor recebe também custo, margem e etapas. */
+export interface PrecoCalculado {
+  modo?: "calculado" | "manual";
+  id_versao?: string | null;
+  estimado?: boolean;
+  periodicidade?: number;
+  preco?: number;
+  piso?: number;
+  horas?: number;
+  custo?: number;
+  impostos?: number;
+  comissao?: number;
+  margem?: number;
+  etapas?: EtapaCalculada[];
+  erro?: string;
+}
+
+const NUM_VERSAO = ["impostos_pct", "comissao_pct", "margem_pct", "desconto_max_pct", "overhead_pct", "custo_km", "material_por_participante", "tamanho_max_turma"] as const;
+const NUM_FUNCAO = ["salario", "encargos_pct", "beneficios", "horas_produtivas_mes", "valor_hora_pj"] as const;
+const NUM_ETAPA = ["horas_fixas", "horas_por_trabalhador", "horas_por_setor", "horas_por_unidade", "horas_por_turma"] as const;
+const numeros = <T extends object>(o: T, campos: readonly string[]): T => {
+  const r = { ...o } as Record<string, unknown>;
+  for (const c of campos) r[c] = Number(r[c] ?? 0);
+  return r as T;
+};
+
+const CHAVE_GESTOR = ["comercial-eh-gestor-precos"];
+const CHAVE_VERSOES = ["comercial-custos-versoes"];
+const CHAVE_FUNCOES = ["comercial-custos-funcoes"];
+const CHAVE_REFERENCIA = ["comercial-precos-referencia"];
+const CHAVE_CATALOGO = ["comercial-catalogo-precos"];
+
+export function useEhGestorPrecos() {
+  return useQuery({
+    queryKey: CHAVE_GESTOR,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await sb().rpc("comercial_eh_gestor_precos");
+      if (error) throw error;
+      return !!data;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Todas as versões (o gestor vê; para os outros a RLS devolve vazio). */
+export function useVersoesCustos(habilitado = true) {
+  return useQuery({
+    queryKey: CHAVE_VERSOES,
+    enabled: habilitado,
+    queryFn: async (): Promise<VersaoCustos[]> => {
+      const { data, error } = await sb().from("comercial_custos_versoes").select("*").order("marca").order("vigente_desde", { ascending: false }).order("criado_em", { ascending: false });
+      if (error) throw error;
+      return ((data ?? []) as VersaoCustos[]).map((v) => numeros(v, NUM_VERSAO));
+    },
+  });
+}
+
+export function useFuncoesCustos(habilitado = true) {
+  return useQuery({
+    queryKey: CHAVE_FUNCOES,
+    enabled: habilitado,
+    queryFn: async (): Promise<FuncaoVersao[]> => {
+      const { data, error } = await sb().from("comercial_custos_funcoes").select("*").order("ordem").order("nome");
+      if (error) throw error;
+      return ((data ?? []) as FuncaoVersao[]).map((f) => numeros(f, NUM_FUNCAO));
+    },
+  });
+}
+
+/** Depois de mudar custos ou composição: o `valor` dos itens calculados (referência da Chabra) acompanha. */
+async function atualizarValores(qc: ReturnType<typeof useQueryClient>) {
+  await sb().rpc("comercial_atualizar_valores_calculados");
+  qc.invalidateQueries({ queryKey: CHAVE_CATALOGO });
+  qc.invalidateQueries({ queryKey: CHAVE_REFERENCIA });
+}
+
+export function useSalvarVersao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto) => {
+      const campos: Record<string, unknown> = { status: v.status, observacao: v.observacao?.trim() || null };
+      for (const c of NUM_VERSAO) campos[c] = Number(v[c] ?? 0);
+      const { error } = await sb().from("comercial_custos_versoes").update(campos).eq("id_versao", v.id_versao);
+      if (error) throw error;
+      await atualizarValores(qc);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CHAVE_VERSOES });
+      toast.success("Base de custos salva");
+    },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao salvar a base de custos")),
+  });
+}
+
+export function useNovaVersaoCustos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ marca, observacao }: { marca: MarcaOrcamento; observacao?: string }) => {
+      const { data, error } = await sb().rpc("comercial_nova_versao_custos", { p_marca: marca, p_observacao: observacao ?? null });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CHAVE_VERSOES });
+      qc.invalidateQueries({ queryKey: CHAVE_FUNCOES });
+      toast.success("Versão nova criada: a anterior ficou guardada como estava");
+    },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao criar a versão")),
+  });
+}
+
+export function useSalvarFuncao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (f: Partial<FuncaoVersao> & Pick<FuncaoVersao, "id_versao" | "nome">) => {
+      const campos: Record<string, unknown> = { id_versao: f.id_versao, nome: f.nome.trim(), ordem: f.ordem ?? 0 };
+      for (const c of NUM_FUNCAO) campos[c] = Number(f[c] ?? 0);
+      const r = f.id_funcao
+        ? await sb().from("comercial_custos_funcoes").update(campos).eq("id_funcao", f.id_funcao)
+        : await sb().from("comercial_custos_funcoes").insert(campos);
+      if (r.error) {
+        if (String(r.error.message).includes("ux_comercial_custos_funcoes_nome")) throw new Error("Já existe uma função com esse nome nesta versão.");
+        throw r.error;
+      }
+      await atualizarValores(qc);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_FUNCOES }),
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao salvar a função")),
+  });
+}
+
+export function useExcluirFuncao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await sb().from("comercial_custos_funcoes").delete().eq("id_funcao", id);
+      if (error) throw error;
+      await atualizarValores(qc);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_FUNCOES }),
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao tirar a função")),
+  });
+}
+
+/** A ficha de composição de um item (só o gestor). */
+export function useComposicao(idPreco: string | null) {
+  return useQuery({
+    queryKey: ["comercial-composicao", idPreco],
+    enabled: !!idPreco,
+    queryFn: async (): Promise<{ composicao: ComposicaoCusto; etapas: EtapaItem[] }> => {
+      const [c, e] = await Promise.all([
+        sb().from("comercial_catalogo_composicao").select("*").eq("id_preco", idPreco).maybeSingle(),
+        sb().from("comercial_catalogo_etapas").select("*").eq("id_preco", idPreco).order("ordem").order("nome"),
+      ]);
+      if (c.error) throw c.error;
+      if (e.error) throw e.error;
+      const comp = c.data ?? {};
+      return {
+        composicao: {
+          custo_direto_fixo: Number(comp.custo_direto_fixo ?? 0),
+          custo_direto_por_trabalhador: Number(comp.custo_direto_por_trabalhador ?? 0),
+          usa_material: !!comp.usa_material,
+          aplica_complexidade: comp.aplica_complexidade ?? true,
+        },
+        etapas: ((e.data ?? []) as EtapaItem[]).map((x) => numeros(x, NUM_ETAPA)),
+      };
+    },
+  });
+}
+
+/** Grava a composição e troca as etapas do item (apaga as que saíram). */
+export function useSalvarComposicao() {
+  const qc = useQueryClient();
+  const nome = useUserStore((s) => s.user?.nome ?? null);
+  return useMutation({
+    mutationFn: async ({ idPreco, composicao, etapas }: { idPreco: string; composicao: ComposicaoCusto; etapas: EtapaItem[] }) => {
+      const c = await sb().from("comercial_catalogo_composicao").upsert({
+        id_preco: idPreco,
+        custo_direto_fixo: Number(composicao.custo_direto_fixo || 0),
+        custo_direto_por_trabalhador: Number(composicao.custo_direto_por_trabalhador || 0),
+        usa_material: !!composicao.usa_material,
+        aplica_complexidade: composicao.aplica_complexidade ?? true,
+        atualizado_em: new Date().toISOString(),
+        atualizado_por: nome,
+      });
+      if (c.error) throw c.error;
+      const ficam = etapas.filter((e) => e.id_etapa).map((e) => e.id_etapa as string);
+      let del = sb().from("comercial_catalogo_etapas").delete().eq("id_preco", idPreco);
+      if (ficam.length) del = del.not("id_etapa", "in", `(${ficam.map((x) => `"${x}"`).join(",")})`);
+      const d = await del;
+      if (d.error) throw d.error;
+      const linhas = etapas
+        .filter((e) => e.nome.trim() && e.funcao.trim())
+        .map((e, i) => {
+          const l: Record<string, unknown> = { id_preco: idPreco, nome: e.nome.trim(), funcao: e.funcao.trim(), ordem: i + 1 };
+          for (const k of NUM_ETAPA) l[k] = Number(e[k] ?? 0);
+          if (e.id_etapa) l.id_etapa = e.id_etapa;
+          return l;
+        });
+      const novas = linhas.filter((l) => !l.id_etapa);
+      const velhas = linhas.filter((l) => l.id_etapa);
+      if (velhas.length) {
+        const u = await sb().from("comercial_catalogo_etapas").upsert(velhas);
+        if (u.error) throw u.error;
+      }
+      if (novas.length) {
+        const n = await sb().from("comercial_catalogo_etapas").insert(novas);
+        if (n.error) throw n.error;
+      }
+      await atualizarValores(qc);
+    },
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ["comercial-composicao", v.idPreco] });
+      toast.success("Composição salva");
+    },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao salvar a composição")),
+  });
+}
+
+/** O preço de todos os itens calculados para o cliente de referência (id_preco → resultado). */
+export function usePrecosReferencia(marca: MarcaOrcamento) {
+  return useQuery({
+    queryKey: [...CHAVE_REFERENCIA, marca],
+    queryFn: async (): Promise<Record<string, PrecoCalculado>> => {
+      const { data, error } = await sb().rpc("comercial_precos_referencia", { p_marca: marca });
+      if (error) throw error;
+      return (data ?? {}) as Record<string, PrecoCalculado>;
+    },
+  });
+}

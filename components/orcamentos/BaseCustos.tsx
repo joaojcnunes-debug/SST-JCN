@@ -1,0 +1,275 @@
+"use client";
+
+// Comercial › Orçamentos › Base de custos (0.3.369, banco v389 — precificação, Fase 1). Só o gestor de preços.
+// Por marca: os parâmetros (impostos, comissão, margem, desconto máximo, overhead, km, material, turma) e as funções da equipe
+// (salário, encargos, benefícios, horas produtivas ou valor/hora PJ → custo da hora). Uma versão vigente por marca; "Criar
+// versão nova" copia a vigente e guarda a anterior como estava (os orçamentos antigos continuam apontando para ela).
+
+import { useEffect, useMemo, useState } from "react";
+import { History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
+import { custoHora, dePct, paraPct, type ParametrosCusto } from "@/lib/precificacao/calcular";
+import {
+  useEhGestorPrecos,
+  useExcluirFuncao,
+  useFuncoesCustos,
+  useNovaVersaoCustos,
+  useSalvarFuncao,
+  useSalvarVersao,
+  useVersoesCustos,
+  type FuncaoVersao,
+  type VersaoCustos,
+} from "@/lib/hooks/usePrecificacao";
+import { fmtBRL } from "@/lib/orcamentos/modelo";
+import { confirmar, ConfirmHost } from "@/components/ui/confirm";
+import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
+import SeloEstimado from "./SeloEstimado";
+import { cn } from "@/lib/utils";
+
+const inp = "w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm tabular-nums focus:border-marca-primary focus:outline-none disabled:bg-gray-50 disabled:text-gray-500";
+const rot = "text-xs font-semibold text-gray-600";
+
+/** Os parâmetros na tela: percentuais em %, o resto como está. */
+const CAMPOS: { campo: keyof ParametrosCusto; rotulo: string; pct?: boolean; ajuda: string }[] = [
+  { campo: "impostos_pct", rotulo: "Impostos sobre a nota (%)", pct: true, ajuda: "Alíquota efetiva da marca (pedir à contabilidade)." },
+  { campo: "comissao_pct", rotulo: "Comissão de venda (%)", pct: true, ajuda: "Política interna." },
+  { campo: "margem_pct", rotulo: "Margem de lucro (%)", pct: true, ajuda: "Sugestão: 20% a 30% para serviço técnico." },
+  { campo: "desconto_max_pct", rotulo: "Desconto máximo sem aprovação (%)", pct: true, ajuda: "Define o piso: preço × (1 − desconto)." },
+  { campo: "overhead_pct", rotulo: "Despesas fixas (overhead %)", pct: true, ajuda: "Aluguel, sistemas, carro, contador… sobre o custo da hora." },
+  { campo: "custo_km", rotulo: "Custo por km rodado (R$)", ajuda: "Combustível, desgaste e manutenção." },
+  { campo: "material_por_participante", rotulo: "Material por participante (R$)", ajuda: "Lista, certificado, material da dinâmica." },
+  { campo: "tamanho_max_turma", rotulo: "Tamanho máximo da turma", ajuda: "Pessoas por turma nos treinamentos." },
+];
+
+type Forma = Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto;
+
+export default function BaseCustos() {
+  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  const { data: versoes = [], isLoading } = useVersoesCustos(!!gestor);
+  const { data: funcoes = [] } = useFuncoesCustos(!!gestor);
+  const [marca, setMarca] = useState<MarcaOrcamento>("chabra");
+  const novaVersao = useNovaVersaoCustos();
+
+  if (carregandoGestor || (gestor && isLoading)) return <LoadingSkeleton />;
+  if (!gestor) {
+    return (
+      <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
+        <Lock className="size-4 text-gray-400" /> Só o gestor de preços acessa a base de custos.
+      </p>
+    );
+  }
+
+  const daMarca = versoes.filter((v) => v.marca === marca);
+  const vigente = daMarca.find((v) => v.vigente) ?? null;
+  const antigas = daMarca.filter((v) => !v.vigente);
+
+  return (
+    <div className="space-y-4">
+      <ConfirmHost />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 text-sm font-medium" role="group" aria-label="Marca">
+          {LISTA_MARCAS.map((m) => {
+            const k = (Object.keys(MARCAS) as MarcaOrcamento[]).find((x) => MARCAS[x] === m)!;
+            return (
+              <button key={k} type="button" onClick={() => setMarca(k)} aria-pressed={marca === k}
+                className={cn("rounded-md px-3 py-1.5", marca === k ? "bg-marca-primary text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
+                {m.nome}
+              </button>
+            );
+          })}
+        </div>
+        {vigente?.status === "estimado" && <SeloEstimado />}
+        {vigente && (
+          <button type="button" disabled={novaVersao.isPending}
+            onClick={async () => {
+              if (await confirmar({
+                title: `Criar versão nova da ${MARCAS[marca].nome}?`,
+                description: "A versão atual fica guardada como está (os orçamentos feitos com ela não mudam) e a nova começa como cópia dela, para você editar.",
+                confirmLabel: "Criar versão nova",
+              })) novaVersao.mutate({ marca });
+            }}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-marca-primary px-3 py-1.5 text-sm font-medium text-marca-primary hover:bg-marca-light disabled:opacity-50">
+            {novaVersao.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Criar versão nova
+          </button>
+        )}
+      </div>
+
+      {!vigente ? (
+        <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-500">Esta marca ainda não tem base de custos.</p>
+      ) : (
+        <>
+          <Parametros key={vigente.id_versao} v={vigente} />
+          <Funcoes v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
+        </>
+      )}
+
+      {antigas.length > 0 && (
+        <details className="rounded-xl border border-gray-200 bg-white p-4">
+          <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-gray-800">
+            <History className="size-4 text-gray-500" /> Versões anteriores ({antigas.length}) — guardadas como estavam
+          </summary>
+          <ul className="mt-3 space-y-2 text-sm">
+            {antigas.map((v) => (
+              <li key={v.id_versao} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                <p className="font-medium text-gray-800">
+                  Desde {fmtData(v.vigente_desde)} · {v.status === "estimado" ? "estimado" : "custos reais"}
+                  {v.observacao && <span className="font-normal text-gray-500"> · {v.observacao}</span>}
+                </p>
+                <p className="mt-1 text-xs text-gray-600">
+                  Impostos {paraPct(v.impostos_pct)}% · comissão {paraPct(v.comissao_pct)}% · margem {paraPct(v.margem_pct)}% · desconto máx.{" "}
+                  {paraPct(v.desconto_max_pct)}% · overhead {paraPct(v.overhead_pct)}% · km {fmtBRL(v.custo_km)}
+                </p>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {funcoes.filter((f) => f.id_versao === v.id_versao).map((f) => `${f.nome} ${fmtBRL(custoHora(f, v.overhead_pct))}/h`).join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const fmtData = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+};
+
+function Parametros({ v }: { v: VersaoCustos }) {
+  const salvar = useSalvarVersao();
+  const inicial = (): Forma => ({ ...v });
+  const [f, setF] = useState<Forma>(inicial);
+  useEffect(() => setF({ ...v }), [v]);
+  const divisor = 1 - f.impostos_pct - f.comissao_pct - f.margem_pct;
+  const mudou = CAMPOS.some((c) => Number(f[c.campo]) !== Number(v[c.campo])) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "");
+
+  return (
+    <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-gray-900">Parâmetros · vigente desde {fmtData(v.vigente_desde)}</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <span className={rot}>Situação</span>
+          <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Forma["status"] })} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm">
+            <option value="estimado">Estimado (valores de exemplo)</option>
+            <option value="real">Custos reais</option>
+          </select>
+        </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {CAMPOS.map((c) => (
+          <label key={c.campo} className="block" title={c.ajuda}>
+            <span className={rot}>{c.rotulo}</span>
+            <input type="number" min={0} step={c.pct ? 0.5 : c.campo === "tamanho_max_turma" ? 1 : 0.01}
+              value={c.pct ? paraPct(f[c.campo]) : f[c.campo]}
+              onChange={(e) => setF({ ...f, [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) })}
+              className={cn(inp, "mt-1")} />
+            <span className="mt-0.5 block text-[11px] text-gray-500">{c.ajuda}</span>
+          </label>
+        ))}
+      </div>
+      <label className="block">
+        <span className={rot}>Observação</span>
+        <input value={f.observacao ?? ""} onChange={(e) => setF({ ...f, observacao: e.target.value })} className={cn(inp, "mt-1")} placeholder="Ex.: reajuste 2027, alíquota confirmada pela contabilidade" />
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={!mudou || salvar.isPending || divisor <= 0.2} onClick={() => salvar.mutate(f)}
+          className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar parâmetros
+        </button>
+        <span className={cn("text-xs", divisor <= 0.2 ? "font-semibold text-red-700" : "text-gray-500")}>
+          Preço = custo ÷ {divisor.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
+          {divisor <= 0.2 && " — impostos + comissão + margem passam de 80%: o preço não fecha"}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const NUMS: { campo: keyof FuncaoVersao; rotulo: string; pct?: boolean }[] = [
+  { campo: "salario", rotulo: "Salário bruto (R$)" },
+  { campo: "encargos_pct", rotulo: "Encargos (%)", pct: true },
+  { campo: "beneficios", rotulo: "Benefícios (R$)" },
+  { campo: "horas_produtivas_mes", rotulo: "Horas produtivas/mês" },
+  { campo: "valor_hora_pj", rotulo: "Valor/hora PJ (R$)" },
+];
+
+function Funcoes({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
+  const salvar = useSalvarFuncao();
+  const excluir = useExcluirFuncao();
+  const [linhas, setLinhas] = useState<FuncaoVersao[]>(funcoes);
+  const chave = useMemo(() => JSON.stringify(funcoes), [funcoes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setLinhas(funcoes), [chave]);
+  const original = (id: string) => funcoes.find((x) => x.id_funcao === id);
+  const mudou = (l: FuncaoVersao) => {
+    const o = l.id_funcao ? original(l.id_funcao) : undefined;
+    return !o || o.nome !== l.nome || NUMS.some((c) => Number(o[c.campo]) !== Number(l[c.campo]));
+  };
+  const mudar = (i: number, m: Partial<FuncaoVersao>) => setLinhas((ls) => ls.map((x, j) => (j === i ? { ...x, ...m } : x)));
+
+  return (
+    <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900">Funções da equipe</h2>
+          <p className="text-xs text-gray-500">
+            Custo da hora = (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead). Parceiro PJ: valor/hora × (1 + overhead).
+          </p>
+        </div>
+        <button type="button" onClick={() => setLinhas((ls) => [...ls, { id_funcao: "", id_versao: v.id_versao, nome: "", salario: 0, encargos_pct: 0.8, beneficios: 0, horas_produtivas_mes: 130, valor_hora_pj: 0, ordem: ls.length + 1 }])}
+          className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">
+          <Plus className="size-3.5" /> Função
+        </button>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[56rem] text-sm">
+          <thead className="text-left text-xs font-semibold text-gray-500">
+            <tr>
+              <th className="pb-1 pr-2">Função</th>
+              {NUMS.map((c) => <th key={c.campo} className="w-32 pb-1 pr-2">{c.rotulo}</th>)}
+              <th className="w-28 pb-1 pr-2 text-right">Custo da hora</th>
+              <th className="w-20" />
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((l, i) => {
+              const ch = custoHora(l, v.overhead_pct);
+              return (
+                <tr key={l.id_funcao || `nova-${i}`} className="border-t border-gray-100 align-top">
+                  <td className="py-1.5 pr-2"><input value={l.nome} onChange={(e) => mudar(i, { nome: e.target.value })} className={inp} placeholder="Ex.: Fonoaudiólogo(a)" aria-label="Nome da função" /></td>
+                  {NUMS.map((c) => (
+                    <td key={c.campo} className="py-1.5 pr-2">
+                      <input type="number" min={0} step={c.pct ? 1 : 0.01} aria-label={`${c.rotulo} de ${l.nome}`}
+                        value={c.pct ? paraPct(Number(l[c.campo])) : Number(l[c.campo])}
+                        onChange={(e) => mudar(i, { [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) } as Partial<FuncaoVersao>)}
+                        className={inp} />
+                    </td>
+                  ))}
+                  <td className={cn("py-2.5 pr-2 text-right font-semibold tabular-nums", ch <= 0 && "text-amber-700")}>{ch > 0 ? fmtBRL(ch) : "sem custo"}</td>
+                  <td className="py-1.5 text-right">
+                    {mudou(l) && (
+                      <button type="button" disabled={salvar.isPending || !l.nome.trim()} onClick={() => salvar.mutate({ ...l, id_funcao: l.id_funcao || undefined })}
+                        aria-label={`Salvar ${l.nome}`} className="rounded p-1 text-marca-primary hover:bg-marca-light disabled:opacity-40">
+                        <Save className="size-4" />
+                      </button>
+                    )}
+                    <button type="button" aria-label={`Tirar ${l.nome || "a função"}`} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"
+                      onClick={async () => {
+                        if (!l.id_funcao) return setLinhas((ls) => ls.filter((_, j) => j !== i));
+                        if (await confirmar({ title: `Tirar ${l.nome}?`, description: "Itens do catálogo com etapas dessa função deixam de ter preço até você trocar a função da etapa.", confirmLabel: "Tirar", variant: "danger" }))
+                          excluir.mutate(l.id_funcao);
+                      }}>
+                      <Trash2 className="size-4" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-gray-500">Funções &quot;sem custo&quot; (ex.: médico sem valor/hora) impedem o preço dos itens que as usam até serem preenchidas.</p>
+    </section>
+  );
+}
