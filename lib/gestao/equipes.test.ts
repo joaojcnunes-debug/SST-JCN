@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contagemPadrao, filtrarEquipes, nivelMaisComum, padraoDaEquipe } from "./equipes";
+import { contagemPadrao, filtrarEquipes, listasQuePerde, nivelMaisComum, padraoDaEquipe } from "./equipes";
+import { montarArvore } from "./acessos";
 
 const membros = [
   { id_equipe: "T1", usuario_email: "a@x", nivel: "edit_all" as const },
@@ -43,4 +44,24 @@ test("busca de equipe (0.3.363): pelo nome ou por quem está nela, sem acento ne
   assert.deepEqual(filtrarEquipes(equipes, "joao", membros, nomes).map((e) => e.id), ["E1"]);
   assert.deepEqual(filtrarEquipes(equipes, "fisca", membros, nomes).map((e) => e.id), ["E3"]);
   assert.deepEqual(filtrarEquipes(equipes, "zzz", membros, nomes), []);
+});
+
+test("listas que a pessoa deixa de ver ao sair da equipe (0.3.366): só as que nenhuma outra equipe dela nem acesso direto cobre", () => {
+  const arv = montarArvore(
+    [{ id: "E1", nome: "Geral", ordem: 1 }],
+    [{ id: "P1", id_espaco: "E1", nome: "Chabra", ordem: 0 }],
+    [
+      { id_quadro: "Q1", nome: "Teresópolis", id_espaco: "E1", id_pasta: "P1" },
+      { id_quadro: "Q2", nome: "Agenda Teresópolis", id_espaco: "E1", id_pasta: "P1" },
+      { id_quadro: "Q3", nome: "Friburgo", id_espaco: "E1", id_pasta: "P1" },
+    ],
+  );
+  const grants = [
+    { id: "g1", id_equipe: "TERE", recurso_tipo: "folder", recurso_id: "P1" },
+    { id: "g2", id_equipe: "AGENDA", recurso_tipo: "list", recurso_id: "Q2" },
+    { id: "d1", usuario_email: "Claudia@x.com", recurso_tipo: "list", recurso_id: "Q3", nivel: "edit" as const },
+  ];
+  assert.deepEqual(listasQuePerde(arv, "TERE", "claudia@x.com", grants, new Set(["AGENDA"])).map((l) => l.id), ["Q1"]);
+  assert.deepEqual(listasQuePerde(arv, "TERE", "claudia@x.com", grants, new Set()).map((l) => l.id).sort(), ["Q1", "Q2"], "equipe inativa/sem a pessoa não segura");
+  assert.deepEqual(listasQuePerde(arv, "OUTRA", "claudia@x.com", grants, new Set()), []);
 });

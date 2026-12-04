@@ -56,7 +56,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
       ] },
       { tipo: "p", texto: "**Papel padrão:** ao trocar, a Gestão pergunta se quem estava no padrão antigo passa para o novo. As exceções ficam como estão." },
       { tipo: "p", texto: "**Supervisor** (o selo com o olho): vê e edita o **Meu Quadro** das pessoas daquela equipe. Não muda o papel nas listas." },
-      { tipo: "dica", texto: "Equipe **inativa** não dá acesso a ninguém. Tirar alguém de uma equipe tira só o acesso que vinha dela." },
+      { tipo: "dica", texto: "Equipe **inativa** não dá acesso a ninguém. Tirar alguém de uma equipe tira só o acesso que vinha dela: a pessoa **continua** responsável, seguidora ou alocada nas tarefas. Mas, sem acesso à lista, ela deixa de vê-las — por isso, se houver tarefa aberta dela numa lista que vai perder, a Gestão avisa e oferece **Manter só as próprias** (acesso direto como Editor · só as próprias nessas listas)." },
     ],
   },
   {
@@ -149,7 +149,7 @@ export const PERGUNTAS_ACESSOS: TopicoAjuda[] = [
     { tipo: "p", texto: "Configurar a lista é do **Gestor da lista**. Editor cria e edita tarefas, mas não muda status, campos, automações nem a ordem das colunas." },
   ] },
   { id: "faq-so-minhas", grupo: "Perguntas", titulo: "Vejo só algumas tarefas da lista. É erro?", blocos: [
-    { tipo: "p", texto: "Seu papel está com **só as próprias** marcado: você vê só as tarefas em que é responsável, seguidor ou que criou." },
+    { tipo: "p", texto: "Seu papel está com **só as próprias** marcado: você vê só as tarefas em que é responsável, seguidor ou que criou. Se você está só numa **subtarefa** (responsável ou alocado), o quadro mostra o cartão da subtarefa, com o nome da tarefa principal em cima, e não a tarefa principal inteira." },
   ] },
   { id: "faq-supervisor", grupo: "Perguntas", titulo: "O que o supervisor de uma equipe pode fazer?", blocos: [
     { tipo: "p", texto: "Vê e edita o **Meu Quadro** das pessoas da equipe. Nas listas, vale o papel dele, como para qualquer pessoa." },

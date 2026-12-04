@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-so-proprias-subtarefa-e-troca-de-equipe",
+    data: "2026-12-04",
+    tipo: "correcao",
+    titulo: "Gestão: \"só as próprias\" vê só a subtarefa; aviso ao tirar alguém da equipe",
+    texto:
+      "Quem tem \"só as próprias\" e está numa tarefa só por causa de uma subtarefa (responsável ou alocado) passa a ver no " +
+      "quadro só o cartão da subtarefa, também quando a subtarefa é antiga ou veio do Runrun. Ao tirar alguém de uma equipe, " +
+      "se houver tarefa aberta dele numa lista que vai deixar de ver, a Gestão avisa e oferece Manter só as próprias: ele " +
+      "continua vendo só as tarefas dele nessas listas. Os vínculos nas tarefas nunca se perdem ao trocar de equipe.",
+    onde: "Gestão › quadro · Membros e acessos › Equipes",
+    versoes: ["0.3.366"],
+  },
+  {
     id: "gestao-nova-equipe-pular",
     data: "2026-12-04",
     tipo: "melhoria",

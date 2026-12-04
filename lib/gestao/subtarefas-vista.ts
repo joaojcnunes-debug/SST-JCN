@@ -70,7 +70,7 @@ export interface VinculoMin { usuario_email: string; tipo: string; origem?: stri
 export function trocarMaesPorMinhasSubtarefas(p: {
   tarefas: GestaoTarefa[];
   subtarefas: GestaoTarefa[];
-  linhas: Pick<SubtarefaDoQuadro, "id" | "responsavel_email">[];
+  linhas: (Pick<SubtarefaDoQuadro, "id" | "responsavel_email"> & Partial<Pick<SubtarefaDoQuadro, "alocados" | "id_tarefa_filha">>)[];
   eu: string | null | undefined;
   vinculadosDe: (idTarefa: string) => readonly VinculoMin[];
   criouEu?: (t: GestaoTarefa) => boolean;
@@ -78,14 +78,25 @@ export function trocarMaesPorMinhasSubtarefas(p: {
   const eu = (p.eu ?? "").trim().toLowerCase();
   if (!eu) return { tarefas: p.tarefas, minhas: [] };
   const meus = (id: string) => p.vinculadosDe(id).filter((v) => v.usuario_email.toLowerCase() === eu);
-  const respLinha = new Map(p.linhas.map((l) => [l.id, (l.responsavel_email ?? "").toLowerCase()]));
+  // 0.3.366: a linha é minha se sou o responsável OU estou entre os alocados (do Runrun) — estes só enquanto a subtarefa
+  // não tem janela (id_tarefa_filha), a mesma regra da coluna Alocados ("a janela vale").
+  const linhaMinha = new Map(
+    p.linhas.map((l) => [
+      l.id,
+      (l.responsavel_email ?? "").toLowerCase() === eu ||
+        (!l.id_tarefa_filha && (l.alocados ?? []).some((a) => (a?.email ?? "").toLowerCase() === eu)),
+    ]),
+  );
   const subDeMim = (s: GestaoTarefa) =>
-    s.sub_linha ? respLinha.get(s.sub_linha) === eu : meus(s.id_tarefa).some((v) => v.tipo === "responsavel");
+    s.sub_linha ? linhaMinha.get(s.sub_linha) === true : meus(s.id_tarefa).some((v) => v.tipo === "responsavel");
   const tarefas: GestaoTarefa[] = [];
   const minhas: GestaoTarefa[] = [];
   for (const t of p.tarefas) {
     const v = meus(t.id_tarefa);
-    const soPelaSub = v.length > 0 && v.every((x) => x.origem === "subtarefa-mae") && !p.criouEu?.(t);
+    // 0.3.366 (pedido do usuário em 04/12/2026, caso Claudia/Teresópolis): SEM vínculo nenhum no cartão também conta como
+    // "só pela subtarefa" — ela vê o cartão pela subtarefa (gestao_ve_tarefa), mas o seguidor 'subtarefa-mae' (v368/v375)
+    // não existe em subtarefa antiga, importada ou em quem é só alocado. Sem subtarefa dela, o cartão fica (nada some).
+    const soPelaSub = v.every((x) => x.origem === "subtarefa-mae") && !p.criouEu?.(t);
     const subs = soPelaSub ? p.subtarefas.filter((s) => s.id_tarefa_pai === t.id_tarefa && subDeMim(s)) : [];
     if (subs.length) minhas.push(...subs);
     else tarefas.push(t);
