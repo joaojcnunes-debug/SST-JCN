@@ -95,10 +95,10 @@ export default function AbaEfetivo({
   const opcoesLista = useMemo<OpcaoBusca[]>(() => listas.map((l) => ({ id: l.id, titulo: l.caminho })), [listas]);
 
   // ── Tirar da Gestão (por pessoa): sai das equipes, perde os acessos diretos e fica inativa no
-  // roster (mantém o papel, para reativar igual). A conta do painel não muda. Gestor da Gestão vê tudo
-  // pelo perfil, então não há o que tirar aqui.
+  // roster (mantém o papel, para reativar igual). A conta do painel não muda. 0.3.365: o perfil Admin pode ser tirado como
+  // qualquer pessoa (v388); só o DONO da Gestão não sai por aqui, para a Gestão não ficar sem dono.
   const papel = email ? d.papelPorEmail.get(email.toLowerCase()) : undefined;
-  const podeTirarDaGestao = !!email && !!papel && d.perfilPorEmail.get(email.toLowerCase()) !== "Admin";
+  const podeTirarDaGestao = !!email && !!papel && papel !== "owner";
   // 0.3.353 (Etapa 3): tirar da Gestão em janela própria (passa as tarefas abertas), aplicar perfil e copiar acesso.
   const [tirandoDaGestao, setTirandoDaGestao] = useState<string | null>(null);
   const [montar, setMontar] = useState<"perfil" | "copiar" | null>(null);
