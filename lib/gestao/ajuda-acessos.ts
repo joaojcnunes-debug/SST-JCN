@@ -48,7 +48,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     resumo: "Membros e acessos › **Equipes**: criar a equipe, dizer onde ela entra e quem está nela.",
     blocos: [
       { tipo: "p", texto: "**Achar uma equipe:** use **Buscar equipe ou pessoa…**, embaixo de Nova equipe. Busca pelo nome da equipe ou pelo nome de quem está nela, sem acento — buscar uma pessoa mostra as equipes dela. Esc limpa." },
-      { tipo: "p", texto: "**Criar uma equipe:** clique em **Nova equipe** e siga os 4 passos — nome, onde entra, quem entra e papel padrão. Os passos 2 e 3 podem ficar para depois." },
+      { tipo: "p", texto: "**Criar uma equipe:** clique em **Nova equipe** e siga os 4 passos — nome, onde entra, quem entra e papel padrão. Só o nome é obrigatório: em Onde entra e Quem entra, sem nada marcado, o botão vira **Pular**, e os lugares e as pessoas podem ser dados depois." },
       { tipo: "p", texto: "Ao abrir uma equipe, o cartão do topo mostra quantas pessoas ela tem, onde entra e o **papel padrão**. Abaixo, duas abas:" },
       { tipo: "lista", itens: [
         "**Pessoas:** **+ Pessoas** põe gente na equipe (já no papel padrão). Quem segue o padrão aparece como \"padrão da equipe\"; quem tem papel próprio fica destacado em amarelo, com o botão para voltar ao padrão.",

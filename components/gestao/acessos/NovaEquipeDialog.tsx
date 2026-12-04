@@ -50,6 +50,9 @@ export default function NovaEquipeDialog({
   const opcoesPessoas = useMemo(() => d.usuarios.map((u) => ({ email: u.email, nome: u.nome, perfil: u.perfil })), [d.usuarios]);
   const nomeOk = nome.trim().length >= 2 && !d.equipes.some((e) => e.nome.trim().toLowerCase() === nome.trim().toLowerCase());
   const podeAvancar = passo === 0 ? nomeOk : true;
+  // 0.3.365 (pedido do usuário em 04/12/2026: "quero criar equipe sem ser obrigado a colocar em alguma lista ou espaço"):
+  // com nada marcado em Onde entra / Quem entra, o botão diz "Pular" — deixa claro que não é obrigatório.
+  const pulando = (passo === 1 && recursos.size === 0) || (passo === 2 && pessoas.length === 0);
 
   async function criar() {
     if (!nomeOk) return;
@@ -102,13 +105,14 @@ export default function NovaEquipeDialog({
           <div className="space-y-2">
             <p className="text-sm text-gray-700">Onde esta equipe entra? <span className="text-gray-400">(dá para fazer depois)</span></p>
             <RecursoPicker arvore={d.arvore} value={recursos} onChange={setRecursos} altura="max-h-64" />
-            <p className="text-xs text-gray-500">Dar acesso a um espaço vale para todas as listas dele.</p>
+            <p className="text-xs text-gray-500">Dar acesso a um espaço vale para todas as listas dele. Não é obrigatório: dá para criar a equipe sem lugar e dar o acesso depois, na aba <strong>Onde entra</strong> da equipe.</p>
           </div>
         )}
         {passo === 2 && (
           <div className="space-y-2">
             <p className="text-sm text-gray-700">Quem entra na equipe? <span className="text-gray-400">(dá para fazer depois)</span></p>
             <PessoasPicker pessoas={opcoesPessoas} value={pessoas} onChange={setPessoas} />
+            <p className="text-xs text-gray-500">Também não é obrigatório: as pessoas podem entrar depois, em <strong>+ Pessoas</strong>.</p>
           </div>
         )}
         {passo === 3 && (
@@ -133,7 +137,7 @@ export default function NovaEquipeDialog({
           </button>
           {passo < PASSOS.length - 1 ? (
             <button type="button" disabled={!podeAvancar} onClick={() => setPasso(passo + 1)} className="inline-flex items-center gap-1 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50">
-              Avançar <ArrowRight className="size-4" />
+              {pulando ? "Pular" : "Avançar"} <ArrowRight className="size-4" />
             </button>
           ) : (
             <button type="button" disabled={criando || !nomeOk} onClick={criar} className="inline-flex items-center gap-1 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50">

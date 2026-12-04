@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-nova-equipe-pular",
+    data: "2026-12-04",
+    tipo: "melhoria",
+    titulo: "Gestão: equipe nova sem lugar nem pessoas, com o botão Pular",
+    texto:
+      "Na equipe nova, só o nome é obrigatório. Em Onde entra e Quem entra, sem nada marcado, o botão vira Pular, e os " +
+      "lugares e as pessoas podem ser dados depois. Em Membros e acessos › Por pessoa, quem tem perfil Admin do sistema " +
+      "agora também pode ser tirado da Gestão (só o dono não).",
+    onde: "Gestão › Membros e acessos › Equipes · Por pessoa",
+    versoes: ["0.3.365"],
+  },
+  {
     id: "gestao-admin-nao-ve-tudo",
     data: "2026-12-04",
     tipo: "atencao",
