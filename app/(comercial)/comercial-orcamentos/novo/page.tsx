@@ -2,6 +2,7 @@
 
 // Comercial › Orçamentos › Novo (0.3.339). Vindo do cartão da empresa (?empresa=…), os dados e os itens das
 // oportunidades a vender já vêm preenchidos. Do Catálogo de modelos (?modelo=…, 0.3.342), o modelo pronto já vem aplicado.
+// 0.3.368: ?por=risco traz as intervenções psicossociais organizadas por risco (o padrão é por setor).
 
 import { Suspense } from "react";
 import Link from "next/link";
@@ -25,7 +26,7 @@ function Conteudo() {
     <div className="space-y-4">
       <Link href="/comercial-orcamentos" className="inline-flex items-center gap-1 text-sm text-gray-600 hover:underline"><ArrowLeft className="size-4" /> Orçamentos</Link>
       <h1 className="text-xl font-bold text-gray-900">Novo orçamento</h1>
-      <OrcamentoEditor empresaInicial={empresa} grupoInicial={params.get("grupo")} modeloInicial={params.get("modelo")} />
+      <OrcamentoEditor empresaInicial={empresa} grupoInicial={params.get("grupo")} modeloInicial={params.get("modelo")} porInicial={params.get("por") === "risco" ? "risco" : "setor"} />
     </div>
   );
 }

@@ -65,7 +65,18 @@ export interface ItemOrcamento {
   produto?: string | null;
   /** Intervenção psicossocial vendida sozinha (comercial_atendimento_intervencoes.id_item). */
   idItem?: string | null;
+  /**
+   * 0.3.368: o grupo do item ("Setor: Produção" ou "Risco: Assédio"), quando o orçamento veio das intervenções organizadas
+   * por setor ou por risco. A tela e o PDF desenham uma faixa quando o grupo muda.
+   */
+  grupo?: string | null;
 }
+
+/** 0.3.368: as faixas da tabela de itens — um item abre faixa quando tem grupo e o anterior não tinha o mesmo. */
+export const abreFaixa = (itens: readonly Pick<ItemOrcamento, "grupo">[], n: number): string | null => {
+  const g = itens[n]?.grupo?.trim();
+  return g && g !== (itens[n - 1]?.grupo?.trim() ?? "") ? g : null;
+};
 
 export type OpcaoCipa = "quando" | "incluido" | "sem";
 
@@ -528,7 +539,7 @@ export const novoIdItem = () => `IT${Date.now().toString(36)}${(seq++).toString(
  * setores e os expostos), intervenções psicossociais (uma por intervenção) e os demais serviços (um por serviço). O
  * valor vem do catálogo quando o nome casa; senão, R$ 0,00 (a tela avisa).
  */
-export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], catalogo: readonly PrecoCatalogo[]): ItemOrcamento[] {
+export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], catalogo: readonly PrecoCatalogo[], por: "setor" | "risco" = "setor"): ItemOrcamento[] {
   const out: ItemOrcamento[] = [];
   for (const bruta of oportunidades) {
     const o = { ...bruta, detalhes: bruta.detalhes.filter((d) => !ehNotaInterna(d)) };
@@ -539,12 +550,22 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
         out.push({ id: novoIdItem(), descricao: p?.nome ?? d, quantidade: 1, unidade: "por participante", valor: p?.valor ?? 0, produto: o.produto });
       }
     } else if (o.produto === "Intervenção psicossocial" && o.intervencoes?.length) {
-      for (const i of o.intervencoes) {
+      // 0.3.368 (pedido do usuário): organizadas por setor (faixa do setor, risco no detalhe) ou por risco (o contrário).
+      const risco = por === "risco";
+      const lado = (i: { setor: string; risco: string }) => (risco ? [i.risco, i.setor] : [i.setor, i.risco]);
+      const ordenadas = [...o.intervencoes].sort((a, b) => {
+        const [g1, o1] = lado(a);
+        const [g2, o2] = lado(b);
+        return g1.localeCompare(g2, "pt-BR") || o1.localeCompare(o2, "pt-BR") || a.intervencao.localeCompare(b.intervencao, "pt-BR");
+      });
+      for (const i of ordenadas) {
         const p = precoDoCatalogo(catalogo, i.intervencao);
+        const [g, outro] = lado(i);
         out.push({
           id: novoIdItem(),
           descricao: i.intervencao,
-          detalhe: [i.risco, i.setor, i.modalidade].filter(Boolean).join(" · "),
+          grupo: g ? `${risco ? "Risco" : "Setor"}: ${g}` : null,
+          detalhe: [outro ? `${risco ? "Setor" : "Risco"}: ${outro}` : "", i.modalidade].filter(Boolean).join(" · "),
           quantidade: 1,
           unidade: p?.unidade ?? "unidade",
           valor: p?.valor ?? 0,
