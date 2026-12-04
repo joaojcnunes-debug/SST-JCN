@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-assistente-ia-textos-email",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Orçamentos: assistente IA para os textos, o e-mail de envio e o follow-up",
+    texto:
+      "No orçamento salvo, o novo quadro Assistente IA tem três botões. \"Gerar textos\" escreve a apresentação, o escopo e as " +
+      "observações a partir dos serviços e itens escolhidos; \"E-mail de envio\" e \"Follow-up\" escrevem o assunto e a mensagem " +
+      "para mandar ao cliente. O texto abre para editar: copie, ou use \"Usar nas observações\" no rascunho (as observações já " +
+      "saem no PDF). Tudo fica no histórico do orçamento. A IA não inventa preço nem prazo e não recebe custo nem margem. O " +
+      "limite é de 40 gerações por pessoa por dia, e o Painel do comercial ganhou o quadro de uso da IA.",
+    onde: "Comercial › Orçamentos › um orçamento (abaixo das Observações) e Painel do comercial",
+    impacto: "O documento do orçamento (PDF) não muda. Confira sempre o texto antes de mandar ao cliente.",
+    versoes: ["0.3.373"],
+  },
+  {
     id: "orcamentos-aprovacao-desconto-porte-painel",
     data: "2026-12-04",
     tipo: "novidade",

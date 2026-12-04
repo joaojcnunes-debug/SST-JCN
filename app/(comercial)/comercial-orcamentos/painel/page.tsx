@@ -4,11 +4,14 @@
 // preços (o banco confere). Por mês da criação e por vendedora: orçamentos, enviados, aprovados pelo cliente, conversão,
 // desconto médio sobre o sugerido, margem estimada e os pedidos de desconto. Cada número de orçamento conta uma vez (vale a
 // versão aprovada, senão a mais nova); os antigos, sem preço sugerido, entram na contagem mas não no desconto nem na margem.
+// 0.3.373 (v393, Fase 5): no fim, o quadro "Uso do assistente IA" (gerações e tokens por pessoa e por mês).
 
 import { useMemo, useState } from "react";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, Sparkles } from "lucide-react";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { usePainelComercial } from "@/lib/hooks/useOrcamentos";
+import { useUsoIaPainel } from "@/lib/hooks/useComercialIa";
+import { fmtTokens, resumirUsoIa } from "@/lib/comercial/ia/uso";
 import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
 import { LISTA_MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { fmtBRL } from "@/lib/orcamentos/modelo";
@@ -98,7 +101,52 @@ export default function PainelComercialPage() {
           )}
         </>
       )}
+
+      <UsoIa ano={ano} />
     </div>
+  );
+}
+
+/** 0.3.373 (v393, Fase 5): quantas gerações de IA cada pessoa fez por mês, com os tokens (o limite é 40 por pessoa por dia). */
+function UsoIa({ ano }: { ano: number }) {
+  const { data: linhas = [], isLoading } = useUsoIaPainel(ano, true);
+  const { pessoas, meses, total } = useMemo(() => resumirUsoIa(linhas), [linhas]);
+  const td = "px-3 py-2 text-right tabular-nums";
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Sparkles className="size-4 text-violet-600" /> Uso do assistente IA em {ano}</h2>
+      <p className="mb-3 text-xs text-gray-500">Gerações por pessoa e por mês (limite de 40 por pessoa por dia; o gestor de preços não tem limite). Tokens = entrada + saída.</p>
+      {isLoading ? (
+        <p className="text-sm text-gray-500">Carregando…</p>
+      ) : pessoas.length === 0 ? (
+        <p className="text-sm text-gray-500">Ninguém usou o assistente IA neste ano.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+              <tr>
+                <th className="px-3 py-2 text-left">Pessoa</th>
+                {meses.map((m) => <th key={m} className="px-3 py-2 text-right">{MESES_CURTOS[m]}</th>)}
+                <th className="px-3 py-2 text-right">Gerações</th>
+                <th className="px-3 py-2 text-right">Falhas</th>
+                <th className="px-3 py-2 text-right">Tokens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...pessoas, total].map((p) => (
+                <tr key={p.usuario || "total"} className={cn("border-t border-gray-100", p === total && "border-t-2 border-gray-300 bg-gray-50 font-semibold")}>
+                  <td className="px-3 py-2">{p.nome}</td>
+                  {meses.map((m) => <td key={m} className={td}>{p.porMes[m] ?? "—"}</td>)}
+                  <td className={td}>{p.geracoes}</td>
+                  <td className={td}>{p.erros || "—"}</td>
+                  <td className={td}>{fmtTokens(p.tokens)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
