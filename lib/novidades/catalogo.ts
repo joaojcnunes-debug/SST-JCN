@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-preco-sugerido-semaforo",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Orçamentos: preço sugerido, piso e semáforo a partir dos dados do cliente",
+    texto:
+      "No orçamento, os dados do cliente (trabalhadores, setores/GHE, unidades/obras, km e complexidade) vêm das Oportunidades e " +
+      "entram na conta da base de custos. O quadro Preço sugerido mostra o mensal sugerido, o piso e o valor por vida (ou o " +
+      "sugerido de cada item calculado), e o semáforo avisa: verde no sugerido ou acima, amarelo até o piso, vermelho abaixo do " +
+      "piso. No vermelho, o rascunho salva, mas o PDF não sai. O gestor de preços liga os itens do catálogo aos serviços do " +
+      "Plano Essencial.",
+    onde: "Comercial › Orçamentos › Novo",
+    impacto: "Os orçamentos que já existem continuam iguais, com o mesmo PDF. O que já foi enviado não muda mais (alterar = versão nova).",
+    versoes: ["0.3.370"],
+  },
+  {
     id: "orcamentos-precificacao-base-custos",
     data: "2026-12-04",
     tipo: "novidade",

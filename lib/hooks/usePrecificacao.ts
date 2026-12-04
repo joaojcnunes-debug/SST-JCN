@@ -4,12 +4,14 @@
 // catálogo e o preço calculado. Custos, composição e etapas só o gestor de preços lê (RLS); a vendedora recebe preço e piso
 // pelas funções do banco (comercial_calcular_preco / comercial_precos_referencia), sem custo nem margem.
 
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { mensagemErro } from "@/lib/errors";
 import { useUserStore } from "@/lib/store";
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
+import type { DadosOrcamento, ModeloOrcamento, PrecificacaoOrcamento } from "@/lib/orcamentos/modelo";
 import type { ComposicaoCusto, EtapaCalculada, EtapaCusto, FuncaoCusto, ParametrosCusto } from "@/lib/precificacao/calcular";
 
 // As tabelas da v389 ainda não estão no tipo `Database`.
@@ -254,6 +256,38 @@ export function useSalvarComposicao() {
       toast.success("Composição salva");
     },
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao salvar a composição")),
+  });
+}
+
+/**
+ * 0.3.370 (Fase 2, banco v390): o preço sugerido do orçamento da tela (comercial_precificar). A chave leva só o que muda a
+ * conta (marca, modelo, dados do cliente, serviços do plano e itens com quantidade); o semáforo com o valor digitado é feito na
+ * tela (`semaforosDaTela`), para não esperar o banco a cada tecla. Espera 400 ms sem mudança antes de chamar.
+ */
+export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrcamento, dados: DadosOrcamento, habilitado: boolean) {
+  const chave = JSON.stringify({
+    marca,
+    modelo,
+    dir: dados.direcionadores ?? null,
+    e: dados.essencial ? { r: dados.essencial.servicosRemovidos, x: dados.essencial.servicosExtras.map((s) => s.titulo), c: dados.essencial.cipa } : null,
+    i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade]),
+  });
+  const [atrasada, setAtrasada] = useState(chave);
+  useEffect(() => {
+    const t = setTimeout(() => setAtrasada(chave), 400);
+    return () => clearTimeout(t);
+  }, [chave]);
+  const ultimo = useRef(dados);
+  ultimo.current = dados;
+  return useQuery({
+    queryKey: ["comercial-precificar", atrasada],
+    enabled: habilitado && !!dados.direcionadores,
+    placeholderData: (anterior) => anterior,
+    queryFn: async (): Promise<PrecificacaoOrcamento | null> => {
+      const { data, error } = await sb().rpc("comercial_precificar", { p_marca: marca, p_modelo: modelo, p_dados: ultimo.current });
+      if (error) throw error;
+      return (data ?? null) as PrecificacaoOrcamento | null;
+    },
   });
 }
 

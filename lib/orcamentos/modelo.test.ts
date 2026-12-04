@@ -30,6 +30,14 @@ import {
   sugerirItens,
   abreFaixa,
   totalOrcamento,
+  semaforo,
+  piorSemaforo,
+  semaforosDaTela,
+  direcionadoresSugeridos,
+  temPrecoSugerido,
+  SERVICOS_ESSENCIAL,
+  type DadosOrcamento,
+  type PrecificacaoOrcamento,
   type PrecoCatalogo,
 } from "./modelo";
 
@@ -229,4 +237,80 @@ test("0.3.368: intervenções no orçamento por setor ou por risco, com a faixa 
   ]);
   assert.deepEqual(r.map((_, n) => abreFaixa(r, n)), ["Risco: Assédio", "Risco: Sobrecarga", null]);
   assert.equal(abreFaixa([{ grupo: null }, { grupo: "" }], 1), null);
+});
+
+// ── 0.3.370 (precificação, Fase 2): preço sugerido ──────────────────────────────────────────────────────────────────────
+
+test("semáforo: verde no sugerido ou acima, amarelo até o piso, vermelho abaixo; sem valor ou sem sugerido, sem cor", () => {
+  assert.equal(semaforo(1460.42, 1460.42, 1314.38), "verde");
+  assert.equal(semaforo(1500, 1460.42, 1314.38), "verde");
+  assert.equal(semaforo(1460.41, 1460.42, 1314.38), "amarelo");
+  assert.equal(semaforo(1314.38, 1460.42, 1314.38), "amarelo");
+  assert.equal(semaforo(1314.37, 1460.42, 1314.38), "vermelho");
+  assert.equal(semaforo(0, 1460.42, 1314.38), null);
+  assert.equal(semaforo(1000, 0, 0), null);
+  assert.equal(piorSemaforo(["verde", null, "amarelo"]), "amarelo");
+  assert.equal(piorSemaforo(["verde", "vermelho", "amarelo"]), "vermelho");
+  assert.equal(piorSemaforo([null, undefined]), null);
+});
+
+test("semáforo da tela: mensal (Essencial e por vida) e itens calculados pelo subtotal", () => {
+  const p: PrecificacaoOrcamento = {
+    mensal: { sugerido: 1460.42, piso: 1314.38, implantacao: 0, pisoImplantacao: 0, porVida: 12.17, pisoPorVida: 10.95 },
+    itens: { IT1: { preco: 17525.06, piso: 15772.55 } },
+  };
+  const ess: DadosOrcamento = { data: "", essencial: { ...essencialVazio(), valorMensal: 1000 } };
+  assert.equal(semaforosDaTela("essencial", ess, p).pior, "vermelho");
+  assert.equal(semaforosDaTela("vida", { data: "", vida: { valorPorVida: 11, minimoVidas: 0, funcoes: [] } }, p).mensal, "amarelo");
+  const av: DadosOrcamento = { data: "", itens: [
+    { id: "IT1", descricao: "Diagnóstico", quantidade: 2, unidade: "unidade", valor: 8800 },
+    { id: "IT2", descricao: "Livre", quantidade: 1, unidade: "unidade", valor: 1 },
+  ] };
+  const s = semaforosDaTela("avulso", av, p);
+  assert.deepEqual(s.itens, { IT1: "verde" });
+  assert.equal(s.pior, "verde");
+  // Sem conta (orçamento antigo) ou com erro: sem cor.
+  assert.equal(semaforosDaTela("essencial", ess, null).pior, null);
+  assert.equal(semaforosDaTela("essencial", ess, { erro: "sem base" }).pior, null);
+  assert.equal(temPrecoSugerido("cipa"), false);
+  assert.equal(temPrecoSugerido("exames"), false);
+  assert.equal(temPrecoSugerido("grupo"), true);
+});
+
+test("dados do cliente sugeridos: soma dos expostos por setor (o mesmo setor conta uma vez, pelo maior), unidades e padrões", () => {
+  const d = direcionadoresSugeridos([
+    [{ nome: "Produção", expostos: 40 }, { nome: "Administrativo", expostos: 10 }],
+    [{ nome: "produção ", expostos: 45 }, { nome: "Expedição", expostos: 0 }],
+  ], 3);
+  assert.deepEqual(d, { trabalhadores: 55, setores: 3, unidades: 3, km_por_unidade: 30, complexidade: "media" });
+  assert.equal(direcionadoresSugeridos([], 0).unidades, 1);
+});
+
+test("modelo pronto não leva os dados do cliente nem o preço calculado para ele", () => {
+  const d = dadosParaModelo({
+    data: "2026-12-04",
+    direcionadores: { trabalhadores: 120, setores: 14, unidades: 4, km_por_unidade: 30, complexidade: "media" },
+    precificacao: { sugerido: 1, semaforo: "verde" },
+    itens: [{ id: "A", descricao: "x", quantidade: 1, unidade: "unidade", valor: 1, idPreco: "PRC-1" }],
+  });
+  assert.equal("direcionadores" in d, false);
+  assert.equal("precificacao" in d, false);
+  assert.equal(d.itens![0].idPreco, "PRC-1");
+});
+
+test("itens sugeridos guardam o item do catálogo de onde vieram (para o preço sugerido)", () => {
+  const cat = [preco("treinamento", "NR-35", 100), preco("servico", "Diagnóstico psicossocial", 8634.85)];
+  const itens = sugerirItens([
+    { produto: "Treinamentos NR", nomeProduto: "Treinamentos NR", detalhes: ["NR-35", "NR-99"], setores: [] },
+    { produto: "Outro", nomeProduto: "Diagnóstico psicossocial", detalhes: [], setores: [] },
+  ], cat);
+  assert.deepEqual(itens.map((i) => i.idPreco), ["NR-35", null, "Diagnóstico psicossocial"]);
+});
+
+test("os serviços do Plano Essencial são os mesmos que o banco conhece (comercial_servicos_essencial_padrao, v390)", () => {
+  assert.deepEqual(SERVICOS_ESSENCIAL.map((s) => s.titulo), [
+    "PGR", "Riscos Psicossociais – NR-1", "PCMSO", "Relatório Analítico do PCMSO", "LTCAT", "PPP", "Laudo de Insalubridade",
+    "Laudo de Periculosidade", "AEP", "PAE", "Avaliações de Ruído e Calor", "Exames Clínicos Ocupacionais", "Gestão de Exames",
+    "Exames Toxicológicos", "Designado CIPA – NR-5", "CAT", "eSocial", "Portal do Cliente", "Credenciamento", "Suporte Multidisciplinar",
+  ]);
 });

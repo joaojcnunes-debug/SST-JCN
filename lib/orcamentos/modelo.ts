@@ -9,6 +9,7 @@
  */
 
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
+import type { Direcionadores } from "@/lib/precificacao/calcular";
 
 export type ModeloOrcamento = "essencial" | "grupo" | "vida" | "cipa" | "treinamentos" | "avulso" | "exames";
 export type SituacaoOrcamento = "rascunho" | "enviado" | "aprovado" | "recusado";
@@ -56,6 +57,8 @@ export interface PrecoCatalogo {
   periodicidade_meses?: number;
   /** Valor manual exige o motivo. */
   motivo_valor_manual?: string | null;
+  /** 0.3.370 (v390): o serviço do Plano Essencial que este item precifica (título de SERVICOS_ESSENCIAL). */
+  servico_padrao?: string | null;
 }
 
 /** Uma linha do orçamento (Treinamentos e Avulso). */
@@ -76,6 +79,8 @@ export interface ItemOrcamento {
    * por setor ou por risco. A tela e o PDF desenham uma faixa quando o grupo muda.
    */
   grupo?: string | null;
+  /** 0.3.370: o item do catálogo de onde veio (para o preço sugerido, quando o item é calculado). */
+  idPreco?: string | null;
 }
 
 /** 0.3.368: as faixas da tabela de itens — um item abre faixa quando tem grupo e o anterior não tinha o mesmo. */
@@ -177,8 +182,131 @@ export interface DadosOrcamento {
   pagamento?: string;
   /** Observações livres no fim do documento. */
   observacoes?: string;
-  /** Funcionários (só informativo no quadro do cliente). */
+  /** Funcionários: sai no quadro do cliente. 0.3.370: é também o "Trabalhadores" do preço sugerido (menos no grupo). */
   funcionarios?: number | null;
+  /** 0.3.370 (precificação, Fase 2): os dados do cliente para o preço. Orçamento antigo não tem (e fica como era). */
+  direcionadores?: Direcionadores;
+  /** 0.3.370: gravado pelo BANCO ao salvar o rascunho (gatilho da v390) — sugerido, piso e semáforo; nunca custo nem margem. */
+  precificacao?: PrecificacaoOrcamento;
+}
+
+// ── Preço sugerido (0.3.370, banco v390 — docs/precificacao/FASE2.md) ─────────────────────────────────────────────────────
+
+export type Semaforo = "verde" | "amarelo" | "vermelho";
+
+export interface PrecoDoItem {
+  preco: number;
+  piso: number;
+  subtotal?: number;
+  semaforo?: Semaforo | null;
+  /** Só o gestor de preços recebe. */
+  custo?: number;
+  margem?: number;
+}
+
+export interface MensalSugerido {
+  sugerido: number;
+  piso: number;
+  /** Os serviços avulsos (periodicidade 0): implantação, fora do mensal. */
+  implantacao: number;
+  pisoImplantacao: number;
+  porVida: number | null;
+  pisoPorVida: number | null;
+  digitado?: number;
+  semaforo?: Semaforo | null;
+  custo?: number;
+  margem?: number;
+}
+
+/** O resultado da conta (comercial_precificar / dados.precificacao). */
+export interface PrecificacaoOrcamento {
+  erro?: string;
+  idVersao?: string;
+  estimado?: boolean;
+  calculadoEm?: string;
+  direcionadores?: Direcionadores;
+  /** Modelos mensais (Essencial, Grupo, Valor por vida). */
+  mensal?: MensalSugerido | null;
+  /** Treinamentos e Avulso: por id do item. */
+  itens?: Record<string, PrecoDoItem>;
+  sugerido?: number;
+  piso?: number;
+  /** Serviços do plano sem item calculado no catálogo (ficam fora do sugerido). */
+  semPreco?: string[];
+  erros?: string[];
+  semaforo?: Semaforo | null;
+  custo?: number;
+  margem?: number;
+}
+
+/** Os modelos que têm preço sugerido (CIPA e Tabela de exames não têm). */
+export const temPrecoSugerido = (m: ModeloOrcamento) => m === "essencial" || m === "grupo" || m === "vida" || m === "treinamentos" || m === "avulso";
+
+/** Igual a comercial_semaforo (v390): sem valor ou sem sugerido, sem cor. */
+export function semaforo(valor: number | null | undefined, sugerido: number | null | undefined, piso: number | null | undefined): Semaforo | null {
+  const v = centavos(Number(valor) || 0);
+  const s = centavos(Number(sugerido) || 0);
+  if (v <= 0 || s <= 0) return null;
+  if (v >= s) return "verde";
+  return v >= centavos(Number(piso) || 0) ? "amarelo" : "vermelho";
+}
+
+const PESO: Record<Semaforo, number> = { verde: 1, amarelo: 2, vermelho: 3 };
+export const piorSemaforo = (lista: readonly (Semaforo | null | undefined)[]): Semaforo | null =>
+  lista.reduce<Semaforo | null>((pior, s) => (s && (!pior || PESO[s] > PESO[pior]) ? s : pior), null);
+
+/** O valor que o mensal compara: o mensal do Essencial, o do grupo, ou o valor por vida. */
+export function valorComparado(modelo: ModeloOrcamento, d: DadosOrcamento): number {
+  if (modelo === "essencial") return d.essencial?.valorMensal ?? 0;
+  if (modelo === "grupo") return d.grupo?.valorGrupo ?? 0;
+  if (modelo === "vida") return d.vida?.valorPorVida ?? 0;
+  return 0;
+}
+
+/**
+ * O semáforo com os valores da tela (a conta do banco pode estar uns instantes atrás do que se digita). No mensal, compara o
+ * valor digitado com o sugerido e o piso (no Valor por vida, os de cada vida); nos itens, o subtotal de cada item calculado.
+ */
+export function semaforosDaTela(modelo: ModeloOrcamento, d: DadosOrcamento, p: PrecificacaoOrcamento | null | undefined) {
+  const itens: Record<string, Semaforo | null> = {};
+  let mensal: Semaforo | null = null;
+  if (p && !p.erro) {
+    if (p.mensal && (modelo === "essencial" || modelo === "grupo" || modelo === "vida")) {
+      mensal = modelo === "vida"
+        ? semaforo(valorComparado(modelo, d), p.mensal.porVida, p.mensal.pisoPorVida)
+        : semaforo(valorComparado(modelo, d), p.mensal.sugerido, p.mensal.piso);
+    }
+    if (modelo === "treinamentos" || modelo === "avulso") {
+      for (const i of d.itens ?? []) {
+        const x = p.itens?.[i.id];
+        if (x) itens[i.id] = semaforo(subtotalItem(i), x.preco, x.piso);
+      }
+    }
+  }
+  return { mensal, itens, pior: piorSemaforo([mensal, ...Object.values(itens)]) };
+}
+
+/**
+ * Os dados do cliente sugeridos a partir das oportunidades (os setores com os expostos, da AEP/inspeção): trabalhadores = soma
+ * dos expostos de cada setor (o mesmo setor em vários serviços conta uma vez, pelo maior número), setores = quantos, unidades =
+ * 1 (ou as empresas do grupo), 30 km e complexidade média. O cadastro da empresa não tem o número de funcionários.
+ */
+export function direcionadoresSugeridos(setoresDasOportunidades: readonly (readonly { nome: string; expostos: number }[])[], unidades = 1): Direcionadores {
+  const porSetor = new Map<string, number>();
+  for (const lista of setoresDasOportunidades) {
+    for (const s of lista) {
+      const k = norm(s.nome);
+      if (!k) continue;
+      porSetor.set(k, Math.max(porSetor.get(k) ?? 0, Number(s.expostos) || 0));
+    }
+  }
+  return {
+    trabalhadores: [...porSetor.values()].reduce((a, b) => a + b, 0),
+    setores: porSetor.size,
+    unidades: Math.max(1, unidades),
+    km_por_unidade: 30,
+    complexidade: "media",
+  };
 }
 
 export interface Orcamento {
@@ -553,7 +681,7 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
       const nomes = o.detalhes.length ? o.detalhes : [o.nomeProduto];
       for (const d of nomes) {
         const p = precoDoCatalogo(catalogo, d, "treinamento");
-        out.push({ id: novoIdItem(), descricao: p?.nome ?? d, quantidade: 1, unidade: "por participante", valor: p?.valor ?? 0, produto: o.produto });
+        out.push({ id: novoIdItem(), descricao: p?.nome ?? d, quantidade: 1, unidade: "por participante", valor: p?.valor ?? 0, produto: o.produto, idPreco: p?.id_preco ?? null });
       }
     } else if (o.produto === "Intervenção psicossocial" && o.intervencoes?.length) {
       // 0.3.368 (pedido do usuário): organizadas por setor (faixa do setor, risco no detalhe) ou por risco (o contrário).
@@ -577,6 +705,7 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
           valor: p?.valor ?? 0,
           produto: o.produto,
           idItem: i.idItem,
+          idPreco: p?.id_preco ?? null,
         });
       }
     } else if (o.produto === "AET" && o.setores.length) {
@@ -590,6 +719,7 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
         unidade: "por setor",
         valor: p?.valor ?? 0,
         produto: o.produto,
+        idPreco: p?.id_preco ?? null,
       });
     } else {
       const p = precoDoCatalogo(catalogo, o.nomeProduto, "servico") ?? precoDoCatalogo(catalogo, o.produto, "servico");
@@ -601,6 +731,7 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
         unidade: p?.unidade ?? "unidade",
         valor: p?.valor ?? 0,
         produto: o.produto,
+        idPreco: p?.id_preco ?? null,
       });
     }
   }
@@ -629,6 +760,9 @@ export interface ModeloPronto {
  */
 export function dadosParaModelo(d: DadosOrcamento): DadosOrcamento {
   const out: DadosOrcamento = { ...d, data: "" };
+  // 0.3.370: os dados do cliente e o preço calculado para ele também não vão para o modelo.
+  delete out.direcionadores;
+  delete out.precificacao;
   if (out.grupo) out.grupo = { ...out.grupo, empresas: [], valorGrupo: 0 };
   if (out.itens) out.itens = out.itens.map((i) => { const c = { ...i }; delete c.idItem; return c; });
   return out;

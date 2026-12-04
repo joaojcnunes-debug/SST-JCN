@@ -117,17 +117,21 @@ export function useSalvarPreco() {
         modo: p.modo ?? "manual",
         periodicidade_meses: p.periodicidade_meses ?? 0,
         motivo_valor_manual: p.motivo_valor_manual?.trim() || null,
+        // 0.3.370 (v390): o serviço do Plano Essencial que o item precifica (só o gestor muda; quem não é manda o que já estava).
+        servico_padrao: p.servico_padrao?.trim() || null,
       };
       const r = p.id_preco
         ? await sb().from("comercial_catalogo_precos").update(campos).eq("id_preco", p.id_preco)
         : await sb().from("comercial_catalogo_precos").insert(campos);
       if (r.error) {
         if (String(r.error.message).includes("ux_comercial_catalogo_precos_nome")) throw new Error("Já existe um item com esse nome nesse tipo.");
+        if (String(r.error.message).includes("ux_comercial_catalogo_precos_servico_padrao")) throw new Error("Outro item já está ligado a esse serviço do plano.");
         throw r.error;
       }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CHAVE_CATALOGO });
+      qc.invalidateQueries({ queryKey: ["comercial-precificar"] });
       qc.invalidateQueries({ queryKey: ["comercial-precos-referencia"] });
     },
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao gravar o preço")),

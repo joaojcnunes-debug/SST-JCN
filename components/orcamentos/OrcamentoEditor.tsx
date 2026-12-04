@@ -38,6 +38,10 @@ import {
   grupoVazio,
   usaServicosEssencial,
   vidaVazia,
+  direcionadoresSugeridos,
+  funcionariosDoGrupo,
+  semaforosDaTela,
+  temPrecoSugerido,
   fmtBRL,
   modeloSugerido,
   novoIdItem,
@@ -59,6 +63,18 @@ import { cn, formatCNPJ } from "@/lib/utils";
 import { inp, rot } from "./estilos";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
+import { DadosDoCliente, PrecoDoItemLinha, QuadroPrecoSugerido } from "./PrecoSugerido";
+import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
+import type { Direcionadores } from "@/lib/precificacao/calcular";
+import type { EmpresaComercial } from "@/lib/comercial/oportunidades";
+
+/** 0.3.370: os dados do cliente a partir do cartão das Oportunidades (setores e expostos; no grupo, uma unidade por empresa). */
+// Os setores das intervenções psicossociais também contam (sem expostos: no grupo, o cartão não traz a AEP de cada empresa).
+const dirDoCartao = (c: EmpresaComercial | undefined): Direcionadores =>
+  direcionadoresSugeridos(
+    (c?.oportunidades ?? []).flatMap((o) => [o.setores ?? [], (o.intervencoes ?? []).map((i) => ({ nome: i.setor, expostos: 0 }))]),
+    c?.grupo ? c.grupo.empresas.length : 1,
+  );
 
 
 export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial, porInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null; porInicial?: "setor" | "risco" }) {
@@ -89,6 +105,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const [cipa, setCipa] = useState(existente?.dados.cipa ?? cipaVazia());
   const [tabelaExames, setTabelaExames] = useState(existente?.dados.tabelaExames ?? examesVazios());
   const [anexarExames, setAnexarExames] = useState(!!existente?.dados.anexarExames);
+  // 0.3.370 (precificação, Fase 2): os dados do cliente para o preço. Orçamento antigo abre sem (e sem semáforo) até alguém ligar.
+  const [dir, setDir] = useState<Direcionadores | null>(existente ? existente.dados.direcionadores ?? null : dirDoCartao(undefined));
+  const { data: gestorPrecos = false } = useEhGestorPrecos();
 
   // As oportunidades a vender da empresa (o que o Comercial já indicou). 0.3.343: vindo do cartão do grupo (?grupo=…), as do grupo.
   const cartaoGrupo = grupoInicial && !existente ? comercial.find((x) => x.grupo?.idGrupo === grupoInicial) : undefined;
@@ -117,15 +136,24 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     setModelo(m);
     setItens(sugerirItens(oportunidades, catalogo, por));
     setPagamento(PAGAMENTO_PADRAO[m]);
+    const d = dirDoCartao(cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa));
+    setDir(d);
+    if (funcionarios == null && d.trabalhadores > 0) setFuncionarios(d.trabalhadores);
   }
 
-  // Ao escolher a empresa, os dados do cliente vêm do cadastro (dá para editar).
+  // Ao escolher a empresa, os dados do cliente vêm do cadastro (dá para editar). 0.3.370: e os setores/expostos das Oportunidades.
   const escolherEmpresa = (id: string | null) => {
     setIdEmpresa(id);
     const e = empresas.find((x) => x.id_empresa === id);
     if (e) {
       setCliente(e.razao_social || e.nome_empresa);
       setCnpj(e.cnpj ? formatCNPJ(e.cnpj) : "");
+    }
+    const c = comercial.find((x) => x.empresa.idEmpresa === id);
+    if (c && dir && !somenteLeitura) {
+      const d = dirDoCartao(c);
+      setDir({ ...dir, trabalhadores: d.trabalhadores, setores: d.setores });
+      if (d.trabalhadores > 0) setFuncionarios(d.trabalhadores);
     }
   };
   if (!existente && empresa && !cliente) {
@@ -180,13 +208,32 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     ...(modelo === "cipa" ? { cipa } : {}),
     ...(comItens ? { itens, pagamento } : {}),
     ...(comExames ? { tabelaExames, anexarExames: modelo !== "exames" } : {}),
+    // 0.3.370: trabalhadores = o campo do quadro do cliente; no grupo, o dos dados do cliente (ou a soma das empresas).
+    ...(temPrecoSugerido(modelo) && dir
+      ? { direcionadores: { ...dir, trabalhadores: modelo === "grupo" ? dir.trabalhadores || funcionariosDoGrupo(grupo) : funcionarios ?? 0 } }
+      : {}),
   };
   const faltam = pendencias(modelo, cliente, dados);
   const total = totalOrcamento(modelo, dados);
 
+  // O preço sugerido: a conta do banco (prévia enquanto digita); enviado/decidido mostra o que ficou gravado.
+  const comPreco = temPrecoSugerido(modelo);
+  const prevPreco = usePrecificarOrcamento(marca, modelo, dados, comPreco && !somenteLeitura);
+  const precificacao = somenteLeitura ? existente?.dados.precificacao : dados.direcionadores ? prevPreco.data : null;
+  const sem = semaforosDaTela(modelo, dados, precificacao);
+  const usarSugerido = (v: number) => {
+    if (modelo === "essencial") setEssencial({ ...essencial, valorMensal: v });
+    else if (modelo === "grupo") setGrupo({ ...grupo, valorGrupo: v });
+    else if (modelo === "vida") setVida({ ...vida, valorPorVida: v });
+  };
+
   const gravar = async (gerarPdf: boolean) => {
     if (gerarPdf && faltam.length) {
       toast.error(faltam[0]);
+      return;
+    }
+    if (gerarPdf && sem.pior === "vermelho") {
+      toast.error("O valor está abaixo do piso: salve como rascunho ou suba o valor para gerar o PDF.");
       return;
     }
     // Abre a aba já no clique (o navegador bloqueia janela aberta depois de um await).
@@ -256,7 +303,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
               <input value={cnpj} disabled={somenteLeitura} onChange={(e) => setCnpj(e.target.value)} placeholder="Sem CNPJ: deixe em branco" className={cn(inp, "mt-1")} />
             </label>
             <label className="block">
-              <span className={rot}>{modelo === "vida" ? "Funcionários (vidas, se não houver funções)" : "Funcionários (informativo)"}</span>
+              <span className={rot}>{modelo === "vida" ? "Trabalhadores (vidas, se não houver funções)" : temPrecoSugerido(modelo) ? "Trabalhadores" : "Funcionários (informativo)"}</span>
               <input type="number" min={0} value={funcionarios ?? ""} disabled={somenteLeitura} onChange={(e) => setFuncionarios(e.target.value ? Number(e.target.value) : null)} className={cn(inp, "mt-1")} />
             </label>
           </>
@@ -270,6 +317,37 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
           <input type="date" value={data} disabled={somenteLeitura} onChange={(e) => setData(e.target.value || hojeSP())} className={cn(inp, "mt-1")} />
         </label>
       </section>
+
+      {/* 0.3.370 (precificação, Fase 2): os dados do cliente e o preço sugerido. */}
+      {comPreco && (
+        <section className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/30 p-4 shadow-sm">
+          {dir ? (
+            <>
+              <div>
+                <h2 className="text-sm font-semibold text-gray-900">Dados do cliente para o preço</h2>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {modelo === "grupo" ? "Trabalhadores: deixe 0 para usar a soma das empresas do grupo. " : "Trabalhadores é o campo do quadro acima. "}
+                  Vêm das Oportunidades (setores e expostos da AEP/inspeção) quando há; dá para trocar.
+                </p>
+              </div>
+              <DadosDoCliente d={dir} onMudar={setDir} comTrabalhadores={modelo === "grupo"} somenteLeitura={somenteLeitura} />
+              <QuadroPrecoSugerido modelo={modelo} p={precificacao} carregando={prevPreco.isFetching} gestor={gestorPrecos}
+                semaforoTela={sem.mensal ?? (modelo === "treinamentos" || modelo === "avulso" ? sem.pior : null)}
+                onUsarSugerido={usarSugerido} somenteLeitura={somenteLeitura} />
+            </>
+          ) : somenteLeitura ? (
+            <p className="text-xs text-gray-500">Orçamento feito antes do preço sugerido: sem dados do cliente para o preço.</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-gray-700">Este orçamento foi feito antes do preço sugerido.</p>
+              <button type="button" onClick={() => setDir(dirDoCartao(cartaoGrupo ?? comercial.find((x) => x.empresa.idEmpresa === idEmpresa)))}
+                className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-50">
+                Calcular o preço sugerido
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {modelo === "grupo" && (
         <GrupoEditor g={grupo} onMudar={setGrupo} somenteLeitura={somenteLeitura} onNomeGrupo={(n) => { if (!cliente.trim()) setCliente(n); }} />
@@ -307,7 +385,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                 )}
                 <select value="" onChange={(e) => {
                   const p = catalogo.find((x) => x.id_preco === e.target.value);
-                  if (p) setItens((l) => [...l, { id: novoIdItem(), descricao: p.nome, detalhe: p.descricao, quantidade: 1, unidade: p.unidade, valor: p.valor }]);
+                  if (p) setItens((l) => [...l, { id: novoIdItem(), descricao: p.nome, detalhe: p.descricao, quantidade: 1, unidade: p.unidade, valor: p.valor, idPreco: p.id_preco }]);
                 }} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs">
                   <option value="">+ Do catálogo…</option>
                   {doCatalogo.map((p) => <option key={p.id_preco} value={p.id_preco}>{p.nome} · {fmtBRL(p.valor)}</option>)}
@@ -355,7 +433,11 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                       </td>
                       <td className="py-1.5 pr-2"><input type="number" min={0} value={i.quantidade} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { quantidade: Number(e.target.value) })} className={inp} /></td>
                       <td className="py-1.5 pr-2"><input value={i.unidade} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { unidade: e.target.value })} className={inp} /></td>
-                      <td className="py-1.5 pr-2"><input type="number" min={0} step="0.01" value={i.valor} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { valor: Number(e.target.value) })} className={cn(inp, !(i.valor > 0) && "border-amber-400 bg-amber-50")} /></td>
+                      <td className="py-1.5 pr-2">
+                        <input type="number" min={0} step="0.01" value={i.valor} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { valor: Number(e.target.value) })} className={cn(inp, !(i.valor > 0) && "border-amber-400 bg-amber-50")} />
+                        <PrecoDoItemLinha x={precificacao?.itens?.[i.id]} s={sem.itens[i.id]} quantidade={i.quantidade} gestor={gestorPrecos}
+                          onUsar={(v) => mudarItem(i.id, { valor: v })} somenteLeitura={somenteLeitura} />
+                      </td>
                       <td className="py-2.5 pr-2 text-right font-semibold tabular-nums">{fmtBRL(subtotalItem(i))}</td>
                       <td className="py-1.5">
                         {!somenteLeitura && (
@@ -467,7 +549,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                 {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar rascunho
               </button>
               <button type="button" onClick={() => gravar(true)} disabled={salvar.isPending}
-                className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
+                title={sem.pior === "vermelho" ? "Valor abaixo do piso: o PDF fica bloqueado" : undefined}
+                className={cn("inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50", sem.pior === "vermelho" && "opacity-50")}>
                 <FileDown className="size-4" /> Salvar e gerar PDF
               </button>
             </>
