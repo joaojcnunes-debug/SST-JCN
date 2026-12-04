@@ -1,6 +1,6 @@
 import React from "react";
 import { CAMPOS_METODO } from "@/lib/comercial/plano";
-import type { CartaoExportado } from "@/lib/comercial/exportar-cartao";
+import { gruposDeIntervencoes, type CartaoExportado } from "@/lib/comercial/exportar-cartao";
 
 // Template server-side do cartão das Oportunidades (0.3.344): renderToStaticMarkup + Puppeteer, A4 retrato.
 // Sem "use client"; estilos num bloco <style>. Os dados vêm prontos de `dadosDoCartao` (lib/comercial/exportar-cartao.ts).
@@ -35,13 +35,9 @@ export function estiloOportunidade(): string {
 
 export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoUrl?: string | null }) {
   const grupo = d.tipo === "grupo";
-  // As intervenções agrupadas pelo setor, como na tela (Por setor).
-  const setores: { nome: string; linhas: CartaoExportado["intervencoes"] }[] = [];
-  for (const l of d.intervencoes) {
-    const ultimo = setores[setores.length - 1];
-    if (ultimo && ultimo.nome === l.setor) ultimo.linhas.push(l);
-    else setores.push({ nome: l.setor, linhas: [l] });
-  }
+  // As intervenções agrupadas pelo setor ou pelo risco, como na tela (Por setor / Por risco; 0.3.368).
+  const porRisco = d.organizarPor === "risco";
+  const setores = gruposDeIntervencoes(d);
   const colunas = grupo ? 6 : 5;
   return (
     <div className="op">
@@ -127,7 +123,7 @@ export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoU
           <table>
             <thead>
               <tr>
-                <th style={{ width: "17%" }}>Risco</th>
+                <th style={{ width: "17%" }}>{porRisco ? "Setor" : "Risco"}</th>
                 <th>Intervenção</th>
                 {grupo && <th style={{ width: "13%" }}>Empresas</th>}
                 <th style={{ width: "11%" }}>Modalidade</th>
@@ -140,15 +136,18 @@ export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoU
                 <React.Fragment key={s.nome}>
                   <tr>
                     <td colSpan={colunas} className="faixa">
-                      Setor: {s.nome} <span className="cinza" style={{ fontWeight: 400 }}>· {s.linhas.length} {s.linhas.length === 1 ? "intervenção" : "intervenções"}</span>
+                      {porRisco ? "Risco" : "Setor"}: {s.nome}{" "}
+                      <span className="cinza" style={{ fontWeight: 400 }}>
+                        · {porRisco ? `${s.outros.length === 1 ? "Setor" : `Setores (${s.outros.length})`}: ${s.outros.join(", ")}` : `${s.linhas.length} ${s.linhas.length === 1 ? "intervenção" : "intervenções"}`}
+                      </span>
                     </td>
                   </tr>
                   {s.linhas.map((l, n) => {
                     const temMetodo = CAMPOS_METODO.some((c) => l.metodo[c.campo]);
                     return (
-                      <React.Fragment key={`${l.risco}|${l.intervencao}|${n}`}>
+                      <React.Fragment key={`${l.risco}|${l.setor}|${l.intervencao}|${n}`}>
                         <tr>
-                          <td>{l.risco}</td>
+                          <td>{porRisco ? l.setor : l.risco}</td>
                           <td className="forte">{l.intervencao}</td>
                           {grupo && <td>{l.empresas || "—"}</td>}
                           <td>{l.modalidade}</td>

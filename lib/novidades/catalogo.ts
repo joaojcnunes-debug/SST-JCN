@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-exportar-por-setor-ou-risco",
+    data: "2026-12-04",
+    tipo: "melhoria",
+    titulo: "Comercial: Excel, PDF e orçamento por setor ou por risco",
+    texto:
+      "No cartão aberto das Oportunidades, ao lado de Exportar Excel, Exportar PDF e Gerar orçamento, a chave Por setor / " +
+      "Por risco escolhe como as intervenções psicossociais saem: agrupadas pelo setor (com os riscos dentro) ou pelo risco " +
+      "(com os setores dentro). É a mesma chave da tabela de intervenções do cartão. No orçamento, os itens vêm com uma faixa " +
+      "por setor ou por risco, também no PDF, e dá para trocar em Itens antes de Trazer das oportunidades.",
+    onde: "Comercial › Oportunidades · Orçamentos › Novo",
+    versoes: ["0.3.368"],
+  },
+  {
     id: "gestao-direto-que-limita",
     data: "2026-12-04",
     tipo: "melhoria",

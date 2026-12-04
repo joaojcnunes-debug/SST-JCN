@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dadosDoCartao, nomeArquivoCartao, planilhaDoCartao, validarCartao } from "./exportar-cartao";
+import { dadosDoCartao, gruposDeIntervencoes, nomeArquivoCartao, planilhaDoCartao, validarCartao } from "./exportar-cartao";
 import { empresaBase, type EmpresaComercial, type Oportunidade } from "./oportunidades";
 
 const venda = { por: "Vendedor", porEmail: "v@x", em: "2026-11-30", observacao: null };
@@ -105,14 +105,38 @@ test("validarCartao: aceita o que dadosDoCartao monta e descarta o que não é d
   assert.equal("script" in v, false);
 });
 
-test("planilhaDoCartao gera as abas Resumo, Serviços, Intervenções e Plano", async () => {
+test("planilhaDoCartao gera as abas Resumo, Serviços, Intervenções por setor e Plano", async () => {
   const Excel = (await import("exceljs")).default;
   const buf = await planilhaDoCartao(dadosDoCartao(cartaoGrupo, ""));
   const wb = new Excel.Workbook();
   await wb.xlsx.load(buf);
-  assert.deepEqual(wb.worksheets.map((w) => w.name), ["Resumo", "Serviços", "Intervenções", "Plano"]);
-  const int = wb.getWorksheet("Intervenções")!;
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ["Resumo", "Serviços", "Intervenções por setor", "Plano"]);
+  const int = wb.getWorksheet("Intervenções por setor")!;
   assert.equal(int.getCell(1, 4).value, "Empresas");
   assert.equal(int.getCell(2, 1).value, "Escritório");
   assert.equal(wb.getWorksheet("Resumo")!.getCell(1, 2).value, "Grupo Teste");
+});
+
+test("0.3.368: por risco — a ordem, os grupos do PDF, a aba do Excel e o nome do arquivo seguem o risco", async () => {
+  const s = dadosDoCartao(cartaoGrupo, "");
+  assert.equal(s.organizarPor, "setor");
+  assert.deepEqual(s.intervencoes.map((x) => x.setor), ["Escritório", "Obra"]);
+  assert.deepEqual(gruposDeIntervencoes(s).map((g) => [g.nome, g.outros]), [["Escritório", ["Sobrecarga"]], ["Obra", ["Assédio"]]]);
+
+  const r = dadosDoCartao(cartaoGrupo, "", new Date(), "risco");
+  assert.equal(r.organizarPor, "risco");
+  assert.deepEqual(r.intervencoes.map((x) => x.risco), ["Assédio", "Sobrecarga"]);
+  assert.deepEqual(gruposDeIntervencoes(r).map((g) => [g.nome, g.outros]), [["Assédio", ["Obra"]], ["Sobrecarga", ["Escritório"]]]);
+  assert.equal(validarCartao(JSON.parse(JSON.stringify(r)))!.organizarPor, "risco");
+  assert.equal(validarCartao({ nome: "X", organizarPor: "outro" })!.organizarPor, "setor");
+  assert.equal(nomeArquivoCartao(r), "Oportunidades-Grupo-Teste-por-risco");
+  assert.equal(nomeArquivoCartao(s), "Oportunidades-Grupo-Teste");
+
+  const Excel = (await import("exceljs")).default;
+  const wb = new Excel.Workbook();
+  await wb.xlsx.load(await planilhaDoCartao(r));
+  const int = wb.getWorksheet("Intervenções por risco")!;
+  assert.equal(int.getCell(1, 1).value, "Risco");
+  assert.equal(int.getCell(1, 2).value, "Setor");
+  assert.equal(int.getCell(2, 1).value, "Assédio");
 });

@@ -13,7 +13,7 @@ import PessoaComFoto from "@/components/ui/PessoaComFoto";
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { rotuloMes, type MetodoTexto, type PlanoDoVendedor } from "@/lib/comercial/plano";
 import toast from "react-hot-toast";
-import { dadosDoCartao, nomeArquivoCartao, planilhaDoCartao } from "@/lib/comercial/exportar-cartao";
+import { dadosDoCartao, nomeArquivoCartao, planilhaDoCartao, type OrganizarPor } from "@/lib/comercial/exportar-cartao";
 import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileDown, FileSpreadsheet, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
 import { useComercial, useDesfazerVenda, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
@@ -383,6 +383,9 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
   const e = c.empresa;
   const regiao = [e.municipio, e.uf].filter(Boolean).join("/");
   const nVender = c.oportunidades.filter((o) => A_VENDER.includes(o.situacao)).length;
+  // 0.3.368: o seletor Por setor / Por risco só aparece quando o cartão tem intervenções psicossociais.
+  const temIntervencoes = c.oportunidades.some((o) => o.produto === "Intervenção psicossocial" && (o.intervencoes?.length ?? 0) > 0);
+  const [porExportar, setPorExportar] = useState<OrganizarPor>("setor");
   return (
     <li
       className={cn(
@@ -466,9 +469,21 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
             )}
             {/* 0.3.344 (pedido do usuário): o cartão aberto exporta em Excel e PDF. */}
             <span className="ml-auto" />
-            <ExportarCartao c={c} unidade={unidade} />
+            {/* 0.3.368 (pedido do usuário): Excel, PDF e orçamento com as intervenções por setor ou por risco. */}
+            {temIntervencoes && (
+              <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white p-0.5 text-xs font-medium shadow-sm" role="group" aria-label="Organizar as intervenções do Excel, do PDF e do orçamento">
+                {(["setor", "risco"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => setPorExportar(k)} aria-pressed={porExportar === k}
+                    title="Como as intervenções psicossociais saem no Excel, no PDF e no orçamento"
+                    className={cn("rounded-md px-2.5 py-1", porExportar === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
+                    {k === "setor" ? "Por setor" : "Por risco"}
+                  </button>
+                ))}
+              </div>
+            )}
+            <ExportarCartao c={c} unidade={unidade} por={porExportar} />
             {/* 0.3.339 (pedido do usuário): o orçamento já vem com a empresa e os serviços a vender (0.3.343: ou com o grupo). */}
-            <Link href={c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}
+            <Link href={`${c.grupo ? `/comercial-orcamentos/novo?grupo=${encodeURIComponent(c.grupo.idGrupo)}` : `/comercial-orcamentos/novo?empresa=${encodeURIComponent(e.idEmpresa)}`}${temIntervencoes && porExportar === "risco" ? "&por=risco" : ""}`}
               className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90">
               <FileText className="size-3.5" /> Gerar orçamento
             </Link>
@@ -556,7 +571,7 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
           {c.oportunidades
             .filter((o) => o.produto === "Intervenção psicossocial" && o.intervencoes?.length)
             .map((o) => (
-              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} nomesEmpresas={c.grupo ? new Map(c.grupo.empresas.map((x) => [x.idEmpresa, x.nome])) : undefined} />
+              <TabelaIntervencoes key={o.produto} idEmpresa={e.idEmpresa} o={o} por={porExportar} setPor={setPorExportar} nomesEmpresas={c.grupo ? new Map(c.grupo.empresas.map((x) => [x.idEmpresa, x.nome])) : undefined} />
             ))}
 
       {c.liberadaPeloGrupo && (
@@ -610,7 +625,7 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
 }
 
 /** 0.3.344: Excel (montado aqui, exceljs) e PDF (rota /api/pdf/oportunidade) do cartão aberto, com o que a tela mostra. */
-function ExportarCartao({ c, unidade }: { c: EmpresaComercial; unidade: string }) {
+function ExportarCartao({ c, unidade, por }: { c: EmpresaComercial; unidade: string; por: OrganizarPor }) {
   const [gerando, setGerando] = useState<"xlsx" | "pdf" | null>(null);
   const baixar = (blob: Blob, nome: string) => {
     const url = URL.createObjectURL(blob);
@@ -625,7 +640,7 @@ function ExportarCartao({ c, unidade }: { c: EmpresaComercial; unidade: string }
   async function exportar(tipo: "xlsx" | "pdf") {
     setGerando(tipo);
     try {
-      const d = dadosDoCartao(c, unidade);
+      const d = dadosDoCartao(c, unidade, new Date(), por);
       if (tipo === "xlsx") {
         const buf = await planilhaDoCartao(d);
         baixar(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${nomeArquivoCartao(d)}.xlsx`);
@@ -727,10 +742,9 @@ const COLS_SERVICO = "grid grid-cols-[14rem_11rem_10rem_minmax(16rem,1fr)_10rem_
 const COLS_CARTAO = "grid grid-cols-[minmax(14rem,1fr)_7rem_12rem_10rem_13rem]";
 const COL_LADO = "w-44 shrink-0";
 
-function TabelaIntervencoes({ idEmpresa, o, nomesEmpresas }: { idEmpresa: string; o: Oportunidade; nomesEmpresas?: Map<string, string> }) {
+function TabelaIntervencoes({ idEmpresa, o, por, setPor, nomesEmpresas }: { idEmpresa: string; o: Oportunidade; por: OrganizarPor; setPor: (p: OrganizarPor) => void; nomesEmpresas?: Map<string, string> }) {
   // 0.3.329 (pedido do João): ver por setor ou por risco, como na Conciliação por grupo; cada intervenção é um cartão com sombra
-  // (efeito de profundidade) e o método no rodapé dele.
-  const [por, setPor] = useState<"setor" | "risco">("setor");
+  // (efeito de profundidade) e o método no rodapé dele. 0.3.368: a escolha é a mesma do Excel, do PDF e do orçamento do cartão.
   const grupos = agruparLinhas(o.intervencoes ?? [], por);
   return (
     <div className="overflow-x-auto rounded-xl border border-indigo-200 bg-white">

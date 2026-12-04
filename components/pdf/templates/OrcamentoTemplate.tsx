@@ -5,10 +5,11 @@
 // Fase 2 (0.3.340): grupo de empresas (desconto e anexo de distribuição), valor por vida, inclusão do Designado CIPA e
 // tabela de exames (documento próprio ou anexo). Cada modelo monta a sua lista de páginas; a numeração sai dela.
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Marca } from "@/lib/orcamentos/marcas";
 import {
   EXCLUSOES_ESSENCIAL,
+  abreFaixa,
   aceitaAnexoExames,
   centavos,
   condicoesCipa,
@@ -96,6 +97,7 @@ export function estiloOrcamento(m: Marca): string {
   table.it tr:nth-child(even) td { background: ${c.fundo}; }
   table.it .n { text-align: right; white-space: nowrap; }
   table.it td small { display: block; color: ${c.cinza}; font-size: 7.4pt; margin-top: .6mm; }
+  table.it tr.faixa td { background: ${c.fundo}; color: ${c.grafite}; font-weight: 700; font-size: 7.8pt; padding: 1.8mm 3mm; border-bottom: 0.8px solid ${c.borda}; }
   table.it tr.tot td { background: ${c.principal}; color: #fff; font-weight: 700; border: 0; }
   .fim { margin-top: 12mm; padding-bottom: 18mm; break-inside: avoid; }
   .data { font-size: 9pt; color: ${c.cinza}; margin-bottom: 14mm; }
@@ -512,14 +514,21 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
                 <tr><th>{treino ? "Treinamento" : "Serviço"}</th><th className="n">{treino ? "Part." : "Qtd."}</th><th className="n">Valor unit.</th><th className="n">Subtotal</th></tr>
               </thead>
               <tbody>
-                {itens.map((i) => (
-                  <tr key={i.id}>
-                    <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}</td>
-                    <td className="n">{i.quantidade}</td>
-                    <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
-                    <td className="n">R$ {fmtValor(subtotalItem(i))}</td>
-                  </tr>
-                ))}
+                {itens.map((i, n) => {
+                  // 0.3.368: faixa do setor ou do risco, quando os itens vieram das intervenções organizadas.
+                  const faixa = abreFaixa(itens, n);
+                  return (
+                    <Fragment key={i.id}>
+                      {faixa && <tr className="faixa"><td colSpan={4}>{faixa}</td></tr>}
+                      <tr>
+                        <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}</td>
+                        <td className="n">{i.quantidade}</td>
+                        <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
+                        <td className="n">R$ {fmtValor(subtotalItem(i))}</td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
                 <tr className="tot"><td colSpan={3}>Total</td><td className="n">R$ {fmtValor(total)}</td></tr>
               </tbody>
             </table>

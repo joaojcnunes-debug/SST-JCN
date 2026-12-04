@@ -8,7 +8,7 @@
 // 0.3.342 (banco v377): o campo Modelo também lista os modelos prontos do Catálogo de modelos (aplicar preenche tudo,
 // menos o cliente), e "Salvar como modelo" grava o orçamento da tela como modelo pronto.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, FileDown, LayoutTemplate, Loader2, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
@@ -27,6 +27,7 @@ import {
   ROTULO_MODELO,
   SERVICOS_ESSENCIAL,
   TITULO_CIPA,
+  abreFaixa,
   aceitaAnexoExames,
   cipaVazia,
   dadosDoModelo,
@@ -60,7 +61,7 @@ import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
 
 
-export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null }) {
+export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial, porInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null; porInicial?: "setor" | "risco" }) {
   const router = useRouter();
   const somenteLeitura = !!existente && existente.situacao !== "rascunho";
   const { data: empresas = [] } = useEmpresas();
@@ -104,6 +105,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
       }));
   }, [comercial, idEmpresa, cartaoGrupo]);
 
+  // 0.3.368: as intervenções psicossociais entram organizadas por setor ou por risco (escolha do cartão das Oportunidades).
+  const [por, setPor] = useState<"setor" | "risco">(porInicial ?? "setor");
   const [modelo, setModelo] = useState<ModeloOrcamento>(existente?.modelo ?? "essencial");
   // Na primeira vez que a empresa vem do cartão (Oportunidades), já sugere o modelo e os itens.
   const [sugeriu, setSugeriu] = useState(!!existente);
@@ -112,7 +115,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     if (cartaoGrupo && !cliente.trim()) setCliente(cartaoGrupo.empresa.nome);
     const m = modeloSugerido(oportunidades);
     setModelo(m);
-    setItens(sugerirItens(oportunidades, catalogo));
+    setItens(sugerirItens(oportunidades, catalogo, por));
     setPagamento(PAGAMENTO_PADRAO[m]);
   }
 
@@ -288,10 +291,19 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
             {!somenteLeitura && (
               <div className="flex flex-wrap gap-2">
                 {oportunidades.length > 0 && (
-                  <button type="button" onClick={() => setItens((l) => [...l, ...sugerirItens(oportunidades, catalogo)])}
-                    className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100">
-                    <Sparkles className="size-3.5" /> Trazer das oportunidades ({oportunidades.length})
-                  </button>
+                  <>
+                    {oportunidades.some((o) => o.intervencoes?.length) && (
+                      <select value={por} onChange={(e) => setPor(e.target.value as "setor" | "risco")} title="Como as intervenções psicossociais entram ao trazer das oportunidades"
+                        className="rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-900">
+                        <option value="setor">Intervenções por setor</option>
+                        <option value="risco">Intervenções por risco</option>
+                      </select>
+                    )}
+                    <button type="button" onClick={() => setItens((l) => [...l, ...sugerirItens(oportunidades, catalogo, por)])}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100">
+                      <Sparkles className="size-3.5" /> Trazer das oportunidades ({oportunidades.length})
+                    </button>
+                  </>
                 )}
                 <select value="" onChange={(e) => {
                   const p = catalogo.find((x) => x.id_preco === e.target.value);
@@ -326,8 +338,16 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                   </tr>
                 </thead>
                 <tbody>
-                  {itens.map((i) => (
-                    <tr key={i.id} className="border-t border-gray-100 align-top">
+                  {itens.map((i, n) => {
+                    const faixa = abreFaixa(itens, n);
+                    return (
+                    <Fragment key={i.id}>
+                    {faixa && (
+                      <tr className="border-t border-indigo-100 bg-indigo-50/60">
+                        <td colSpan={6} className="px-2 py-1 text-xs font-bold text-indigo-900">{faixa}</td>
+                      </tr>
+                    )}
+                    <tr className="border-t border-gray-100 align-top">
                       <td className="py-1.5 pr-2">
                         <input value={i.descricao} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { descricao: e.target.value })} className={inp} placeholder="Descrição" />
                         <input value={i.detalhe ?? ""} disabled={somenteLeitura} onChange={(e) => mudarItem(i.id, { detalhe: e.target.value || null })} className={cn(inp, "mt-1 text-xs")} placeholder="Detalhe (opcional)" />
@@ -345,7 +365,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                         )}
                       </td>
                     </tr>
-                  ))}
+                    </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

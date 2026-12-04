@@ -19,6 +19,9 @@ export const ROTULO_SITUACAO: Record<SituacaoOportunidade, string> = {
   vendida: "Vendida",
 };
 
+/** 0.3.368 (pedido do usuário): as intervenções organizadas por setor (setor › risco) ou por risco (risco › setor). */
+export type OrganizarPor = "setor" | "risco";
+
 export interface ServicoExportado {
   servico: string;
   setores: string[];
@@ -50,6 +53,8 @@ export interface PlanoExportado {
 
 export interface CartaoExportado {
   tipo: "empresa" | "grupo";
+  /** Como as intervenções vêm organizadas no Excel e no PDF. */
+  organizarPor: OrganizarPor;
   nome: string;
   cnpj: string | null;
   unidade: string;
@@ -134,7 +139,7 @@ function linhaIntervencao(o: Oportunidade, l: LinhaIntervencaoOferta, totalEmpre
 }
 
 /** O cartão em texto, pronto para a planilha e o PDF. `unidade`: o nome da unidade da empresa (a tela já tem). */
-export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date = new Date()): CartaoExportado {
+export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date = new Date(), por: OrganizarPor = "setor"): CartaoExportado {
   const e = c.empresa;
   const totalEmpresas = c.grupo?.empresas.length ?? null;
   const informacoes: string[] = [];
@@ -169,7 +174,10 @@ export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date 
 
   const intervencoes = psico
     .flatMap((o) => (o.intervencoes ?? []).map((l) => linhaIntervencao(o, l, totalEmpresas)))
-    .sort((a, b) => a.setor.localeCompare(b.setor, "pt-BR") || a.risco.localeCompare(b.risco, "pt-BR") || a.intervencao.localeCompare(b.intervencao, "pt-BR"));
+    .sort((a, b) => {
+      const [g1, o1, g2, o2] = por === "risco" ? [a.risco, a.setor, b.risco, b.setor] : [a.setor, a.risco, b.setor, b.risco];
+      return g1.localeCompare(g2, "pt-BR") || o1.localeCompare(o2, "pt-BR") || a.intervencao.localeCompare(b.intervencao, "pt-BR");
+    });
 
   const p = psico.find((o) => o.plano)?.plano ?? null;
   const plano: PlanoExportado | null = p
@@ -188,6 +196,7 @@ export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date 
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     tipo: c.grupo ? "grupo" : "empresa",
+    organizarPor: por,
     nome: e.nome,
     cnpj: c.grupo ? null : cnpjBr(e.cnpj),
     unidade: c.grupo ? "" : unidade,
@@ -205,10 +214,28 @@ export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date 
   };
 }
 
-/** Nome do arquivo: "Oportunidades-<nome>" sem acento nem símbolo. */
-export function nomeArquivoCartao(d: Pick<CartaoExportado, "nome">): string {
+/** Nome do arquivo: "Oportunidades-<nome>" sem acento nem símbolo (0.3.368: "-por-risco" quando organizado por risco). */
+export function nomeArquivoCartao(d: Pick<CartaoExportado, "nome"> & Partial<Pick<CartaoExportado, "organizarPor">>): string {
   const base = d.nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  return `Oportunidades-${base || "empresa"}`;
+  return `Oportunidades-${base || "empresa"}${d.organizarPor === "risco" ? "-por-risco" : ""}`;
+}
+
+/**
+ * 0.3.368: as intervenções em grupos (o setor ou o risco, conforme `organizarPor`), na ordem em que já vêm de
+ * `dadosDoCartao`. O PDF desenha uma faixa por grupo; `outros` são os riscos (ou setores) do grupo.
+ */
+export function gruposDeIntervencoes(d: Pick<CartaoExportado, "intervencoes" | "organizarPor">): { nome: string; outros: string[]; linhas: IntervencaoExportada[] }[] {
+  const risco = d.organizarPor === "risco";
+  const out: { nome: string; outros: string[]; linhas: IntervencaoExportada[] }[] = [];
+  for (const l of d.intervencoes) {
+    const nome = risco ? l.risco : l.setor;
+    const outro = risco ? l.setor : l.risco;
+    let g = out[out.length - 1];
+    if (!g || g.nome !== nome) out.push((g = { nome, outros: [], linhas: [] }));
+    g.linhas.push(l);
+    if (!g.outros.includes(outro)) g.outros.push(outro);
+  }
+  return out;
 }
 
 const TEXTO_MAX = 20000;
@@ -234,6 +261,7 @@ export function validarCartao(x: unknown): CartaoExportado | null {
   const p = o.plano && typeof o.plano === "object" ? (o.plano as Record<string, unknown>) : null;
   return {
     tipo: o.tipo === "grupo" ? "grupo" : "empresa",
+    organizarPor: o.organizarPor === "risco" ? "risco" : "setor",
     nome: s(o.nome),
     cnpj: sn(o.cnpj),
     unidade: s(o.unidade),
@@ -312,6 +340,7 @@ export async function planilhaDoCartao(d: CartaoExportado): Promise<ArrayBuffer>
   d.informacoes.forEach((x, i) => par(i === 0 ? "Informações" : "", x));
   par("Liberação", d.liberacao);
   par(`Parecer da equipe${d.liberacao ? " (grupo)" : ""}`, d.parecer);
+  if (d.intervencoes.length) par("Intervenções organizadas", d.organizarPor === "risco" ? "Por risco" : "Por setor");
   par("Gerado em", d.geradoEm);
 
   tabela(
@@ -324,12 +353,14 @@ export async function planilhaDoCartao(d: CartaoExportado): Promise<ArrayBuffer>
 
   if (d.intervencoes.length) {
     const grupo = d.tipo === "grupo";
+    // 0.3.368: por risco, a coluna Risco vem primeiro (e a ordem das linhas segue o risco).
+    const risco = d.organizarPor === "risco";
     tabela(
       wb,
-      "Intervenções",
-      ["Setor", "Risco", "Intervenção", ...(grupo ? ["Empresas"] : []), "Modalidade", "Responsável", "Situação", "Venda", ...CAMPOS_METODO.map((c) => c.rotulo)],
+      risco ? "Intervenções por risco" : "Intervenções por setor",
+      [...(risco ? ["Risco", "Setor"] : ["Setor", "Risco"]), "Intervenção", ...(grupo ? ["Empresas"] : []), "Modalidade", "Responsável", "Situação", "Venda", ...CAMPOS_METODO.map((c) => c.rotulo)],
       d.intervencoes.map((x) => [
-        x.setor, x.risco, x.intervencao, ...(grupo ? [x.empresas] : []), x.modalidade, x.responsavel, x.situacao, x.venda,
+        ...(risco ? [x.risco, x.setor] : [x.setor, x.risco]), x.intervencao, ...(grupo ? [x.empresas] : []), x.modalidade, x.responsavel, x.situacao, x.venda,
         ...CAMPOS_METODO.map((c) => x.metodo[c.campo]),
       ]),
       [24, 24, 34, ...(grupo ? [22] : []), 14, 22, 20, 30, 40, 30, 40, 40],

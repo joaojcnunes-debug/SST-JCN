@@ -28,6 +28,7 @@ import {
   rotuloNumero,
   servicosDoEssencial,
   sugerirItens,
+  abreFaixa,
   totalOrcamento,
   type PrecoCatalogo,
 } from "./modelo";
@@ -82,6 +83,8 @@ test("sugestão a partir das oportunidades, com o preço do catálogo quando o n
   ]);
   assert.equal(itens[2].detalhe, "Açougue · 15 trabalhadores expostos");
   assert.equal(itens[3].idItem, "CAI-1");
+  assert.equal(itens[3].grupo, "Setor: Adm");
+  assert.equal(itens[3].detalhe, "Risco: Assédio · EAD");
   assert.equal(precoDoCatalogo(cat, "Inativo"), undefined);
   assert.equal(modeloSugerido([{ produto: "Treinamentos NR" }]), "treinamentos");
   assert.equal(modeloSugerido([{ produto: "Treinamentos NR" }, { produto: "AET" }]), "avulso");
@@ -202,4 +205,28 @@ test("Modelo pronto: guarda sem data nem dados do cliente; ao usar, data de hoje
   const lista = [{ id_modelo: "M1", nome: "Essencial até 20 func.", descricao: null, marca: "chabra" as const, modelo: "essencial" as const, dados: g, ativo: true, ordem: 0, criado_por: null, atualizado_em: "" }];
   assert.equal(modeloComNome(lista, "  essencial ATÉ 20 func. ")?.id_modelo, "M1");
   assert.equal(modeloComNome(lista, "Outro"), undefined);
+});
+
+test("0.3.368: intervenções no orçamento por setor ou por risco, com a faixa do grupo", () => {
+  const op = [{ produto: "Intervenção psicossocial", nomeProduto: "Intervenção psicossocial", detalhes: [], setores: [],
+    intervencoes: [
+      { idItem: "1", setor: "Obra", risco: "Sobrecarga", intervencao: "Pausas", modalidade: null },
+      { idItem: "2", setor: "Adm", risco: "Sobrecarga", intervencao: "Gestão do tempo", modalidade: "EAD" },
+      { idItem: "3", setor: "Obra", risco: "Assédio", intervencao: "Treinamento Assédio", modalidade: "Presencial" },
+    ] }];
+  const s = sugerirItens(op, []);
+  assert.deepEqual(s.map((i) => [i.grupo, i.descricao, i.detalhe]), [
+    ["Setor: Adm", "Gestão do tempo", "Risco: Sobrecarga · EAD"],
+    ["Setor: Obra", "Treinamento Assédio", "Risco: Assédio · Presencial"],
+    ["Setor: Obra", "Pausas", "Risco: Sobrecarga"],
+  ]);
+  assert.deepEqual(s.map((_, n) => abreFaixa(s, n)), ["Setor: Adm", "Setor: Obra", null]);
+  const r = sugerirItens(op, [], "risco");
+  assert.deepEqual(r.map((i) => [i.grupo, i.descricao, i.detalhe]), [
+    ["Risco: Assédio", "Treinamento Assédio", "Setor: Obra · Presencial"],
+    ["Risco: Sobrecarga", "Gestão do tempo", "Setor: Adm · EAD"],
+    ["Risco: Sobrecarga", "Pausas", "Setor: Obra"],
+  ]);
+  assert.deepEqual(r.map((_, n) => abreFaixa(r, n)), ["Risco: Assédio", "Risco: Sobrecarga", null]);
+  assert.equal(abreFaixa([{ grupo: null }, { grupo: "" }], 1), null);
 });
