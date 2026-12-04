@@ -10,6 +10,7 @@ import PessoasPicker from "@/components/gestao/acessos/PessoasPicker";
 import RecursoPicker from "@/components/gestao/acessos/RecursoPicker";
 import NovaEquipeDialog from "@/components/gestao/acessos/NovaEquipeDialog";
 import TirarDaEquipeDialog, { type SaidaDaEquipe } from "@/components/gestao/acessos/TirarDaEquipeDialog";
+import { passosTirarDiretos } from "@/components/gestao/acessos/diretosQueLimitam";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
 import { lerChave, listasCobertas, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
@@ -94,10 +95,12 @@ export default function EquipesTab({
   async function adicionarPessoas() {
     if (!equipe || !cp || !novas.length) return;
     // entrar na equipe não tem motivo no banco e entra em "full" (padrão da coluna); o papel padrão da equipe é um passo a mais.
-    const passos: Passo[] = novas.flatMap((email): Passo[] => [
+    // 0.3.367: acesso direto que ficaria mandando sobre o da equipe → pergunta se tira.
+    const tirarDiretos = await passosTirarDiretos({ arvore: d.arvore, idEquipe: equipe.id, nomeEquipe: equipe.nome, emails: novas, grants: d.acessos, nomeDe: (e) => d.nomePorEmail.get(e.toLowerCase()) ?? e });
+    const passos: Passo[] = [...tirarDiretos, ...novas.flatMap((email): Passo[] => [
       { op: "entrar_equipe", id_equipe: equipe.id, email, papel: novasSupervisor ? "supervisor" : "membro" },
       ...(cp.padrao !== "full" ? [{ op: "nivel_membro" as const, id_equipe: equipe.id, email, nivel: cp.padrao }] : []),
-    ]);
+    ])];
     if (await executar(passos, "entrada na equipe", `${novas.length} pessoa(s) na equipe ${equipe.nome} — ${rotuloNivel(cp.padrao)}`)) {
       setNovas([]);
       setNovasSupervisor(false);

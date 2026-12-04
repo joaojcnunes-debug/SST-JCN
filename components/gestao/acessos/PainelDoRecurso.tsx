@@ -11,6 +11,7 @@ import AbaEfetivo from "@/components/gestao/acessos/AbaEfetivo";
 import BuscaUnica, { type OpcaoBusca } from "@/components/gestao/acessos/BuscaUnica";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
+import { passosTirarDiretos } from "@/components/gestao/acessos/diretosQueLimitam";
 import { cadeiaDoRecurso, equipesDoRecurso, listasCobertas, pessoasDoRecurso, rotuloHeranca, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
 import { ROTULO_PAPEL, rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
@@ -147,7 +148,10 @@ export default function PainelDoRecurso({
     if (!pessoa || !equipeDaPessoa) return;
     const nomeEq = d.nomeEquipe.get(equipeDaPessoa) ?? "a equipe";
     // Entrar na equipe não pede motivo no banco (como na aba Equipes); o nível diferente de Completo é um passo a mais.
+    // 0.3.367: acesso direto que ficaria mandando sobre o da equipe → pergunta se tira.
+    const tirarDiretos = await passosTirarDiretos({ arvore: d.arvore, idEquipe: equipeDaPessoa, nomeEquipe: nomeEq, emails: [pessoa], grants: d.acessos, nomeDe: (e) => d.nomePorEmail.get(e.toLowerCase()) ?? e });
     const passos: Passo[] = [
+      ...tirarDiretos,
       { op: "entrar_equipe", id_equipe: equipeDaPessoa, email: pessoa, papel: "membro" },
       ...(nivelPessoa !== "full" ? [{ op: "nivel_membro" as const, id_equipe: equipeDaPessoa, email: pessoa, nivel: nivelPessoa }] : []),
     ];

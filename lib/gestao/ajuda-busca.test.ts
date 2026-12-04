@@ -30,4 +30,5 @@ test("o conteúdo real: ids únicos, todo tópico com texto e grupo; a busca ach
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "buscar equipe").some((t) => t.id === "acessos-equipes"), "0.3.363");
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "pular equipe").some((t) => t.id === "acessos-equipes"), "0.3.365");
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "manter so as proprias").some((t) => t.id === "acessos-equipes"), "0.3.366");
+  assert.ok(filtrarAjuda(AJUDA_GESTAO, "tira o acesso direto").some((t) => t.id === "acessos-equipes"), "0.3.367");
 });

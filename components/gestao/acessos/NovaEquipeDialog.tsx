@@ -13,6 +13,7 @@ import { rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 import type { DadosAcessos } from "./useDadosAcessos";
 import type { Passo } from "./useGravarAcessos";
+import { passosTirarDiretos } from "@/components/gestao/acessos/diretosQueLimitam";
 
 const PASSOS = ["Nome", "Onde entra", "Quem entra", "Papel padrão"] as const;
 
@@ -56,12 +57,22 @@ export default function NovaEquipeDialog({
 
   async function criar() {
     if (!nomeOk) return;
+    // 0.3.367: pergunta ANTES de criar se tira acesso direto que mandaria sobre o da equipe nova (equipe fictícia nos cálculos).
+    const FICT = "__nova_equipe__";
+    const tirarDiretos = pessoas.length && recursos.size
+      ? await passosTirarDiretos({
+          arvore: d.arvore, idEquipe: FICT, nomeEquipe: nome.trim(), emails: pessoas,
+          grants: [...d.acessos, ...[...recursos].map((k) => ({ id: `${FICT}:${k}`, id_equipe: FICT, recurso_tipo: lerChave(k).tipo, recurso_id: lerChave(k).id }))],
+          nomeDe: (e) => d.nomePorEmail.get(e.toLowerCase()) ?? e,
+        })
+      : [];
     setCriando(true);
     try {
       const id = await salvar.mutateAsync({ nome: nome.trim() });
       if (!id) return;
       await definirPadrao.mutateAsync({ idEquipe: id, nivel: padrao, aplicar: false, motivo: "equipe criada" });
       const passos: Passo[] = [
+        ...tirarDiretos,
         ...[...recursos].map((k): Passo => ({ op: "equipe", id_equipe: id, ...lerChave(k), nivel: "full" })),
         ...pessoas.flatMap((email): Passo[] => [
           { op: "entrar_equipe", id_equipe: id, email, papel: "membro" },

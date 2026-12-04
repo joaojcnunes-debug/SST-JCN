@@ -85,3 +85,42 @@ export function listasQuePerde(
     })
     .map(([id, nome]) => ({ id, nome }));
 }
+
+/**
+ * 0.3.367 (pedido do usuário em 04/12/2026: "a pessoa volta para o espaço e lista em outra equipe, como ficam as condições
+ * já associadas?"): os vínculos voltam a valer sozinhos, mas um ACESSO DIRETO da pessoa num lugar mais específico do que o
+ * acesso da equipe (ex.: o "Manter só as próprias" na lista, com a equipe entrando pela pasta ou pelo espaço) MANDA — a regra
+ * da lista vale mais que a da pasta — e a prende no papel do acesso direto. Estes são esses acessos diretos. Equipe dada no
+ * mesmo lugar não entra: aí os dois somam e fica o maior.
+ */
+export function diretosQueLimitam(
+  arv: NoEspaco[],
+  idEquipe: string,
+  email: string,
+  grants: (GrantEquipe & GrantDireto)[],
+): { tipo: TipoRecurso; id: string; nome: string; nivel: GestaoNivel | null }[] {
+  const e = email.toLowerCase();
+  const out: { tipo: TipoRecurso; id: string; nome: string; nivel: GestaoNivel | null }[] = [];
+  for (const g of grants) {
+    if (g.id_equipe || g.restritivo || (g.usuario_email ?? "").toLowerCase() !== e) continue;
+    if (g.recurso_tipo !== "space" && g.recurso_tipo !== "folder" && g.recurso_tipo !== "list") continue;
+    const tipo = g.recurso_tipo as TipoRecurso;
+    const daEquipe = equipesDoRecurso(arv, tipo, g.recurso_id!, grants).find((x) => x.id_equipe === idEquipe);
+    if (daEquipe && !daEquipe.aqui) out.push({ tipo, id: g.recurso_id!, nome: cadeiaNome(arv, tipo, g.recurso_id!) ?? g.recurso_id!, nivel: g.nivel ?? null });
+  }
+  return out;
+}
+
+const cadeiaNome = (arv: NoEspaco[], tipo: TipoRecurso, id: string) => {
+  for (const es of arv) {
+    if (tipo === "space" && es.id === id) return es.nome;
+    for (const p of es.pastas) {
+      if (tipo === "folder" && p.id === id) return p.nome;
+      const l = p.listas.find((x) => x.id === id);
+      if (tipo === "list" && l) return l.nome;
+    }
+    const l = es.listas.find((x) => x.id === id);
+    if (tipo === "list" && l) return l.nome;
+  }
+  return null;
+};
