@@ -34,3 +34,26 @@ export function contagemPadrao(equipe: { id: string; nivel_padrao?: GestaoNivel 
   const noPadrao = da.filter((m) => nivelDoMembro(m) === padrao).length;
   return { padrao, noPadrao, excecoes: da.length - noPadrao };
 }
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/**
+ * 0.3.363 (pedido do usuário em 04/12/2026: "ter um campo de busca da equipe"): as equipes cujo NOME tem o texto, ou
+ * que têm uma PESSOA cujo nome ou e-mail tem o texto — buscar alguém mostra as equipes dela. Sem acento e sem caixa;
+ * busca vazia devolve todas, na mesma ordem.
+ */
+export function filtrarEquipes<E extends { id: string; nome: string }>(
+  equipes: E[],
+  busca: string,
+  membros: { id_equipe: string; usuario_email: string }[],
+  nomePorEmail: Map<string, string>,
+): E[] {
+  const q = semAcento(busca);
+  if (!q) return equipes;
+  const comPessoa = new Set(
+    membros
+      .filter((m) => semAcento(m.usuario_email).includes(q) || semAcento(nomePorEmail.get(m.usuario_email.toLowerCase()) ?? "").includes(q))
+      .map((m) => m.id_equipe),
+  );
+  return equipes.filter((e) => semAcento(e.nome).includes(q) || comPessoa.has(e.id));
+}

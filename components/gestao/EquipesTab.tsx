@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Eye, Folder, LayoutGrid, List, MapPin, Pencil, Plus, RotateCcw, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Check, Eye, Folder, LayoutGrid, List, MapPin, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, Users, X } from "lucide-react";
 import { confirmar } from "@/components/ui/confirm";
 import { useDefinirMembroEquipe, useDefinirPadraoEquipe, useExcluirEquipe, useSalvarEquipe } from "@/lib/hooks/useGestaoAcesso";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
@@ -12,7 +12,7 @@ import NovaEquipeDialog from "@/components/gestao/acessos/NovaEquipeDialog";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
 import { lerChave, listasCobertas, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
-import { contagemPadrao, nivelDoMembro } from "@/lib/gestao/equipes";
+import { contagemPadrao, filtrarEquipes, nivelDoMembro } from "@/lib/gestao/equipes";
 import { rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,7 @@ const ICONE: Record<TipoRecurso, typeof List> = { space: LayoutGrid, folder: Fol
  *   - Duas abas, "Pessoas" e "Onde entra"; os formulários (+ Pessoas, + Onde entra) só abrem no clique.
  *   - Supervisor virou um selo com explicação (vê o Meu Quadro das pessoas desta equipe), no lugar do menu Membro/Supervisor.
  *   - Equipe nova pelo caminho guiado (NovaEquipeDialog): nome → onde entra → quem entra → papel padrão.
+ * 0.3.363 (pedido do usuário em 04/12/2026): busca na lista de equipes — pelo nome da equipe ou por quem está nela.
  */
 export default function EquipesTab({
   d,
@@ -49,6 +50,7 @@ export default function EquipesTab({
   const definirPadrao = useDefinirPadraoEquipe();
 
   const [sel, setSel] = useState<string | null>(null);
+  const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<"pessoas" | "onde">(recursosIniciais?.length ? "onde" : "pessoas");
   const [criando, setCriando] = useState(false);
   const [editNome, setEditNome] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export default function EquipesTab({
     for (const a of d.acessos) { if (a.id_equipe && a.recurso_tipo && a.recurso_tipo !== "task") { const r = m.get(a.id_equipe); if (r) r.acessos++; } }
     return m;
   }, [d.equipes, d.equipeMembros, d.acessos]);
+  const equipesVisiveis = useMemo(() => filtrarEquipes(d.equipes, busca, d.equipeMembros, d.nomePorEmail), [d.equipes, busca, d.equipeMembros, d.nomePorEmail]);
   const opcoesPessoas = useMemo(() => d.usuarios.map((u) => ({ email: u.email, nome: u.nome, perfil: u.perfil })), [d.usuarios]);
   const pendente = salvar.isPending || excluir.isPending || definirMembro.isPending || definirPadrao.isPending || gravando;
   const cp = equipe ? contagemPadrao(equipe, d.equipeMembros) : null;
@@ -163,8 +166,29 @@ export default function EquipesTab({
         <button type="button" onClick={() => setCriando(true)} disabled={pendente} className="flex w-full items-center justify-center gap-1.5 rounded-md bg-marca-primary px-2 py-1.5 text-sm font-semibold text-white hover:bg-marca-accent disabled:opacity-50">
           <Plus className="size-4" /> Nova equipe
         </button>
+        {d.equipes.length > 0 && (
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-gray-400" />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") setBusca(""); }}
+              placeholder="Buscar equipe ou pessoa…"
+              aria-label="Buscar equipe ou pessoa"
+              className="w-full rounded-md border border-gray-300 py-1.5 pl-7 pr-7 text-sm focus:border-marca-primary focus:outline-none"
+            />
+            {busca && (
+              <button type="button" onClick={() => setBusca("")} aria-label="Limpar busca" className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100">
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+        {busca.trim() && (
+          <p className="px-1 text-[11px] text-gray-400">{equipesVisiveis.length} de {d.equipes.length} equipe(s) — pelo nome ou por quem está nela</p>
+        )}
         <div className="max-h-[28rem] space-y-0.5 overflow-auto">
-          {d.equipes.map((e) => {
+          {equipesVisiveis.map((e) => {
             const r = resumoEquipes.get(e.id);
             return (
               <button key={e.id} type="button" onClick={() => escolher(e.id)} className={cn("flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm", sel === e.id ? "bg-marca-light text-marca-primary" : "text-gray-700 hover:bg-gray-50", !e.ativo && "opacity-50")}>
@@ -179,6 +203,7 @@ export default function EquipesTab({
             );
           })}
           {d.equipes.length === 0 && <p className="px-2 py-3 text-xs text-gray-400">Nenhuma equipe ainda. Crie a primeira em &quot;Nova equipe&quot;.</p>}
+          {d.equipes.length > 0 && equipesVisiveis.length === 0 && <p className="px-2 py-3 text-xs text-gray-400">Nenhuma equipe com &quot;{busca.trim()}&quot; no nome ou nas pessoas.</p>}
         </div>
       </div>
 

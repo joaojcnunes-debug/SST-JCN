@@ -27,4 +27,5 @@ test("o conteúdo real: ids únicos, todo tópico com texto e grupo; a busca ach
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "google agenda").some((t) => t.id === "agenda"));
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "por espaco e lista").some((t) => t.id === "acessos-por-lugar"), "0.3.358");
   assert.ok(filtrarAjuda(AJUDA_GESTAO, "acesso direto").some((t) => t.id === "acessos-compartilhar"), "0.3.359");
+  assert.ok(filtrarAjuda(AJUDA_GESTAO, "buscar equipe").some((t) => t.id === "acessos-equipes"), "0.3.363");
 });

@@ -47,6 +47,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
     titulo: "Equipes",
     resumo: "Membros e acessos › **Equipes**: criar a equipe, dizer onde ela entra e quem está nela.",
     blocos: [
+      { tipo: "p", texto: "**Achar uma equipe:** use **Buscar equipe ou pessoa…**, embaixo de Nova equipe. Busca pelo nome da equipe ou pelo nome de quem está nela, sem acento — buscar uma pessoa mostra as equipes dela. Esc limpa." },
       { tipo: "p", texto: "**Criar uma equipe:** clique em **Nova equipe** e siga os 4 passos — nome, onde entra, quem entra e papel padrão. Os passos 2 e 3 podem ficar para depois." },
       { tipo: "p", texto: "Ao abrir uma equipe, o cartão do topo mostra quantas pessoas ela tem, onde entra e o **papel padrão**. Abaixo, duas abas:" },
       { tipo: "lista", itens: [
