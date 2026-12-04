@@ -2,6 +2,7 @@
 // e quem está nele. Regras puras, sem banco.
 
 import type { GestaoNivel } from "./niveis";
+import { equipesDoRecurso, listasCobertas, pessoasDoRecurso, type GrantDireto, type GrantEquipe, type NoEspaco, type TipoRecurso } from "./acessos";
 
 export interface MembroComNivel {
   id_equipe: string;
@@ -56,4 +57,31 @@ export function filtrarEquipes<E extends { id: string; nome: string }>(
       .map((m) => m.id_equipe),
   );
   return equipes.filter((e) => semAcento(e.nome).includes(q) || comPessoa.has(e.id));
+}
+
+/**
+ * 0.3.366 (pedido do usuário em 04/12/2026: "estou retirando algumas pessoas de uma equipe… elas já estão alocadas em
+ * tarefas e subtarefas; perdem essa associação?"): os vínculos NÃO se perdem, mas ver a tarefa exige acesso à lista. Estas
+ * são as listas que a pessoa DEIXA DE VER ao sair da equipe: as que a equipe alcança (dadas nela ou herdadas do espaço ou
+ * da pasta) e que nenhuma OUTRA equipe ativa dela nem acesso direto dela alcança. (Lista aberta para toda a Gestão não
+ * entra na conta: aí ela continua vendo no piso do aberto.)
+ */
+export function listasQuePerde(
+  arv: NoEspaco[],
+  idEquipe: string,
+  email: string,
+  grants: (GrantEquipe & GrantDireto)[],
+  outrasEquipesAtivas: Set<string>,
+): { id: string; nome: string }[] {
+  const e = email.toLowerCase();
+  const daEquipe = grants.filter((g) => g.id_equipe === idEquipe && !g.restritivo && (g.recurso_tipo === "space" || g.recurso_tipo === "folder" || g.recurso_tipo === "list"));
+  const vistas = new Map<string, string>();
+  for (const g of daEquipe) for (const l of listasCobertas(arv, g.recurso_tipo as TipoRecurso, g.recurso_id!)) vistas.set(l.id, l.nome);
+  return [...vistas]
+    .filter(([id]) => {
+      const porOutraEquipe = equipesDoRecurso(arv, "list", id, grants).some((x) => x.id_equipe !== idEquipe && outrasEquipesAtivas.has(x.id_equipe));
+      const direto = pessoasDoRecurso(arv, "list", id, grants).some((p) => p.email === e);
+      return !porOutraEquipe && !direto;
+    })
+    .map(([id, nome]) => ({ id, nome }));
 }

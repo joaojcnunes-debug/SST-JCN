@@ -1680,6 +1680,8 @@ export interface SubtarefaDoQuadro {
   responsavel_email: string | null;
   id_tarefa_filha: string | null;
   created_at: string;
+  /** 0.3.366: alocados do Runrun (v357) — "só as próprias" conta o alocado como dono da subtarefa (sem janela). */
+  alocados?: { email: string; feito?: boolean }[] | null;
 }
 export function useSubtarefasDoQuadro(idQuadro: string | null | undefined, enabled: boolean) {
   return useQuery({
@@ -1690,7 +1692,7 @@ export function useSubtarefasDoQuadro(idQuadro: string | null | undefined, enabl
       const sb = createSupabaseBrowserClient();
       const [linhas, filhas] = await Promise.all([
         sb.from("gestao_subtarefas")
-          .select("id,id_tarefa,texto,feito,ordem,responsavel_email,id_tarefa_filha,created_at,mae:gestao_tarefas!gestao_subtarefas_id_tarefa_fkey!inner(id_quadro)")
+          .select("id,id_tarefa,texto,feito,ordem,responsavel_email,id_tarefa_filha,created_at,alocados,mae:gestao_tarefas!gestao_subtarefas_id_tarefa_fkey!inner(id_quadro)")
           .eq("mae.id_quadro", idQuadro!)
           .order("ordem", { ascending: true }),
         sb.from("gestao_tarefas").select("*").eq("id_quadro", idQuadro!).not("id_tarefa_pai", "is", null),

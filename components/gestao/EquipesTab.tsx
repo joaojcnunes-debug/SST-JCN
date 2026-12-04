@@ -9,10 +9,11 @@ import SeletorNivel from "@/components/gestao/SeletorNivel";
 import PessoasPicker from "@/components/gestao/acessos/PessoasPicker";
 import RecursoPicker from "@/components/gestao/acessos/RecursoPicker";
 import NovaEquipeDialog from "@/components/gestao/acessos/NovaEquipeDialog";
+import TirarDaEquipeDialog, { type SaidaDaEquipe } from "@/components/gestao/acessos/TirarDaEquipeDialog";
 import type { DadosAcessos } from "@/components/gestao/acessos/useDadosAcessos";
 import type { Passo } from "@/components/gestao/acessos/useGravarAcessos";
 import { lerChave, listasCobertas, ROTULO_TIPO, type TipoRecurso } from "@/lib/gestao/acessos";
-import { contagemPadrao, filtrarEquipes, nivelDoMembro } from "@/lib/gestao/equipes";
+import { contagemPadrao, filtrarEquipes, listasQuePerde, nivelDoMembro } from "@/lib/gestao/equipes";
 import { rotuloNivel, type GestaoNivel } from "@/lib/gestao/niveis";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,8 @@ export default function EquipesTab({
 
   const [sel, setSel] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  // 0.3.366: sair da equipe com tarefa aberta em lista que deixa de ver → aviso com "manter só as próprias".
+  const [saida, setSaida] = useState<SaidaDaEquipe | null>(null);
   const [aba, setAba] = useState<"pessoas" | "onde">(recursosIniciais?.length ? "onde" : "pessoas");
   const [criando, setCriando] = useState(false);
   const [editNome, setEditNome] = useState<string | null>(null);
@@ -316,7 +319,13 @@ export default function EquipesTab({
                       <button type="button" disabled={pendente} onClick={() => alternarSupervisor(m.usuario_email, nome, m.papel)} title={m.papel === "supervisor" ? "Deixar de ser supervisor(a)" : "Tornar supervisor(a): vê o Meu Quadro das pessoas desta equipe"} className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", m.papel === "supervisor" ? "text-indigo-600 hover:bg-indigo-50" : "text-gray-300 hover:bg-gray-100 hover:text-indigo-600")}>
                         <Eye className="size-4" />
                       </button>
-                      <button type="button" disabled={pendente} title="Tirar da equipe" onClick={async () => { if (await confirmar({ title: `Tirar ${nome} da equipe ${equipe.nome}?`, description: "Perde o acesso que vinha desta equipe (continua na Gestão e nas outras equipes).", variant: "danger" })) definirMembro.mutate({ id_equipe: equipe.id, email: m.usuario_email, papel: m.papel, ativo: false }); }} className="flex size-7 shrink-0 items-center justify-center rounded-md text-gray-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"><Trash2 className="size-4" /></button>
+                      <button type="button" disabled={pendente} title="Tirar da equipe" onClick={async () => {
+                        const ativas = new Set(d.equipes.filter((x) => x.ativo).map((x) => x.id));
+                        const outras = new Set(d.equipeMembros.filter((x) => x.usuario_email.toLowerCase() === m.usuario_email.toLowerCase() && x.id_equipe !== equipe.id && ativas.has(x.id_equipe)).map((x) => x.id_equipe));
+                        const listas = listasQuePerde(d.arvore, equipe.id, m.usuario_email, d.acessos, outras);
+                        if (listas.length) { setSaida({ idEquipe: equipe.id, nomeEquipe: equipe.nome, email: m.usuario_email, nome, listas }); return; }
+                        if (await confirmar({ title: `Tirar ${nome} da equipe ${equipe.nome}?`, description: "Perde o acesso que vinha desta equipe (continua na Gestão, nas outras equipes e nas tarefas em que está).", variant: "danger" })) definirMembro.mutate({ id_equipe: equipe.id, email: m.usuario_email, papel: m.papel, ativo: false });
+                      }} className="flex size-7 shrink-0 items-center justify-center rounded-md text-gray-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"><Trash2 className="size-4" /></button>
                     </div>
                   );
                 })}
@@ -366,6 +375,7 @@ export default function EquipesTab({
           )}
         </div>
       )}
+      <TirarDaEquipeDialog saida={saida} onClose={() => setSaida(null)} executar={executar} gravando={gravando} />
       <NovaEquipeDialog open={criando} onClose={() => setCriando(false)} d={d} executar={executar} onCriada={(id) => { setCriando(false); escolher(id); }} />
     </div>
   );

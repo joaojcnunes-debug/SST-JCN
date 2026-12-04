@@ -87,3 +87,25 @@ describe("só as próprias: subtarefa no lugar do cartão (0.3.320)", () => {
     assert.equal(trocarMaesPorMinhasSubtarefas({ ...base, eu: null }).tarefas.length, 4);
   });
 });
+
+describe("só as próprias: sem vínculo e alocado também trocam o cartão (0.3.366)", () => {
+  const mae = (id: string) => ({ id_tarefa: id, titulo: id, status: "A_FAZER", id_tarefa_pai: null }) as GestaoTarefa;
+  const sub = (id: string, pai: string, linha: string) => ({ id_tarefa: id, titulo: "sub " + id, status: "A_FAZER", id_tarefa_pai: pai, sub_linha: linha, titulo_mae: pai }) as GestaoTarefa;
+  const base = {
+    tarefas: [mae("M5"), mae("M6"), mae("M7"), mae("M8")],
+    subtarefas: [sub("SUB:L5", "M5", "L5"), sub("SUB:L6", "M6", "L6"), sub("SUB:L7", "M7", "L7"), sub("SUB:L8", "M8", "L8")],
+    linhas: [
+      { id: "L5", responsavel_email: "claudia@x.com" },
+      { id: "L6", responsavel_email: "outra@x.com", alocados: [{ email: "outra@x.com", feito: false }, { email: "CLAUDIA@x.com", feito: false }] },
+      { id: "L7", responsavel_email: "outra@x.com", id_tarefa_filha: "F7", alocados: [{ email: "claudia@x.com", feito: false }] },
+      { id: "L8", responsavel_email: "outra@x.com" },
+    ],
+    eu: "claudia@x.com",
+    vinculadosDe: () => [],
+  };
+  test("sem vínculo no cartão: responsável ou alocado na subtarefa vê só a subtarefa; com janela vale a janela; sem subtarefa dela o cartão fica", () => {
+    const r = trocarMaesPorMinhasSubtarefas(base);
+    assert.deepEqual(r.minhas.map((t) => t.id_tarefa), ["SUB:L5", "SUB:L6"]);
+    assert.deepEqual(r.tarefas.map((t) => t.id_tarefa), ["M7", "M8"]);
+  });
+});
