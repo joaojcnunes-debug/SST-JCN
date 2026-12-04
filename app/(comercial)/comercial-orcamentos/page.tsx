@@ -3,6 +3,7 @@
 // Comercial › Orçamentos (0.3.339, pedido do João, banco v375): a lista dos orçamentos (busca, situação e marca) e o
 // catálogo de preços. Novo orçamento: botão aqui ou "Gerar orçamento" no cartão da empresa em Oportunidades.
 // 0.3.341: o catálogo saiu da aba e virou tela do menu (/comercial-orcamentos/catalogo).
+// 0.3.372 (v392): ?situacao=aguardando_aprovacao (link do aviso do pedido de desconto) já abre filtrado.
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -31,6 +32,7 @@ function Conteudo() {
   // Link antigo (aba do catálogo): leva para a tela nova.
   const antigoCatalogo = params.get("aba") === "catalogo";
   useEffect(() => { if (antigoCatalogo) router.replace("/comercial-orcamentos/catalogo"); }, [antigoCatalogo, router]);
+  const situacaoInicial = params.get("situacao");
 
   return (
     <div className="space-y-4">
@@ -49,15 +51,15 @@ function Conteudo() {
           <Plus className="size-4" /> Novo orçamento
         </Link>
       </div>
-      {antigoCatalogo ? <LoadingSkeleton /> : <Lista />}
+      {antigoCatalogo ? <LoadingSkeleton /> : <Lista situacaoInicial={situacaoInicial && situacaoInicial in ROTULO_SITUACAO ? (situacaoInicial as SituacaoOrcamento) : ""} />}
     </div>
   );
 }
 
-function Lista() {
+function Lista({ situacaoInicial }: { situacaoInicial: "" | SituacaoOrcamento }) {
   const { data: orcamentos = [], isLoading, error } = useOrcamentos();
   const [busca, setBusca] = useState("");
-  const [situacao, setSituacao] = useState<"" | SituacaoOrcamento>("");
+  const [situacao, setSituacao] = useState<"" | SituacaoOrcamento>(situacaoInicial);
   const [marca, setMarca] = useState<"" | MarcaOrcamento>("");
   const visiveis = useMemo(() => {
     const base = orcamentos.filter((o) => (!situacao || o.situacao === situacao) && (!marca || o.marca === marca));

@@ -8,7 +8,7 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, Tags } from "lucide-react";
+import { BarChart3, Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, Table2, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -37,6 +37,8 @@ const ORCAMENTOS: NavSection[] = [
       { href: "/comercial-orcamentos/catalogo", label: "Catálogo de preços", icon: Tags },
       // 0.3.342 (pedido do João): modelos prontos para reaproveitar, como o catálogo de preços.
       { href: "/comercial-orcamentos/modelos", label: "Catálogo de modelos", icon: LayoutTemplate },
+      // 0.3.372 (precificação, Fase 4): o Plano Essencial por faixa de vidas, com a base de custos vigente.
+      { href: "/comercial-orcamentos/porte", label: "Tabela por porte", icon: Table2 },
     ],
   },
   NAVEGACAO,
@@ -44,7 +46,9 @@ const ORCAMENTOS: NavSection[] = [
 
 // 0.3.369 (precificação, Fase 1): a Base de custos só aparece para o gestor de preços (a RLS também só deixa ele ler).
 const BASE_CUSTOS = { href: "/comercial-orcamentos/custos", label: "Base de custos", icon: Calculator };
-const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS] }, NAVEGACAO];
+// 0.3.372 (Fase 4): o painel do comercial (conversão, desconto e margem) também é só do gestor.
+const PAINEL = { href: "/comercial-orcamentos/painel", label: "Painel do comercial", icon: BarChart3 };
+const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, PAINEL] }, NAVEGACAO];
 
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();

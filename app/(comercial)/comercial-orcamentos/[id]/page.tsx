@@ -4,6 +4,7 @@
 // recusado), criar uma versão nova do que já saiu, ver as outras versões e, ao aprovar, registrar a venda no Comercial.
 // 0.3.371: o orçamento do cartão de um grupo (dados.idGrupoComercial) registra a venda nas empresas do grupo que ainda não têm, e o
 // item de um tema marca todas as linhas setor × risco dele.
+// 0.3.372 (v392): abaixo do piso, o Enviar fica bloqueado até o gestor aprovar o desconto (quadro AprovacaoDesconto).
 
 import { use } from "react";
 import Link from "next/link";
@@ -11,12 +12,13 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CopyPlus, Send, ThumbsDown, ThumbsUp, Trash2, Undo2 } from "lucide-react";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import OrcamentoEditor from "@/components/orcamentos/OrcamentoEditor";
+import AprovacaoDesconto from "@/components/orcamentos/AprovacaoDesconto";
 import { COR_SITUACAO } from "@/components/orcamentos/estilos";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import { useExcluirOrcamento, useMudarSituacao, useNovaVersao, useOrcamento, useOrcamentos } from "@/lib/hooks/useOrcamentos";
 import { useComercial, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { MARCAS } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, ROTULO_SITUACAO, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
+import { ROTULO_MODELO, ROTULO_SITUACAO, bloqueadoPeloPiso, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
 import { cn, fmtData } from "@/lib/utils";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 
@@ -100,7 +102,9 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
         {o.situacao === "rascunho" && (
           <>
-            <button type="button" onClick={() => situacao.mutate({ id: o.id_orcamento, situacao: "enviado" })} className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700">
+            <button type="button" onClick={() => situacao.mutate({ id: o.id_orcamento, situacao: "enviado" })} disabled={bloqueadoPeloPiso(o.dados.precificacao)}
+              title={bloqueadoPeloPiso(o.dados.precificacao) ? "Valor abaixo do piso: peça a aprovação do desconto antes de enviar" : undefined}
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Send className="size-4" /> Marcar como enviado
             </button>
             <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
@@ -127,7 +131,7 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
             <Undo2 className="size-4" /> Desfazer a decisão
           </button>
         )}
-        {o.situacao !== "rascunho" && maisNova && (
+        {o.situacao !== "rascunho" && o.situacao !== "aguardando_aprovacao" && maisNova && (
           <button type="button" onClick={() => novaVersao.mutate(o, { onSuccess: (novo) => router.push(`/comercial-orcamentos/${encodeURIComponent(novo)}`) })}
             className="inline-flex items-center gap-1.5 rounded-md border border-marca-primary px-3 py-1.5 text-sm font-medium text-marca-primary hover:bg-marca-light">
             <CopyPlus className="size-4" /> Criar versão nova para alterar
@@ -145,6 +149,8 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
           </span>
         )}
       </div>
+
+      <AprovacaoDesconto o={o} />
 
       {vendas.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">

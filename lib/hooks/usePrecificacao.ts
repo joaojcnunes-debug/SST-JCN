@@ -304,3 +304,23 @@ export function usePrecosReferencia(marca: MarcaOrcamento) {
     },
   });
 }
+
+/**
+ * 0.3.372 (Fase 4): a tabela por porte — o Plano Essencial padrão de cada faixa (lib/orcamentos/porte.ts) pela mesma conta do
+ * orçamento (comercial_precificar; a vendedora recebe só preço e piso).
+ */
+export function useTabelaPorte(marca: MarcaOrcamento) {
+  return useQuery({
+    queryKey: ["comercial-tabela-porte", marca],
+    queryFn: async () => {
+      const { FAIXAS_PORTE, dadosDaFaixa } = await import("@/lib/orcamentos/porte");
+      return Promise.all(
+        FAIXAS_PORTE.map(async (f) => {
+          const { data, error } = await sb().rpc("comercial_precificar", { p_marca: marca, p_modelo: "essencial", p_dados: dadosDaFaixa(f) });
+          if (error) throw error;
+          return (data ?? null) as PrecificacaoOrcamento | null;
+        }),
+      );
+    },
+  });
+}

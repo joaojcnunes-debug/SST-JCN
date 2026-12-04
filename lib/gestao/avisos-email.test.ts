@@ -63,3 +63,13 @@ test("0.3.338: o aviso do Comercial leva às Oportunidades, com o assunto e o ro
   assert.ok(html.includes("tem acesso ao módulo Comercial"));
   assert.ok(html.includes("A AEP de Teste foi liberada."));
 });
+
+test("0.3.372: o aviso do desconto (pedido e decisão) leva aos orçamentos aguardando aprovação", () => {
+  const a = { id: "2", destinatario: "g@x.com", nome: "Gil", tipo: "comercial_desconto", titulo: "Pedido de aprovação de desconto: Teste",
+    id_tarefa: null, id_quadro: null, tarefa_titulo: null, quadro_nome: null, prazo: null, mensagem: "Justificativa: cliente grande" } as AvisoReservado;
+  assert.equal(linkDoAviso("https://sst-jcn.vercel.app/", a), "https://sst-jcn.vercel.app/comercial-orcamentos?situacao=aguardando_aprovacao");
+  const { assunto, html } = montarEmailAviso(a, "https://sst-jcn.vercel.app");
+  assert.equal(assunto, "[Comercial JCN Consultoria] Pedido de aprovação de desconto: Teste");
+  assert.ok(html.includes("Abrir os orçamentos"));
+  assert.ok(html.includes("Aprovação de desconto de orçamento"));
+});

@@ -9,6 +9,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { mensagemErro } from "@/lib/errors";
 import { useUserStore } from "@/lib/store";
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
+import type { LinhaPainel } from "@/lib/orcamentos/painel";
 import {
   dadosParaModelo,
   totalOrcamento,
@@ -16,6 +17,7 @@ import {
   type ModeloPronto,
   type ModeloOrcamento,
   type Orcamento,
+  type PedidoAprovacao,
   type PrecoCatalogo,
   type SituacaoOrcamento,
 } from "@/lib/orcamentos/modelo";
@@ -281,5 +283,82 @@ export function useExcluirOrcamento() {
       toast.success("Rascunho excluído");
     },
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao excluir")),
+  });
+}
+
+// ── Aprovação de desconto (0.3.372, banco v392) ──
+// O pedido, a decisão e o cancelamento são funções do banco (mudam a situação e avisam); a tabela só é lida.
+
+const chavePedidos = (id: string) => ["comercial-orcamento-aprovacoes", id];
+
+export function usePedidosAprovacao(idOrcamento: string | null) {
+  return useQuery({
+    queryKey: chavePedidos(idOrcamento ?? ""),
+    enabled: !!idOrcamento,
+    queryFn: async (): Promise<PedidoAprovacao[]> => {
+      const { data, error } = await sb().from("comercial_orcamento_aprovacoes").select("*").eq("id_orcamento", idOrcamento).order("pedido_em", { ascending: false });
+      if (error) throw error;
+      return ((data ?? []) as PedidoAprovacao[]).map((p) => ({
+        ...p,
+        valor: Number(p.valor),
+        sugerido: p.sugerido == null ? null : Number(p.sugerido),
+        piso: p.piso == null ? null : Number(p.piso),
+      }));
+    },
+  });
+}
+
+function useAcaoAprovacao<T>(fn: (v: T) => Promise<void>, ok: string, falha: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CHAVE_ORCAMENTOS });
+      qc.invalidateQueries({ queryKey: ["comercial-orcamento-aprovacoes"] });
+      toast.success(ok);
+    },
+    onError: (e: Error) => toast.error(mensagemErro(e, falha)),
+  });
+}
+
+export function usePedirAprovacao() {
+  return useAcaoAprovacao(async ({ id, justificativa }: { id: string; justificativa: string }) => {
+    const { error } = await sb().rpc("comercial_pedir_aprovacao", { p_id: id, p_justificativa: justificativa });
+    if (error) throw error;
+  }, "Pedido enviado aos gestores de preço", "Falha ao pedir a aprovação");
+}
+
+export function useDecidirAprovacao() {
+  return useAcaoAprovacao(async ({ idAprovacao, decisao, comentario }: { idAprovacao: string; decisao: "aprovado" | "recusado"; comentario: string }) => {
+    const { error } = await sb().rpc("comercial_decidir_aprovacao", { p_id_aprovacao: idAprovacao, p_decisao: decisao, p_comentario: comentario });
+    if (error) throw error;
+  }, "Decisão registrada", "Falha ao registrar a decisão");
+}
+
+export function useCancelarAprovacao() {
+  return useAcaoAprovacao(async (idAprovacao: string) => {
+    const { error } = await sb().rpc("comercial_cancelar_aprovacao", { p_id_aprovacao: idAprovacao });
+    if (error) throw error;
+  }, "Pedido cancelado", "Falha ao cancelar o pedido");
+}
+
+// ── Painel do comercial (0.3.372, v392; só o gestor de preços) ──
+
+export function usePainelComercial(ano: number, marca: MarcaOrcamento | "", habilitado: boolean) {
+  return useQuery({
+    queryKey: ["comercial-painel", ano, marca],
+    enabled: habilitado,
+    queryFn: async (): Promise<LinhaPainel[]> => {
+      const { data, error } = await sb().rpc("comercial_painel", { p_ano: ano, p_marca: marca || null });
+      if (error) throw error;
+      const num = (v: unknown) => (v == null ? null : Number(v));
+      return ((data ?? []) as LinhaPainel[]).map((l) => ({
+        ...l,
+        total_aprovado: Number(l.total_aprovado) || 0,
+        total_com_custo: Number(l.total_com_custo) || 0,
+        desconto_medio: num(l.desconto_medio),
+        margem: num(l.margem),
+      }));
+    },
   });
 }
