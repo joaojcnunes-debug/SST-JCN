@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { abrirSessao } from "@/lib/pdf/psicossocial-empresa";
 import { LOGO_JCN_DATA_URI } from "@/lib/pdf/logo-jcn";
 import { MARCAS } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, rotuloNumero, type Orcamento } from "@/lib/orcamentos/modelo";
+import { ROTULO_MODELO, bloqueadoPeloPiso, rotuloNumero, type Orcamento } from "@/lib/orcamentos/modelo";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,11 +25,13 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     const o = { ...(data as Orcamento), total: Number((data as Orcamento).total) };
     // 0.3.370 (precificação, Fase 2): abaixo do piso, o PDF não sai (o semáforo é gravado pelo banco, não pela tela). A Fase 4
     // traz a aprovação de desconto que libera. Orçamento sem preço sugerido (todos os antigos) segue como sempre.
-    if (o.dados?.precificacao?.semaforo === "vermelho") {
+    // 0.3.372 (v392): com o desconto aprovado pelo gestor para este conteúdo (dados.precificacao.aprovacao, gravado pelo banco), sai.
+    if (bloqueadoPeloPiso(o.dados?.precificacao)) {
       return new NextResponse(
         `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><title>PDF bloqueado</title></head><body style="font-family:sans-serif;max-width:40rem;margin:4rem auto;color:#7f1d1d">` +
           `<h1 style="font-size:1.25rem">O PDF deste orçamento está bloqueado</h1>` +
-          `<p>O valor está abaixo do piso da base de custos. Volte ao orçamento, ajuste o valor (o semáforo fica amarelo ou verde) e salve de novo.</p></body></html>`,
+          `<p>O valor está abaixo do piso da base de custos. Volte ao orçamento e ajuste o valor (o semáforo fica amarelo ou verde), ou peça a aprovação do desconto a um gestor de preços.</p>` +
+          `<p>Se o desconto já estava aprovado, o orçamento mudou depois da aprovação (valor, itens ou dados do cliente): é preciso pedir de novo.</p></body></html>`,
         { status: 409, headers: { "Content-Type": "text/html; charset=utf-8" } },
       );
     }

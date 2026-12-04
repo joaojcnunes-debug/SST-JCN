@@ -44,6 +44,8 @@ const ROUTE_LABELS: Record<string, string> = {
   "comercial-orcamentos": "Orçamentos",
   catalogo:              "Catálogo de preços",
   modelos:               "Catálogo de modelos",
+  porte:                 "Tabela por porte",
+  painel:                "Painel",
   novo:                  "Novo",
   intervencoes:          "Intervenções",
   vendas:                "Vendas",

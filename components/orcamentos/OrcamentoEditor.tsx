@@ -262,6 +262,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const prevPreco = usePrecificarOrcamento(marca, modelo, dados, comPreco && !somenteLeitura);
   const precificacao = somenteLeitura ? existente?.dados.precificacao : dados.direcionadores ? prevPreco.data : null;
   const sem = semaforosDaTela(modelo, dados, precificacao);
+  const descontoAprovado = !!existente?.dados.precificacao?.aprovacao;
   // Os temas recém-trazidos: o valor passa a ser o sugerido assim que a conta (com os dados do cliente) chega.
   useEffect(() => {
     if (!preencher.length || !precificacao?.itens || somenteLeitura) return;
@@ -293,8 +294,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
       toast.error(faltam[0]);
       return;
     }
-    if (gerarPdf && sem.pior === "vermelho") {
-      toast.error("O valor está abaixo do piso: salve como rascunho ou suba o valor para gerar o PDF.");
+    // 0.3.372 (v392): com o desconto aprovado (salvo), o PDF tenta sair; se o conteúdo mudou, o banco tira a aprovação e a rota avisa.
+    if (gerarPdf && sem.pior === "vermelho" && !descontoAprovado) {
+      toast.error("O valor está abaixo do piso: salve o rascunho e peça a aprovação do desconto (no alto da página), ou suba o valor.");
       return;
     }
     // Abre a aba já no clique (o navegador bloqueia janela aberta depois de um await).
@@ -318,7 +320,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     <div className="space-y-5">
       {somenteLeitura && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Este orçamento já foi {existente!.situacao === "enviado" ? "enviado" : existente!.situacao === "aprovado" ? "aprovado" : "recusado"}: fica como está. Para alterar, crie uma versão nova.
+          {existente!.situacao === "aguardando_aprovacao"
+            ? "Este orçamento está aguardando a aprovação do desconto: não muda até o gestor decidir (ou o pedido ser cancelado)."
+            : <>Este orçamento já foi {existente!.situacao === "enviado" ? "enviado" : existente!.situacao === "aprovado" ? "aprovado" : "recusado"}: fica como está. Para alterar, crie uma versão nova.</>}
         </p>
       )}
 
@@ -640,8 +644,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                 {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar rascunho
               </button>
               <button type="button" onClick={() => gravar(true)} disabled={salvar.isPending}
-                title={sem.pior === "vermelho" ? "Valor abaixo do piso: o PDF fica bloqueado" : undefined}
-                className={cn("inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50", sem.pior === "vermelho" && "opacity-50")}>
+                title={sem.pior === "vermelho" && !descontoAprovado ? "Valor abaixo do piso: o PDF fica bloqueado" : undefined}
+                className={cn("inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50", sem.pior === "vermelho" && !descontoAprovado && "opacity-50")}>
                 <FileDown className="size-4" /> Salvar e gerar PDF
               </button>
             </>

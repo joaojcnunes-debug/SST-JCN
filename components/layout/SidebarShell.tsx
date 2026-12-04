@@ -193,6 +193,9 @@ function NavItemView({
       !(href === "/consolidacao-grupo" && pathname.startsWith("/consolidacao-grupo/dashboard")) &&
       !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/catalogo")) &&
       !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/modelos")) &&
+      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/custos")) &&
+      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/porte")) &&
+      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/painel")) &&
       // /inspecoes/minhas tem item próprio no menu do Painel.
       !(href === "/inspecoes" && pathname.startsWith("/inspecoes/minhas"))) ||
     (href === "/inspecoes" &&

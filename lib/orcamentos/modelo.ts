@@ -13,7 +13,8 @@ import { HORAS_ENCONTRO_PADRAO, type Direcionadores } from "@/lib/precificacao/c
 import { chaveTema, rotuloModalidade, type PlanoDoVendedor } from "@/lib/comercial/plano";
 
 export type ModeloOrcamento = "essencial" | "grupo" | "vida" | "cipa" | "treinamentos" | "avulso" | "exames";
-export type SituacaoOrcamento = "rascunho" | "enviado" | "aprovado" | "recusado";
+/** 0.3.372 (v392): "aguardando_aprovacao" = pedido de aprovação do desconto aberto (só as funções do banco põem e tiram). */
+export type SituacaoOrcamento = "rascunho" | "aguardando_aprovacao" | "enviado" | "aprovado" | "recusado";
 export type TipoPreco = "servico" | "treinamento" | "exame";
 
 export const ROTULO_MODELO: Record<ModeloOrcamento, string> = {
@@ -35,6 +36,7 @@ export const aceitaAnexoExames = (m: ModeloOrcamento) => m !== "exames" && m !==
 
 export const ROTULO_SITUACAO: Record<SituacaoOrcamento, string> = {
   rascunho: "Rascunho",
+  aguardando_aprovacao: "Aguardando aprovação",
   enviado: "Enviado",
   aprovado: "Aprovado",
   recusado: "Recusado",
@@ -255,6 +257,39 @@ export interface PrecificacaoOrcamento {
   semaforo?: Semaforo | null;
   custo?: number;
   margem?: number;
+  /** 0.3.372 (v392): no vermelho, o desconto aprovado pelo gestor para este mesmo conteúdo (gravado pelo banco). */
+  aprovacao?: AprovacaoDesconto | null;
+}
+
+export interface AprovacaoDesconto {
+  id: string;
+  /** Nome de quem aprovou. */
+  por: string;
+  em: string;
+}
+
+/**
+ * 0.3.372 (v392): o PDF e o envio ficam bloqueados abaixo do piso, menos com o desconto aprovado (a aprovação vale para o
+ * conteúdo aprovado: mudou o valor, os itens ou os dados do cliente, o banco tira a aprovação).
+ */
+export const bloqueadoPeloPiso = (p: PrecificacaoOrcamento | null | undefined): boolean => p?.semaforo === "vermelho" && !p.aprovacao;
+
+/** Um pedido de aprovação de desconto (comercial_orcamento_aprovacoes, v392). */
+export interface PedidoAprovacao {
+  id_aprovacao: string;
+  id_orcamento: string;
+  pedido_por: string;
+  pedido_por_nome: string | null;
+  pedido_em: string;
+  justificativa: string;
+  valor: number;
+  sugerido: number | null;
+  piso: number | null;
+  decisao: "aprovado" | "recusado" | "cancelado" | null;
+  decidido_por: string | null;
+  decidido_por_nome: string | null;
+  decidido_em: string | null;
+  comentario: string | null;
 }
 
 /** Os modelos que têm preço sugerido (CIPA e Tabela de exames não têm). */

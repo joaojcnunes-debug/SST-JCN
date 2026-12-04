@@ -140,7 +140,8 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
       )}
       {semaforoTela === "vermelho" && !somenteLeitura && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
-          O valor está abaixo do piso. Dá para salvar o rascunho, mas o PDF só sai com o valor no piso ou acima (a aprovação de desconto chega numa próxima etapa).
+          O valor está abaixo do piso. Dá para salvar o rascunho, mas o PDF e o envio só saem com o valor no piso ou acima, ou com o desconto aprovado
+          por um gestor de preços (salve e use “Pedir aprovação do desconto”, no alto da página).
         </p>
       )}
     </div>

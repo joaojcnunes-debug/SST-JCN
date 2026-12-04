@@ -41,6 +41,22 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-aprovacao-desconto-porte-painel",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Orçamentos: aprovação de desconto, tabela por porte e painel do comercial",
+    texto:
+      "Abaixo do piso, o orçamento ganhou \"Pedir aprovação do desconto\": a vendedora escreve a justificativa, os gestores de " +
+      "preço recebem o aviso (sino e e-mail) e aprovam ou recusam na página do orçamento. Aprovado, o PDF e o envio liberam para " +
+      "aquele conteúdo; se o valor, os itens ou os dados do cliente mudarem, é preciso pedir de novo. Marcar como enviado no " +
+      "vermelho, sem aprovação, agora também fica bloqueado. No menu de Orçamentos, a Tabela por porte mostra o Plano Essencial " +
+      "por faixa de vidas (com PDF) e o Painel do comercial (só gestores de preço) mostra, por mês e por vendedora, a conversão, " +
+      "o desconto médio sobre o sugerido e a margem estimada.",
+    onde: "Comercial › Orçamentos (página do orçamento, Tabela por porte e Painel do comercial)",
+    impacto: "Orçamentos sem preço sugerido continuam como antes. A tabela por porte só tem valor para os serviços com composição de custo no catálogo.",
+    versoes: ["0.3.372"],
+  },
+  {
     id: "orcamentos-por-tema-encontro-psicossocial",
     data: "2026-12-04",
     tipo: "novidade",
