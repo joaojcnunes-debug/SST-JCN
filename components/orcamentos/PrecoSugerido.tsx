@@ -1,0 +1,164 @@
+"use client";
+
+// Comercial › Orçamentos — preço sugerido (0.3.370, banco v390 — docs/precificacao/FASE2.md): os dados do cliente que entram na
+// conta, o quadro do sugerido/piso e o semáforo do valor digitado. A conta é do banco (comercial_precificar); custo e margem
+// só chegam para o gestor de preços. O PDF não muda.
+
+import { Calculator, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ROTULO_COMPLEXIDADE, type Complexidade, type Direcionadores } from "@/lib/precificacao/calcular";
+import { fmtBRL, type ModeloOrcamento, type PrecificacaoOrcamento, type PrecoDoItem, type Semaforo } from "@/lib/orcamentos/modelo";
+import SeloEstimado from "./SeloEstimado";
+import { inp, rot } from "./estilos";
+
+const COR: Record<Semaforo, { ponto: string; caixa: string; texto: string }> = {
+  verde: { ponto: "bg-emerald-500", caixa: "border-emerald-200 bg-emerald-50 text-emerald-900", texto: "No sugerido ou acima" },
+  amarelo: { ponto: "bg-amber-400", caixa: "border-amber-200 bg-amber-50 text-amber-900", texto: "Abaixo do sugerido, dentro do desconto permitido" },
+  vermelho: { ponto: "bg-red-500", caixa: "border-red-200 bg-red-50 text-red-900", texto: "Abaixo do piso: o PDF fica bloqueado" },
+};
+
+export function SeloSemaforo({ s, curto }: { s: Semaforo | null | undefined; curto?: boolean }) {
+  if (!s) return null;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold", COR[s].caixa)} title={COR[s].texto}>
+      <span className={cn("size-2 rounded-full", COR[s].ponto)} />
+      {curto ? s[0].toUpperCase() + s.slice(1) : COR[s].texto}
+    </span>
+  );
+}
+
+/** Os dados do cliente para o preço. Trabalhadores só aparece no grupo (nos outros modelos é o campo do quadro do cliente). */
+export function DadosDoCliente({ d, onMudar, comTrabalhadores, somenteLeitura }: {
+  d: Direcionadores;
+  onMudar: (d: Direcionadores) => void;
+  comTrabalhadores: boolean;
+  somenteLeitura: boolean;
+}) {
+  const n = (campo: keyof Omit<Direcionadores, "complexidade">) => (
+    <input type="number" min={0} value={d[campo] || ""} disabled={somenteLeitura}
+      onChange={(e) => onMudar({ ...d, [campo]: e.target.value ? Math.max(0, Number(e.target.value)) : 0 })} className={cn(inp, "mt-1")} />
+  );
+  return (
+    <div className={cn("grid gap-3", comTrabalhadores ? "md:grid-cols-5" : "md:grid-cols-4")}>
+      {comTrabalhadores && <label className="block"><span className={rot}>Trabalhadores</span>{n("trabalhadores")}</label>}
+      <label className="block"><span className={rot}>Setores/GHE</span>{n("setores")}</label>
+      <label className="block"><span className={rot}>Unidades/obras</span>{n("unidades")}</label>
+      <label className="block"><span className={rot}>Km por unidade (ida e volta)</span>{n("km_por_unidade")}</label>
+      <label className="block">
+        <span className={rot}>Complexidade</span>
+        <select value={d.complexidade} disabled={somenteLeitura} onChange={(e) => onMudar({ ...d, complexidade: e.target.value as Complexidade })} className={cn(inp, "mt-1")}>
+          {(Object.keys(ROTULO_COMPLEXIDADE) as Complexidade[]).map((k) => <option key={k} value={k}>{ROTULO_COMPLEXIDADE[k]}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function Numero({ rotulo, valor, forte, cinza }: { rotulo: string; valor: string; forte?: boolean; cinza?: boolean }) {
+  return (
+    <div className={cn("rounded-lg border px-3 py-2", forte ? "border-marca-primary/40 bg-marca-light/40" : "border-gray-200 bg-white")}>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{rotulo}</p>
+      <p className={cn("mt-0.5 tabular-nums", forte ? "text-lg font-bold text-gray-900" : "text-sm font-semibold", cinza ? "text-gray-500" : "text-gray-900")}>{valor}</p>
+    </div>
+  );
+}
+
+/** O quadro "Preço sugerido": mensal (Essencial, Grupo, Valor por vida) ou o resumo dos itens calculados (Treinamentos, Avulso). */
+export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTela, onUsarSugerido, somenteLeitura }: {
+  modelo: ModeloOrcamento;
+  p: PrecificacaoOrcamento | null | undefined;
+  carregando: boolean;
+  gestor: boolean;
+  semaforoTela: Semaforo | null;
+  onUsarSugerido?: (valor: number) => void;
+  somenteLeitura: boolean;
+}) {
+  const vida = modelo === "vida";
+  const mensal = modelo === "essencial" || modelo === "grupo" || vida;
+  const m = p?.mensal;
+  const nItens = Object.keys(p?.itens ?? {}).length;
+  const sugeridoComparado = vida ? m?.porVida ?? 0 : m?.sugerido ?? 0;
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Calculator className="size-4 text-amber-700" />
+        <h3 className="text-sm font-semibold text-gray-900">Preço sugerido</h3>
+        {carregando && <Loader2 className="size-3.5 animate-spin text-gray-400" />}
+        {p?.estimado && <SeloEstimado />}
+        <span className="ml-auto"><SeloSemaforo s={semaforoTela} /></span>
+      </div>
+      {p?.erro ? (
+        <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">{p.erro}</p>
+      ) : !p ? (
+        <p className="text-xs text-gray-500">{carregando ? "Calculando…" : "Preencha os dados do cliente para ver o preço sugerido."}</p>
+      ) : mensal ? (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Numero rotulo={vida ? "Sugerido por vida" : "Mensal sugerido"} valor={vida ? (m?.porVida != null ? fmtBRL(m.porVida) : "—") : fmtBRL(m?.sugerido ?? 0)} forte />
+            <Numero rotulo={vida ? "Piso por vida" : "Piso mensal"} valor={vida ? (m?.pisoPorVida != null ? fmtBRL(m.pisoPorVida) : "—") : fmtBRL(m?.piso ?? 0)} />
+            {vida ? <Numero rotulo="Mensal sugerido (todos)" valor={fmtBRL(m?.sugerido ?? 0)} cinza /> : <Numero rotulo="Valor por vida" valor={m?.porVida != null ? fmtBRL(m.porVida) : "—"} cinza />}
+            {(m?.implantacao ?? 0) > 0
+              ? <Numero rotulo="Implantação (avulsos)" valor={`${fmtBRL(m!.implantacao)} · piso ${fmtBRL(m!.pisoImplantacao)}`} cinza />
+              : gestor && <Numero rotulo="Custo · margem / mês" valor={`${fmtBRL(m?.custo ?? 0)} · ${fmtBRL(m?.margem ?? 0)}`} cinza />}
+          </div>
+          {gestor && (m?.implantacao ?? 0) > 0 && (
+            <p className="text-xs text-gray-600">Só você (gestor de preços) vê: custo {fmtBRL(m?.custo ?? 0)} e margem {fmtBRL(m?.margem ?? 0)} por mês.</p>
+          )}
+          {!somenteLeitura && onUsarSugerido && sugeridoComparado > 0 && (
+            <button type="button" onClick={() => onUsarSugerido(sugeridoComparado)} className="text-xs font-medium text-marca-primary hover:underline">
+              Usar o sugerido ({fmtBRL(sugeridoComparado)}{vida ? " por vida" : ""})
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Numero rotulo="Itens com preço calculado" valor={String(nItens)} />
+          <Numero rotulo="Sugerido desses itens" valor={fmtBRL(p.sugerido ?? 0)} forte />
+          <Numero rotulo="Piso desses itens" valor={fmtBRL(p.piso ?? 0)} />
+          {gestor && <Numero rotulo="Custo · margem" valor={`${fmtBRL(p.custo ?? 0)} · ${fmtBRL(p.margem ?? 0)}`} cinza />}
+        </div>
+      )}
+      {p && !p.erro && mensal && (p.semPreco?.length ?? 0) > 0 && (
+        <details className="rounded-md border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs text-amber-900">
+          <summary className="cursor-pointer font-medium">Sugerido incompleto: {p.semPreco!.length} serviço(s) do plano ainda sem preço na base de custos</summary>
+          <p className="mt-1">{p.semPreco!.join(" · ")}</p>
+          <p className="mt-1 text-amber-800">Eles ficam fora do sugerido até o gestor de preços ligar cada um a um item calculado do catálogo.</p>
+        </details>
+      )}
+      {p && !p.erro && !mensal && nItens === 0 && (
+        <p className="text-xs text-gray-500">Nenhum item veio de um item calculado do catálogo: os valores ficam como digitados, sem semáforo.</p>
+      )}
+      {(p?.erros?.length ?? 0) > 0 && (
+        <ul className="list-disc space-y-0.5 pl-5 text-xs text-red-700">{p!.erros!.map((e) => <li key={e}>{e}</li>)}</ul>
+      )}
+      {semaforoTela === "vermelho" && !somenteLeitura && (
+        <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
+          O valor está abaixo do piso. Dá para salvar o rascunho, mas o PDF só sai com o valor no piso ou acima (a aprovação de desconto chega numa próxima etapa).
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Abaixo do valor do item calculado: sugerido, piso e o semáforo do subtotal. */
+export function PrecoDoItemLinha({ x, s, quantidade, gestor, onUsar, somenteLeitura }: {
+  x: PrecoDoItem | undefined;
+  s: Semaforo | null | undefined;
+  quantidade: number;
+  gestor: boolean;
+  onUsar: (valorUnitario: number) => void;
+  somenteLeitura: boolean;
+}) {
+  if (!x) return null;
+  const q = quantidade > 0 ? quantidade : 1;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
+      <SeloSemaforo s={s} curto />
+      <span title="Para o total do item (quantidade × valor), com os dados do cliente">Sugerido {fmtBRL(x.preco)} · piso {fmtBRL(x.piso)}</span>
+      {gestor && x.custo != null && <span className="text-gray-400">custo {fmtBRL(x.custo)}</span>}
+      {!somenteLeitura && (
+        <button type="button" onClick={() => onUsar(Math.round((x.preco / q) * 100) / 100)} className="font-medium text-marca-primary hover:underline">usar</button>
+      )}
+    </div>
+  );
+}

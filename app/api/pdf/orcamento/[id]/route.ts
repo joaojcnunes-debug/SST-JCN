@@ -23,6 +23,16 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     if (error) throw new Error(error.message);
     if (!data) return NextResponse.json({ error: "Orçamento não encontrado" }, { status: 404 });
     const o = { ...(data as Orcamento), total: Number((data as Orcamento).total) };
+    // 0.3.370 (precificação, Fase 2): abaixo do piso, o PDF não sai (o semáforo é gravado pelo banco, não pela tela). A Fase 4
+    // traz a aprovação de desconto que libera. Orçamento sem preço sugerido (todos os antigos) segue como sempre.
+    if (o.dados?.precificacao?.semaforo === "vermelho") {
+      return new NextResponse(
+        `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8" /><title>PDF bloqueado</title></head><body style="font-family:sans-serif;max-width:40rem;margin:4rem auto;color:#7f1d1d">` +
+          `<h1 style="font-size:1.25rem">O PDF deste orçamento está bloqueado</h1>` +
+          `<p>O valor está abaixo do piso da base de custos. Volte ao orçamento, ajuste o valor (o semáforo fica amarelo ou verde) e salve de novo.</p></body></html>`,
+        { status: 409, headers: { "Content-Type": "text/html; charset=utf-8" } },
+      );
+    }
     const marca = MARCAS[o.marca] ?? MARCAS.jcn;
     const logo = o.marca === "jcn" ? LOGO_JCN_DATA_URI : null;
 
