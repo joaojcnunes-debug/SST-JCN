@@ -58,7 +58,8 @@ export default function PainelDoRecurso({
   const equipes = useMemo(() => equipesDoRecurso(d.arvore, tipo, id, d.acessos), [d.arvore, d.acessos, tipo, id]);
   const diretas = useMemo(() => pessoasDoRecurso(d.arvore, tipo, id, d.acessos), [d.arvore, d.acessos, tipo, id]);
   const cobertas = useMemo(() => (tipo !== "list" ? listasCobertas(d.arvore, tipo, id) : []), [d.arvore, tipo, id]);
-  const admins = useMemo(() => d.usuarios.filter((u) => u.perfil === "Admin"), [d.usuarios]);
+  // 0.3.364 (v388): quem vê tudo na Gestão são os gestores dela (dono/administradores), não o perfil Admin do painel.
+  const admins = useMemo(() => d.usuarios.filter((u) => ["owner", "admin"].includes(d.papelPorEmail.get(u.email.toLowerCase()) ?? "")), [d.usuarios, d.papelPorEmail]);
   const equipeMembros = d.equipeMembros;
   const membrosPorEquipe = useMemo(() => {
     const m = new Map<string, typeof equipeMembros>();
@@ -74,10 +75,10 @@ export default function PainelDoRecurso({
         id: u.email,
         titulo: u.nome,
         sub: u.email,
-        marca: u.perfil === "Admin" ? "Admin" : !d.membrosAtivos.has(u.email.toLowerCase()) ? "fora da Gestão" : undefined,
-        marcaCls: u.perfil === "Admin" ? "bg-marca-light text-marca-primary" : "bg-gray-100 text-gray-500",
+        marca: ["owner", "admin"].includes(d.papelPorEmail.get(u.email.toLowerCase()) ?? "") ? "gestor" : !d.membrosAtivos.has(u.email.toLowerCase()) ? "fora da Gestão" : undefined,
+        marcaCls: ["owner", "admin"].includes(d.papelPorEmail.get(u.email.toLowerCase()) ?? "") ? "bg-marca-light text-marca-primary" : "bg-gray-100 text-gray-500",
       })),
-    [d.usuarios, d.membrosAtivos],
+    [d.usuarios, d.membrosAtivos, d.papelPorEmail],
   );
   const Icone = ICONE[tipo];
   const nomeRecurso = cadeia[0]?.nome ?? id;
@@ -165,8 +166,8 @@ export default function PainelDoRecurso({
     const nome = nomeDe(pessoa);
     const motivo = await pedirMotivo("Dar acesso à pessoa", `${nome} passa a acessar ${caminho} como ${rotuloNivel(nivelPessoa)}, sem precisar de equipe.`);
     if (!motivo) return;
-    // Quem ainda não está ativo na Gestão entra nela (o perfil Admin já vê tudo e não precisa).
-    const foraDaGestao = !d.membrosAtivos.has(pessoa.toLowerCase()) && d.perfilPorEmail.get(pessoa.toLowerCase()) !== "Admin";
+    // Quem ainda não está ativo na Gestão entra nela (0.3.364: inclusive o perfil Admin, que não vê mais tudo na Gestão).
+    const foraDaGestao = !d.membrosAtivos.has(pessoa.toLowerCase());
     const passos: Passo[] = [
       ...(foraDaGestao ? [{ op: "membro" as const, email: pessoa }] : []),
       { op: "pessoa", email: pessoa, tipo, id, nivel: nivelPessoa },
@@ -242,7 +243,7 @@ export default function PainelDoRecurso({
               <p className="text-xs font-semibold text-gray-700">Equipes com acesso ({equipes.length})</p>
             </div>
             <div className="space-y-1 p-2">
-              {equipes.length === 0 && <p className="px-1 py-2 text-xs text-gray-400">Nenhuma equipe tem acesso. Só os administradores veem.</p>}
+              {equipes.length === 0 && <p className="px-1 py-2 text-xs text-gray-400">Nenhuma equipe tem acesso. Só os gestores da Gestão veem.</p>}
               {equipes.map((e) => {
                 const eq = d.equipes.find((x) => x.id === e.id_equipe);
                 const membros = membrosPorEquipe.get(e.id_equipe) ?? [];
@@ -409,7 +410,7 @@ export default function PainelDoRecurso({
 
           {/* 4) Administradores */}
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
-            <ShieldCheck className="size-3.5" /> Administradores veem tudo, sem precisar de acesso:
+            <ShieldCheck className="size-3.5" /> Gestores da Gestão veem tudo, sem precisar de acesso:
             <span className="flex -space-x-1.5">
               {admins.slice(0, 8).map((a) => (
                 <span key={a.email} title={a.nome}><AvatarPessoa nome={a.nome} className="size-6 text-[9px] ring-2 ring-white" /></span>

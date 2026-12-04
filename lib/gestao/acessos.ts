@@ -122,7 +122,7 @@ export function origensComEfeito(origens: OrigemAcesso[]): Array<OrigemAcesso & 
 
 /** "Direto na pasta Serra", "Equipe Técnicos · no espaço Unidades", "Administrador". */
 export function descreverOrigem(o: OrigemAcesso): string {
-  if (o.tipo === "gestor") return "Administrador (vê tudo)";
+  if (o.tipo === "gestor") return "Gestor da Gestão (vê tudo)";
   if (o.tipo === "aberta") return `Aberta para toda a Gestão (${o.recurso === "space" ? "espaço" : "lista"} ${o.nome_recurso ?? ""})`.replace(" )", ")");
   const onde = o.recurso ? `${o.recurso === "list" ? "na lista" : o.recurso === "folder" ? "na pasta" : "no espaço"} ${o.nome_recurso ?? ""}`.trim() : "";
   return o.tipo === "equipe" ? `Equipe ${o.equipe ?? "?"} · ${onde}` : `Direto ${onde}`;

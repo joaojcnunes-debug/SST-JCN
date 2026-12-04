@@ -81,7 +81,7 @@ export default function AbaPorLugar({
           </span>
         )}
         {r.equipes === 0 && r.diretas === 0 && !r.aberta ? (
-          <span title="Nenhuma equipe nem pessoa tem acesso: só os administradores veem" className="flex shrink-0 items-center gap-0.5 text-[10px] text-amber-600"><Lock className="size-3" /> sem acesso</span>
+          <span title="Nenhuma equipe nem pessoa tem acesso: só os gestores da Gestão veem" className="flex shrink-0 items-center gap-0.5 text-[10px] text-amber-600"><Lock className="size-3" /> sem acesso</span>
         ) : (
           <span className="shrink-0 text-[10px] text-gray-400" title={`Equipes com acesso (dadas aqui ou herdadas) e as pessoas nelas${r.diretas ? `, mais ${r.diretas} com acesso direto` : ""}`}>{r.equipes} {r.equipes === 1 ? "equipe" : "equipes"} · {r.pessoas} {r.pessoas === 1 ? "pessoa" : "pessoas"}</span>
         )}

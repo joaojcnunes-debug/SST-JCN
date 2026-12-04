@@ -184,7 +184,7 @@ const BASE: TopicoAjuda[] = [
     blocos: [
       { tipo: "lista", itens: [
         "Cada status tem cor, nome e tipo: **Não iniciado** (onde nascem as tarefas novas), **Ativo** ou **Concluído** (risca a tarefa e ignora atraso).",
-        "**Exigir checklist todo marcado** ou **exigir anexo** para entrar na coluna. O perfil Admin pode forçar a mudança (fica no histórico).",
+        "**Exigir checklist todo marcado** ou **exigir anexo** para entrar na coluna. O perfil Admin pode forçar a mudança, nas listas que acessa (fica no histórico).",
         "**Limite (WIP)**, inclusive por pessoa: é um aviso, não trava.",
         "Só dá para excluir um status sem tarefas nele.",
       ] },
@@ -225,7 +225,7 @@ const BASE: TopicoAjuda[] = [
         "**3. Então:** mover status, concluir, definir responsável (inclusive por rodízio ou menor carga), pedir aprovação, notificar, mandar e-mail, comentar, criar ou mover tarefa em outra lista, criar subtarefas de um modelo ou dos produtos, e outras.",
       ] },
       { tipo: "p", texto: "**Usar uma receita pronta** começa por um modelo. A regra só pode ser ligada com todas as ações completas; a cópia de uma regra nasce desligada. As da tarefa rodam na hora; as de prazo, às 7h; agenda e prazo de atendimento, a cada 10 minutos." },
-      { tipo: "dica", texto: "A página **Automações** (barra lateral) mostra as regras de todas as listas; aparece para a T.I. e o perfil Admin." },
+      { tipo: "dica", texto: "A página **Automações** (barra lateral) mostra as regras das listas que você acessa; aparece para a T.I. e o perfil Admin." },
     ],
   },
   {
@@ -262,7 +262,7 @@ const BASE: TopicoAjuda[] = [
     grupo: MAIS,
     titulo: "Colaboradores",
     blocos: [
-      { tipo: "p", texto: "Acompanhe o Meu Quadro de cada pessoa. O supervisor vê as equipes que supervisiona; o dono da Gestão e o perfil Admin veem todos. Quem não é supervisor nem Admin não vê este item." },
+      { tipo: "p", texto: "Acompanhe o Meu Quadro de cada pessoa. O supervisor vê as equipes que supervisiona; o dono da Gestão vê todos. Quem não é supervisor nem dono não vê este item." },
     ],
   },
   {

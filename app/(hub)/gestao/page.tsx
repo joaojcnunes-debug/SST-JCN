@@ -260,7 +260,7 @@ export default function GestaoChabraPage() {
   // (/gestao?quadro=…&tarefa=…, avisos e e-mails) continua abrindo o quadro — ver o efeito abaixo.
   const [meuEspacoView, setMeuEspacoView] = useState(true);
   // "Colaboradores" (v235): acompanhar o Meu Quadro dos colaboradores. A entrada só aparece quando o servidor
-  // devolve alguém — v358 (0.3.293): todos só para o dono da Gestão e o perfil Admin; o supervisor, as equipes dele.
+  // devolve alguém — v358 (0.3.293): todos só para o dono da Gestão (v388, 0.3.364: o perfil Admin não mais); o supervisor, as equipes dele.
   const [colabView, setColabView] = useState(false);
   // Agenda (10/11/2026): tarefas e subtarefas de uma ou várias pessoas, por dia, em todas as listas.
   const [agendaView, setAgendaView] = useState(false);
