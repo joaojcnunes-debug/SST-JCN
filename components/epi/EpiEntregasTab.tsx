@@ -25,14 +25,16 @@ import {
   type RegistrarEntregaItem,
 } from "@/lib/hooks/useEpi";
 import { fmtData } from "@/lib/utils";
+import { hojeSP } from "@/lib/inspecoes/prioridade";
 
 interface LinhaItem {
   id_catalogo: string;
   quantidade: string;
 }
 
+/** Hoje em São Paulo. Antes era toISOString() (UTC): depois das 21h a entrega saía com a data de amanhã. */
 function hojeISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return hojeSP();
 }
 
 export default function EpiEntregasTab({

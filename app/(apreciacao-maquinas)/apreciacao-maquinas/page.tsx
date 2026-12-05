@@ -1,6 +1,7 @@
 "use client";
 
 import { LinhasSkeleton } from "@/components/ui/PageSkeletons";
+import { ehConcluido, STATUS_APRECIACAO } from "@/lib/indicadores/status";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export default function ApreciacaoMaquinasPage() {
   }, [empresas]);
 
   const totalFinalizados = apreciacoes.filter(
-    (r) => r.status === "FINALIZADO"
+    (r) => ehConcluido(STATUS_APRECIACAO, r.status)
   ).length;
   const totalRascunho = apreciacoes.length - totalFinalizados;
 

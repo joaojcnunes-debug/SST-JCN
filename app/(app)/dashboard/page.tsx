@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ehConcluido, STATUS_INSPECAO } from "@/lib/indicadores/status";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
@@ -445,7 +446,7 @@ export default function DashboardPage() {
       emAndamento: andamento.length,
       // "Requer atenção" só quando há inspeção PARADA (antes acendia com qualquer uma aberta).
       emAndamentoParadas: andamento.filter((i) => (i.dias_espera ?? 0) > LIMITE_PARADA).length,
-      concluidas: deCampo.filter((i) => i.status === "CONCLUIDA").length,
+      concluidas: deCampo.filter((i) => ehConcluido(STATUS_INSPECAO, i.status)).length,
       rascunho: deCampo.filter((i) => i.status === "RASCUNHO").length,
     };
   }, [todasInsp, todasEmp, insp, naUnidade]);
