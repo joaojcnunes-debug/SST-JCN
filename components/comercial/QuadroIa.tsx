@@ -3,6 +3,7 @@
 // Comercial › assistente IA (0.3.374, Fase 5 etapa 2): o quadro comum do orçamento (AssistenteIa) e do cartão das
 // Oportunidades (AssistenteCartao). Os botões das ações, o saldo do dia, o texto editável (por parte), copiar e o histórico.
 // Copiar (ou a ação extra, como "Usar nas observações") grava o texto final no histórico.
+// 0.3.375 (etapa 3): o botão da ação "duvida" abre a caixa para colar a dúvida do cliente; "Responder" manda a pergunta.
 
 import { useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
@@ -10,6 +11,7 @@ import { ClipboardCopy, History, Loader2, Sparkles, X, type LucideIcon } from "l
 import SeloEstimado from "@/components/orcamentos/SeloEstimado";
 import { useGerarIa, useSaldoIa, useTextosIa, useUsarTextoIa, type AlvoIa, type PedidoIa } from "@/lib/hooks/useComercialIa";
 import { PARTES, ROTULO_ACAO, textoParaCopiar, type AcaoIa, type TextoGerado } from "@/lib/comercial/ia/prompts";
+import { PERGUNTA_MAX } from "@/lib/comercial/ia/conhecimento";
 import { cn } from "@/lib/utils";
 
 export interface BotaoIa {
@@ -47,11 +49,24 @@ export default function QuadroIa({
   const { data: saldo } = useSaldoIa();
   const { data: historico = [] } = useTextosIa(alvo);
   const [aberto, setAberto] = useState<TextoAberto | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const [pergunta, setPergunta] = useState("");
   const esgotado = !!saldo && !saldo.ilimitado && saldo.usadas >= saldo.limite;
 
   const pedir = (acao: AcaoIa) => {
+    if (acao === "duvida" && !perguntando) {
+      setPerguntando(true);
+      return;
+    }
     const p = pedido(acao);
     if (!p) return;
+    if (acao === "duvida") {
+      if (!pergunta.trim()) {
+        toast.error("Cole a dúvida do cliente.");
+        return;
+      }
+      p.pergunta = pergunta.trim().slice(0, PERGUNTA_MAX);
+    }
     gerar.mutate(p, { onSuccess: (r) => setAberto({ idTexto: r.id_texto, acao: r.acao, texto: r.texto }) });
   };
   const guardar = (a: TextoAberto) => usar.mutate({ idTexto: a.idTexto, final: a.texto, alvo });
@@ -88,6 +103,27 @@ export default function QuadroIa({
 
       {antes}
 
+      {perguntando && (
+        <div className="space-y-2 rounded-lg border border-violet-200 bg-white p-3">
+          <label className="block">
+            <span className="flex items-center justify-between text-xs font-medium text-gray-600">
+              Dúvida do cliente (cole a mensagem)
+              <button type="button" onClick={() => setPerguntando(false)} aria-label="Fechar" className="rounded p-1 text-gray-400 hover:bg-gray-100"><X className="size-3.5" /></button>
+            </span>
+            <textarea value={pergunta} rows={3} maxLength={PERGUNTA_MAX} onChange={(e) => setPergunta(e.target.value)}
+              placeholder="Ex.: Preciso fazer o PCMSO se tenho só 5 funcionários?"
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-gray-500">A IA responde só com a base de conhecimento dos gestores; o que não estiver lá, ela diz que vai confirmar com a equipe técnica.</p>
+            <button type="button" disabled={gerar.isPending || esgotado || !pergunta.trim()} onClick={() => pedir("duvida")}
+              className="inline-flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50">
+              {gerar.isPending && gerar.variables?.acao === "duvida" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Responder
+            </button>
+          </div>
+        </div>
+      )}
+
       {aberto && (
         <div className="space-y-3 rounded-lg border border-violet-200 bg-white p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -105,7 +141,7 @@ export default function QuadroIa({
                   <ClipboardCopy className="size-3.5" /> Copiar
                 </button>
               </span>
-              <textarea value={aberto.texto[chave] ?? ""} rows={chave === "assunto" ? 1 : chave === "apresentacao" ? 4 : chave === "corpo" ? 10 : 6}
+              <textarea value={aberto.texto[chave] ?? ""} rows={chave === "assunto" || chave === "fontes" ? 1 : chave === "apresentacao" ? 4 : chave === "corpo" ? 10 : 6}
                 onChange={(e) => setAberto({ ...aberto, texto: { ...aberto.texto, [chave]: e.target.value } })}
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
             </label>

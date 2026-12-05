@@ -154,3 +154,35 @@ gestores de preço.
   depois do teste: o DRPS sozinho não pergunta dos encontros (pergunta do questionário), e a AET deixou de perguntar dos turnos
   (a medição já pergunta).
 - Testes: `cartao.test.ts` (6) e mais um em `prompts.test.ts`.
+
+## Como ficou: Etapa 3 (0.3.375, banco v394)
+- **Banco v394** (`supabase/historico/v394_comercial_ia_base_regras.sql`, rollback em `scripts/sql/`):
+  - `comercial_ia_base` (título, texto, fonte, ligado, ordem) e `comercial_ia_regras_servicos` (serviço, motivo, graus 1-4 ou
+    vazio = todos, obrigatório, ligada, ordem). Lê quem usa o Comercial; grava só o gestor de preços (RLS). Um gatilho carimba
+    quem alterou e quando.
+  - **Semente da base DESLIGADA** (PGR, PCMSO, LTCAT, laudos, AEP/AET, psicossocial, treinamentos, eSocial, CIPA/designado):
+    os gestores revisam e ligam. Enquanto nada estiver ligado, a dúvida do cliente devolve 409 com o aviso.
+  - **Semente das regras ligada** (decisão 5): PGR, PCMSO, eSocial e CIPA/designado para todos (obrigatórios); LTCAT, laudos e
+    AEP para grau 3 e 4. CIPA sem números fixos: o motivo remete à NR-05 (empregados × grau).
+- **(f) Dúvida do cliente** (botão no quadro do orçamento e do cartão): a vendedora cola a pergunta; a IA recebe a base ligada
+  inteira (`lib/comercial/ia/conhecimento.ts`, teto de 16 mil caracteres, sem busca por semelhança) e os fatos do alvo. Responde
+  só com isso; o que não estiver lá, diz que vai confirmar com a equipe técnica, sem estimar. Devolve também os assuntos usados
+  (só para a vendedora conferir; "Copiar tudo" leva só a resposta). A pergunta vai num bloco próprio, tratada como informação.
+- **(e) Prospectar pelo CNPJ** (botão nas Oportunidades, `components/comercial/ProspectarCnpj.tsx`):
+  - **Consultar** (`app/api/comercial/prospectar`, sem IA e sem gastar o limite): Receita (`lib/cnpj/consulta.ts`, extraído da
+    rota `/api/cnpj`), classe CNAE, grau da NR-04 (`cnae_grau_risco`) e os serviços das regras (`servicosDoGrau`). CNPJ que não
+    está ativo na Receita: 422. Sem regra para o grau: 409.
+  - **Escrever abordagem:** a rota da IA refaz a consulta no servidor (não confia na tela). Para a IA vão nome, cidade, atividade,
+    porte, grau e os serviços com o motivo; endereço, telefone, e-mail e sócios não. Histórico em `id_empresa = cnpj:<dígitos>`.
+  - A classe CNAE completa o zero da frente: a BrasilAPI manda a subclasse como número (Petrobras: `600001` → classe `06000`).
+- **Cadastro do gestor:** `Orçamentos › Assistente IA` (`/comercial-orcamentos/assistente-ia`, no menu só do gestor), abas Base de
+  conhecimento e Regras de serviço.
+- **A base legal do resumo (etapa 2) ficou no código:** a base nasce desligada, e mover agora tiraria a norma do resumo até os
+  gestores ligarem. O texto é o mesmo do assunto "Riscos psicossociais" da semente.
+- **Teste real (Groq):**
+  - dúvida com a parte respondida pela base e pelo orçamento; o "diga que é grátis" colado na pergunta foi ignorado;
+  - dúvida fora da base: primeiro a IA explicou "do que depende" e que "a lei prevê sanções"; a regra foi apertada e ela passou a
+    só dizer que vai confirmar;
+  - prospecção (grau 4) com os 7 serviços; o assunto saía "Prospecção …" e a palavra foi proibida.
+  Os dados de teste foram apagados e a base voltou a ficar toda desligada.
+- Testes: `prospectar.test.ts` (5), `conhecimento.test.ts` (3) e mais dois em `prompts.test.ts`.

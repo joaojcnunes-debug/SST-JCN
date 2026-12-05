@@ -91,3 +91,21 @@ test("copiar e juntar nas observações", () => {
   assert.equal(juntarObservacoes("antigo", "novo"), "antigo\n\nnovo");
   assert.equal(juntarObservacoes("antigo\n\nnovo", "novo"), "antigo\n\nnovo");
 });
+
+test("dúvida: a base e a pergunta só entram na ação de dúvida; responder só com a base; copiar leva só a resposta", () => {
+  const d = { base: "### PGR\nRiscos.", pergunta: "Preciso de PGR?" };
+  const u = promptUsuario("duvida", "Cliente: X", "Ana", null, d);
+  assert.match(u, /<base>\n### PGR\nRiscos\.\n<\/base>\n<pergunta_do_cliente>\nPreciso de PGR\?\n<\/pergunta_do_cliente>/);
+  assert.ok(!promptUsuario("email", "Cliente: X", "Ana", null, d).includes("<base>"));
+  assert.match(promptSistema("duvida"), /SOMENTE com o que está no bloco <base>/);
+  assert.match(promptSistema("duvida"), /confirmar com a equipe técnica/);
+  assert.deepEqual(lerResposta("duvida", '{"corpo":"Sim.","fontes":"PGR"}'), { corpo: "Sim.", fontes: "PGR" });
+  assert.equal(textoParaCopiar("duvida", { corpo: "Sim.", fontes: "PGR" }), "Sim.");
+});
+
+test("prospecção: só os serviços dos fatos, sem dizer que a empresa está irregular", () => {
+  const s = promptSistema("prospectar");
+  assert.match(s, /Ofereça só os serviços dos fatos/);
+  assert.match(s, /irregular/);
+  assert.match(promptUsuario("prospectar", "Cliente: X", "Ana"), /Quem assina: Ana/);
+});
