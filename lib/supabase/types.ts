@@ -62,7 +62,9 @@ export type ModuloPermitido =
   | "escala_supervisores"
   | "dimensionamento"
   | "comercial"
-  | "consolidacao_psicossocial";
+  | "consolidacao_psicossocial"
+  /** v397: tela Indicadores de Segurança do Trabalho (só leitura; para gerentes e diretores). */
+  | "indicadores_seguranca";
 
 export const TODOS_MODULOS: ModuloPermitido[] = [
   "painel",
@@ -84,6 +86,7 @@ export const TODOS_MODULOS: ModuloPermitido[] = [
   "dimensionamento",
   "comercial",
   "consolidacao_psicossocial",
+  "indicadores_seguranca",
 ];
 
 /**
@@ -96,6 +99,7 @@ export const CATEGORIAS_MODULO: { label: string; modulos: ModuloPermitido[] }[] 
   {
     label: "Segurança do Trabalho",
     modulos: [
+      "indicadores_seguranca",
       "painel",
       "conformidade",
       "nao_conformidade",
@@ -146,6 +150,7 @@ export const ROTULO_MODULO: Record<ModuloPermitido, string> = {
   dimensionamento: "Dimensionamento de Quadro (SST)",
   comercial: "Comercial – Oportunidades de venda",
   consolidacao_psicossocial: "Consolidação Psicossocial de Grupo",
+  indicadores_seguranca: "Indicadores de Segurança do Trabalho (gestão)",
 };
 
 // ─── Investigação de Acidente de Trabalho ────────────────────────────────────

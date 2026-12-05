@@ -41,6 +41,23 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "indicadores-seguranca-card-tela",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Indicadores: a visão de Segurança do Trabalho para gestão",
+    texto:
+      "Novo card Indicadores, o primeiro de Segurança do Trabalho, com a tela que junta os números de todos os módulos: " +
+      "taxa de conclusão, pendências, ações vencidas, NCs abertas, acidentes, dias sem acidente com afastamento e C.A. " +
+      "vencendo, com a comparação contra o período anterior (verde melhorou, vermelho piorou). Tem a tabela da situação " +
+      "por módulo, gráficos de 12 meses e os pontos de atenção. Os filtros de período, empresa e unidade vão no endereço: " +
+      "dá para mandar o link. Indicador que o sistema ainda não tem aparece como \"sem dado\", nunca como 0.",
+    onde: "Módulos › Segurança do Trabalho › Indicadores",
+    impacto:
+      "É um módulo novo: os administradores já têm; para gerentes e diretores, o administrador libera em Usuários. " +
+      "Cada pessoa só vê os números dos módulos que tem (os outros aparecem como \"sem acesso\").",
+    versoes: ["0.3.378"],
+  },
+  {
     id: "modulos-contadores-corrigidos",
     data: "2026-12-05",
     tipo: "correcao",

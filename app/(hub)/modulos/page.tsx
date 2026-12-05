@@ -36,6 +36,7 @@ import {
   Handshake,
   Network,
   FileText,
+  BarChart3,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUserStore } from "@/lib/store";
@@ -51,6 +52,10 @@ import type { ModuloPermitido } from "@/lib/supabase/types";
 import { cartaoBloqueado, telaBloqueada } from "@/lib/acesso/telas-modulo";
 import { podeGerirUsuarios } from "@/lib/usuarios/gestao-supervisor";
 import { plural, rotuloDoCard } from "@/lib/indicadores/status";
+import { useIndicadoresSeguranca } from "@/lib/hooks/useIndicadoresSeguranca";
+import { periodoPronto } from "@/lib/indicadores/variacao";
+import { rodapeCard } from "@/lib/indicadores/tela";
+import { useUnidadeAtiva } from "@/lib/store";
 
 type Categoria = "seguranca" | "psicossocial" | "interno";
 
@@ -66,10 +71,25 @@ interface HubCardCfg {
   staticLabel?: string;
   /** Some quando a conta tem este outro módulo (que já leva ao mesmo lugar). */
   ocultarSeTiver?: ModuloPermitido;
+  /** Fica sempre em primeiro na categoria (não entra na ordem por pendência). */
+  primeiro?: boolean;
 }
 
 const CARDS: HubCardCfg[] = [
   // ── Segurança do Trabalho ──────────────────────────────────────────
+  // Prompt 3 (v397): a visão consolidada para gerentes e diretores. Primeiro card da seção; o rodapé vem da mesma
+  // função da tela (IndicadoresCard), não das contagens dos outros cards.
+  {
+    modulo: "indicadores_seguranca",
+    href: "/indicadores-seguranca",
+    title: "Indicadores",
+    description: "Visão consolidada de Segurança do Trabalho para gestão",
+    icon: <BarChart3 className="size-12" />,
+    accent: "#1E3A8A",
+    categoria: "seguranca",
+    skipStats: true,
+    primeiro: true,
+  },
   {
     modulo: "painel",
     href: "/dashboard",
@@ -352,6 +372,7 @@ function InicioContent() {
       idx,
     }))
     .sort((a, b) => {
+      if (!!a.cfg.primeiro !== !!b.cfg.primeiro) return a.cfg.primeiro ? -1 : 1;
       if (b.pendente !== a.pendente) return b.pendente - a.pendente;
       return a.idx - b.idx;
     })
@@ -631,14 +652,18 @@ function InicioContent() {
                     catCards.length >= 3 && "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
                   )}
                 >
-                  {catCards.map((c, i) => (
-                    <HubCard
-                      key={`${c.modulo}-${i}`}
-                      {...c}
-                      stats={c.skipStats ? undefined : statsPorModulo(stats, c.modulo)}
-                      isLoadingStats={c.skipStats ? false : stats.isLoading}
-                    />
-                  ))}
+                  {catCards.map((c, i) =>
+                    c.modulo === "indicadores_seguranca" ? (
+                      <IndicadoresCard key={`${c.modulo}-${i}`} {...c} />
+                    ) : (
+                      <HubCard
+                        key={`${c.modulo}-${i}`}
+                        {...c}
+                        stats={c.skipStats ? undefined : statsPorModulo(stats, c.modulo)}
+                        isLoadingStats={c.skipStats ? false : stats.isLoading}
+                      />
+                    ),
+                  )}
                 </div>
               );
             })()}
@@ -1010,6 +1035,25 @@ function PresencaDirectCard() {
   );
 }
 
+/**
+ * Card "Indicadores": rodapé "X pendências em Y módulos" (de hoje, só dos módulos que a pessoa tem). Mesma consulta
+ * e mesma chave da tela aberta sem filtro (este mês + unidade ativa): ao entrar, a tela já está no cache.
+ */
+function IndicadoresCard(c: HubCardCfg) {
+  const unidade = useUnidadeAtiva((s) => s.id);
+  const { inicio, fim } = periodoPronto("mes");
+  const { data, isLoading, isError } = useIndicadoresSeguranca({ inicio, fim, empresa: null, unidade: unidade ?? null });
+  const r = rodapeCard(data?.hoje);
+  return (
+    <HubCard
+      {...c}
+      isLoadingStats={isLoading}
+      staticLabel={isError ? "Abrir os indicadores" : (r?.texto ?? "")}
+      destaque={!!r && r.pendencias > 0}
+    />
+  );
+}
+
 function HubCard({
   modulo,
   href,
@@ -1020,6 +1064,7 @@ function HubCard({
   stats,
   isLoadingStats,
   staticLabel,
+  destaque,
 }: {
   modulo?: ModuloPermitido;
   href: string;
@@ -1031,6 +1076,11 @@ function HubCard({
   isLoadingStats?: boolean;
   staticLabel?: string;
   skipStats?: boolean;
+  /** O rótulo fixo em âmbar (há pendência). */
+  destaque?: boolean;
+  categoria?: Categoria;
+  ocultarSeTiver?: ModuloPermitido;
+  primeiro?: boolean;
 }) {
   // Texto do contador por módulo (lib/indicadores/status.ts): "em rascunho", "em aberto", "NCs abertas"…
   const rotulo = rotuloDoCard(modulo ?? "");
@@ -1095,7 +1145,7 @@ function HubCard({
             </span>
           </>
         ) : staticLabel ? (
-          <span className="font-medium" style={{ color: accent }}>{staticLabel}</span>
+          <span className={cn("font-medium", destaque && "text-amber-700")} style={destaque ? undefined : { color: accent }}>{staticLabel}</span>
         ) : (
           <span className="italic text-gray-400">Em construção</span>
         )}
