@@ -33,6 +33,9 @@ import type {
 } from "@/lib/supabase/types";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { TABELA_GRADE } from "@/components/ui/tabela-grade";
+import { lerRecorte, noRecorte, ROTULO_RECORTE, type Recorte } from "@/lib/indicadores/tela";
+import { STATUS_ACAO_5W2H } from "@/lib/indicadores/status";
+import { hojeSP } from "@/lib/inspecoes/prioridade";
 
 const STATUS_CFG: Record<
   AcaoStatus,
@@ -88,6 +91,13 @@ export default function AcoesPage() {
   const [editing, setEditing] = useState<Acao5W2H | null>(null);
   const [confirmDel, setConfirmDel] = useState<Acao5W2H | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
+  // Indicadores (Prompt 3): "?status=abertas|vencidas&empresa=" chega pelo link da tela de gestão.
+  const [recorte, setRecorte] = useState<Recorte | null>(null);
+  useEffect(() => {
+    const r = lerRecorte(window.location.search);
+    if (r.recorte) setRecorte(r.recorte);
+    if (r.empresa) setFiltroEmpresa(r.empresa);
+  }, []);
 
   const empresaPorId = useMemo(
     () => new Map(empresas.map((e) => [e.id_empresa, e.nome_empresa])),
@@ -99,9 +109,13 @@ export default function AcoesPage() {
     if (filtroEmpresa) arr = arr.filter((a) => a.id_empresa === filtroEmpresa);
     if (filtroStatus) arr = arr.filter((a) => a.status === filtroStatus);
     if (filtroPrior) arr = arr.filter((a) => a.prioridade === filtroPrior);
+    if (recorte) {
+      const hoje = hojeSP();
+      arr = arr.filter((a) => noRecorte({ status: a.status, prazo: a.when_prazo }, STATUS_ACAO_5W2H, recorte, hoje));
+    }
     // Mesmo critério do PDF (lib/busca/acoes.ts): tolerante a acento e erro de digitação.
     return buscarAcoes(arr, busca);
-  }, [acoes, filtroEmpresa, filtroStatus, filtroPrior, busca]);
+  }, [acoes, filtroEmpresa, filtroStatus, filtroPrior, busca, recorte]);
 
   /**
    * As ações vêm do banco por prazo, então duas da mesma empresa apareciam
@@ -143,7 +157,7 @@ export default function AcoesPage() {
   const pag = usePagination({
     data: agrupadas,
     pageSize: 20,
-    resetKey: `${filtroEmpresa}|${filtroStatus}|${filtroPrior}|${busca}`,
+    resetKey: `${filtroEmpresa}|${filtroStatus}|${filtroPrior}|${busca}|${recorte ?? ""}`,
   });
 
   // Contagens por status pra mostrar nas pills de filtro
@@ -240,6 +254,17 @@ export default function AcoesPage() {
           </select>
         </div>
       </div>
+
+      {recorte && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-marca-border bg-marca-light px-4 py-2 text-sm text-marca-primary">
+          <span>
+            Mostrando só as ações <strong>{ROTULO_RECORTE[recorte]}</strong>, vindas dos Indicadores.
+          </span>
+          <button type="button" onClick={() => setRecorte(null)} className="text-xs font-semibold underline">
+            Ver todas
+          </button>
+        </div>
+      )}
 
       {/* Tabela */}
       <div className="reveal-up overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">

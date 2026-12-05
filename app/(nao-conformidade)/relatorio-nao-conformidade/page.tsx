@@ -3,7 +3,7 @@
 import { LinhasSkeleton } from "@/components/ui/PageSkeletons";
 import { ehConcluido, STATUS_NAO_CONFORMIDADE } from "@/lib/indicadores/status";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -16,6 +16,8 @@ import { useRelatoriosNaoConformidade } from "@/lib/hooks/useRelatoriosNaoConfor
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useCanCreate } from "@/lib/hooks/useUsuario";
 import { useUnidadeFiltro } from "@/lib/hooks/useUnidadeFiltro";
+import { lerRecorte, type Recorte } from "@/lib/indicadores/tela";
+import NcItensRecorte from "@/components/nao-conformidade/NcItensRecorte";
 
 export default function VisaoGeralNaoConformidadePage() {
   const canCreate = useCanCreate();
@@ -23,6 +25,13 @@ export default function VisaoGeralNaoConformidadePage() {
   const { data: empresas = [] } = useEmpresas();
   const { inUnidade } = useUnidadeFiltro();
   const relatorios = useMemo(() => relatoriosAll.filter((r) => inUnidade(r.id_empresa)), [relatoriosAll, inUnidade]);
+
+  // Indicadores (Prompt 3): "?status=abertas|vencidas&empresa=" abre a lista das NCs (itens) desse recorte.
+  const [recorte, setRecorte] = useState<{ recorte: Recorte; empresa: string } | null>(null);
+  useEffect(() => {
+    const r = lerRecorte(window.location.search);
+    if (r.recorte) setRecorte({ recorte: r.recorte, empresa: r.empresa });
+  }, []);
 
   const empresaMap = useMemo(() => {
     const m = new Map<string, string>();
@@ -65,6 +74,16 @@ export default function VisaoGeralNaoConformidadePage() {
           relatório agrupa todas as NCs de uma auditoria.
         </p>
       </div>
+
+      {recorte && (
+        <NcItensRecorte
+          recorte={recorte.recorte}
+          empresa={recorte.empresa}
+          inUnidade={inUnidade}
+          nomeEmpresa={(id) => empresaMap.get(id) ?? id ?? "—"}
+          onLimpar={() => setRecorte(null)}
+        />
+      )}
 
       {/* Cards de resumo */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

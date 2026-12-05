@@ -36,8 +36,11 @@ type UsuarioComPermissoes = Pick<
 
 export const NENHUMA_ACAO: AcoesDoModulo = { criar: false, editar: false, excluir: false };
 
-/** Módulos que são só entrada, sem o que criar/editar/excluir: Transferências = poder transferir entre bases. */
-export const MODULOS_SO_ACESSO: readonly ModuloPermitido[] = ["transferencias"];
+/**
+ * Módulos que são só entrada, sem o que criar/editar/excluir: Transferências = poder transferir entre bases;
+ * Indicadores = só leitura (v397).
+ */
+export const MODULOS_SO_ACESSO: readonly ModuloPermitido[] = ["transferencias", "indicadores_seguranca"];
 
 /** As três caixas de uma linha (módulo ou `geral`) para a conta, sem olhar Visualizar nem perfil. */
 export function acoesDoModulo(user: UsuarioComPermissoes, linha: LinhaGrade): AcoesDoModulo {
@@ -199,6 +202,7 @@ export const MODULO_DA_ROTA: Readonly<Record<string, ModuloPermitido | readonly 
   escala: "escala_supervisores",
   frota: "frota",
   "gestao-gerencial": "gestao_gerencial",
+  "indicadores-seguranca": "indicadores_seguranca",
   "investigacao-acidente": "investigacao_acidente",
   "relatorio-nao-conformidade": "nao_conformidade",
   psicossocial: "psicossocial",

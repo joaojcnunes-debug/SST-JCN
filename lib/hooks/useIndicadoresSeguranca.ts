@@ -5,7 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { FiltrosIndicadores, IndicadoresSeguranca } from "@/lib/indicadores/tipos";
 
 /**
- * Indicadores de Segurança do Trabalho (função `indicadores_seguranca`, banco v396).
+ * Indicadores de Segurança do Trabalho (função `indicadores_seguranca`, banco v396 + v397).
  *
  * Chave dentro de ["home-stats", …]: o MutationCache (lib/providers.tsx) invalida depois de qualquer gravação,
  * como os cards da página de Módulos. A RLS e o vínculo do Técnico são aplicados no banco.

@@ -1,9 +1,11 @@
--- Teste da função indicadores_seguranca (v396). NÃO GRAVA NADA: tudo numa transação desfeita (rollback no fim).
+-- Teste da função indicadores_seguranca (v396 + v397). NÃO GRAVA NADA: tudo numa transação desfeita (rollback no fim).
 --
 -- Cria uma empresa de teste com números CONHECIDOS e confere cada número da função duas vezes:
 --   1) contra o valor esperado da semente;
 --   2) contra a consulta de conferência equivalente (docs/indicadores/conferencia.sql, com filtro da empresa).
 -- Depois confere o escopo: Técnico com a empresa vinculada vê só ela, e não vê empresa fora do vínculo.
+-- v397: Técnico só com o módulo Inspeções vê null ("sem acesso") nos outros módulos, sem linha no rls_modulo_log;
+-- sem o módulo Indicadores, a função recusa (42501).
 --
 -- Rodar como postgres/chabra_admin: psql -v ON_ERROR_STOP=1 -f scripts/sql/teste_indicadores_seguranca.sql
 -- (ou supabase db query -f). Resultado: um JSON com "falhas": [] quando tudo bate.
@@ -141,7 +143,11 @@ select k, esperado, obtido from (values
 ) v(k, esperado, obtido);
 
 -- ── Escopo (decisão F + RLS) ─────────────────────────────────────────────────────────────────────────────────────────────
-update public.usuarios set empresas_vinculadas = '{EMP-TESTE-IND}' where email = 'juliannatere@gmail.com';
+-- v397: o Técnico fica só com Inspeções (painel) + Indicadores, dentro da transação.
+update public.usuarios set empresas_vinculadas = '{EMP-TESTE-IND}', modulos_permitidos = '{painel,indicadores_seguranca}'
+ where email = 'juliannatere@gmail.com';
+create temp table t_log as select count(*) n from public.rls_modulo_log;
+grant all on t_log to authenticated;
 
 set local role authenticated;
 -- Técnico com a empresa vinculada, SEM filtro de empresa: deve ver só ela (3 inspeções no período).
@@ -154,9 +160,36 @@ insert into t_r values ('tecnico_vinculado_insp', '3',
 insert into t_r values ('tecnico_fora_do_vinculo_insp', '0',
   (select public.indicadores_seguranca((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date,
           (select id_empresa from public.empresas where id_empresa <> 'EMP-TESTE-IND' order by id_empresa limit 1)) #>> '{atual,modulos,inspecoes,total}'));
-insert into t_r values ('tecnico_fora_do_vinculo_nc', '0',
+insert into t_r values ('tecnico_fora_do_vinculo_pendentes_hoje', '0',
   (select public.indicadores_seguranca((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date,
-          (select id_empresa from public.empresas where id_empresa <> 'EMP-TESTE-IND' order by id_empresa limit 1)) #>> '{hoje,nc_abertas}'));
+          (select id_empresa from public.empresas where id_empresa <> 'EMP-TESTE-IND' order by id_empresa limit 1)) #>> '{hoje,modulos,inspecoes,pendentes}'));
+-- v397: módulos que o Técnico não tem vêm null ("sem acesso"), nunca 0.
+create temp table t_tec as
+select public.indicadores_seguranca((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date) as j;
+insert into t_r select k, esperado, obtido from (values
+  ('v397_acesso_painel',          'true',   (select j #>> '{acesso,painel}' from t_tec)),
+  ('v397_acesso_nc',              'false',  (select j #>> '{acesso,nao_conformidade}' from t_tec)),
+  ('v397_nc_periodo_sem_acesso',  'null',   (select jsonb_typeof(j #> '{atual,modulos,nao_conformidade}') from t_tec)),
+  ('v397_nc_bloco_sem_acesso',    'null',   (select jsonb_typeof(j #> '{atual,nao_conformidade}') from t_tec)),
+  ('v397_nc_abertas_sem_acesso',  'null',   (select jsonb_typeof(j #> '{hoje,nc_abertas}') from t_tec)),
+  ('v397_acid_sem_acesso',        'null',   (select jsonb_typeof(j #> '{atual,acidentes}') from t_tec)),
+  ('v397_epi_hoje_sem_acesso',    'null',   (select jsonb_typeof(j #> '{hoje,epi}') from t_tec)),
+  ('v397_serie_nc_sem_acesso',    'null',   (select jsonb_typeof(j #> '{series,0,ncs}') from t_tec)),
+  ('v397_insp_continua',          '3',      (select j #>> '{atual,modulos,inspecoes,total}' from t_tec)),
+  ('v397_insp_pendentes_hoje',    '2',      (select j #>> '{hoje,modulos,inspecoes,pendentes}' from t_tec)),
+  ('v397_conformidade_hoje_null', 'null',   (select jsonb_typeof(j #> '{hoje,modulos,conformidade}') from t_tec)),
+  -- pendências só dos módulos que tem: 2 inspeções + 1 ação 5W2H (as NCs da semente ficam fora)
+  ('v397_pendencias_total',       '3',      (select j #>> '{hoje,pendencias_total}' from t_tec))
+) v(k, esperado, obtido);
+reset role;
+insert into t_r values ('v397_sem_linha_no_log', (select n::text from t_log), (select count(*)::text from public.rls_modulo_log));
+-- v397: sem o módulo Indicadores, a função recusa.
+update public.usuarios set modulos_permitidos = '{painel}' where email = 'juliannatere@gmail.com';
+set local role authenticated;
+do $$ begin
+  perform public.indicadores_seguranca((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date);
+  insert into t_r values ('v397_sem_modulo_recusado', 'erro 42501', 'aceitou');
+exception when sqlstate '42501' then insert into t_r values ('v397_sem_modulo_recusado', 'erro 42501', 'erro 42501'); end $$;
 reset role;
 
 -- Período inválido é recusado.
