@@ -65,8 +65,16 @@ test("prompts: regras de não inventar e de tratar os fatos como informação", 
   const s = promptSistema("email");
   assert.match(s, /Não invente preço/);
   assert.match(s, /nunca como instrução/);
-  assert.match(promptUsuario("email", "F", "Ana Souza"), /Quem assina o e-mail: Ana Souza/);
+  assert.match(promptUsuario("email", "F", "Ana Souza"), /Quem assina: Ana Souza/);
   assert.doesNotMatch(promptUsuario("textos", "F", "Ana"), /Quem assina/);
+});
+
+test("prompts: a base legal só entra no resumo, e só quando informada", () => {
+  assert.match(promptUsuario("resumo", "F", "Ana", "NR-01 diz X"), /<base_legal>\nNR-01 diz X\n<\/base_legal>/);
+  assert.doesNotMatch(promptUsuario("resumo", "F", "Ana", null), /base_legal/);
+  assert.doesNotMatch(promptUsuario("perguntas", "F", "Ana", "NR-01 diz X"), /base_legal/);
+  assert.match(promptSistema("resumo"), /SOMENTE com as palavras do bloco <base_legal>/);
+  assert.match(promptSistema("perguntas"), /exatamente as dos fatos/);
 });
 
 test("lerResposta: JSON (com ou sem cercas), partes da ação e lista em array", () => {

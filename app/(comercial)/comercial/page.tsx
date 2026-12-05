@@ -7,6 +7,7 @@
 // justifica cada uma e o contato da empresa. Regra em lib/comercial/oportunidades.ts.
 // 0.3.246: primeiro a lista de empresas, recolhida; ao abrir, cada serviço numa linha com a origem
 // (Inspeção, AEP, Conciliação), o que justifica, a situação e a venda.
+// 0.3.374 (precificação Fase 5, etapa 2): o cartão aberto tem o Assistente IA (resumo para o cliente e perguntas que faltam).
 
 import Link from "next/link";
 import PessoaComFoto from "@/components/ui/PessoaComFoto";
@@ -43,6 +44,7 @@ import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { buscar } from "@/lib/busca/texto";
 import { useGruposEmpresas } from "@/lib/hooks/useGruposEmpresas";
 import { cn, fmtData, formatCNPJ } from "@/lib/utils";
+import AssistenteCartao from "@/components/comercial/AssistenteCartao";
 
 const selectCls =
   "w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/20";
@@ -587,6 +589,9 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
           <strong>Parecer da equipe{c.liberadaPeloGrupo ? " (grupo)" : ""}:</strong> {c.parecerEquipe}
         </p>
       )}
+
+      {/* 0.3.374 (Fase 5, etapa 2): resumo para o cliente e perguntas que faltam para precificar. */}
+      <AssistenteCartao c={c} unidade={unidade} por={porExportar} />
 
       <div className="mt-2 flex flex-wrap gap-x-4 text-[11px] text-gray-500">
         {c.temAep && (

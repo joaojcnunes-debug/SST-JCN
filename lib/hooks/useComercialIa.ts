@@ -1,7 +1,7 @@
 "use client";
 
 // Comercial › assistente IA (0.3.373, banco v393): gerar (rota do servidor), histórico dos textos, saldo do dia e o quadro
-// de uso do gestor.
+// de uso do gestor. 0.3.374 (etapa 2): também do cartão das Oportunidades (histórico por id_empresa).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -35,7 +35,12 @@ export interface SaldoIa {
 type LinhaUsoIa = LinhaUso;
 
 const CHAVE_SALDO = ["comercial-ia-saldo"];
-const chaveTextos = (id: string) => ["comercial-ia-textos", id];
+/** De quem é o histórico: um orçamento ou (0.3.374) o cartão de uma empresa/grupo das Oportunidades. */
+export interface AlvoIa {
+  idOrcamento?: string | null;
+  idEmpresa?: string | null;
+}
+const chaveTextos = (a: AlvoIa) => ["comercial-ia-textos", a.idOrcamento ? `orc:${a.idOrcamento}` : `emp:${a.idEmpresa ?? ""}`];
 
 export function useSaldoIa() {
   return useQuery({
@@ -48,12 +53,14 @@ export function useSaldoIa() {
   });
 }
 
-export function useTextosIa(idOrcamento: string | null | undefined) {
+export function useTextosIa(alvo: AlvoIa) {
   return useQuery({
-    queryKey: chaveTextos(idOrcamento ?? ""),
-    enabled: !!idOrcamento,
+    queryKey: chaveTextos(alvo),
+    enabled: !!(alvo.idOrcamento || alvo.idEmpresa),
     queryFn: async (): Promise<TextoIa[]> => {
-      const { data, error } = await sb().from("comercial_ia_textos").select("*").eq("id_orcamento", idOrcamento).order("criado_em", { ascending: false }).limit(30);
+      let q = sb().from("comercial_ia_textos").select("*");
+      q = alvo.idOrcamento ? q.eq("id_orcamento", alvo.idOrcamento) : q.eq("id_empresa", alvo.idEmpresa).is("id_orcamento", null);
+      const { data, error } = await q.order("criado_em", { ascending: false }).limit(30);
       if (error) throw error;
       return (data ?? []) as TextoIa[];
     },
@@ -67,21 +74,28 @@ export interface ResultadoIa {
   estimado: boolean;
 }
 
+/** O pedido: a ação e o alvo; no cartão, o cartão em texto (`dadosDoCartao`) e, nas perguntas, os ids das marcadas. */
+export interface PedidoIa extends AlvoIa {
+  acao: AcaoIa;
+  cartao?: unknown;
+  perguntas?: string[];
+}
+
 export function useGerarIa() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ acao, idOrcamento }: { acao: AcaoIa; idOrcamento: string }): Promise<ResultadoIa> => {
+    mutationFn: async (p: PedidoIa): Promise<ResultadoIa> => {
       const res = await fetch("/api/comercial/ia", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acao, id_orcamento: idOrcamento }),
+        body: JSON.stringify({ acao: p.acao, id_orcamento: p.idOrcamento ?? undefined, id_empresa: p.idEmpresa ?? undefined, cartao: p.cartao, perguntas: p.perguntas }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof j?.error === "string" ? j.error : "A IA não respondeu agora. Tente de novo.");
       return j.data as ResultadoIa;
     },
     onSuccess: (_r, v) => {
-      qc.invalidateQueries({ queryKey: chaveTextos(v.idOrcamento) });
+      qc.invalidateQueries({ queryKey: chaveTextos(v) });
       qc.invalidateQueries({ queryKey: CHAVE_SALDO });
     },
     onError: (e) => {
@@ -95,11 +109,11 @@ export function useGerarIa() {
 export function useUsarTextoIa() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ idTexto, final }: { idTexto: string; final: TextoGerado; idOrcamento: string }) => {
+    mutationFn: async ({ idTexto, final }: { idTexto: string; final: TextoGerado; alvo: AlvoIa }) => {
       const { error } = await sb().rpc("comercial_ia_usar_texto", { p_id_texto: idTexto, p_final: final });
       if (error) throw error;
     },
-    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: chaveTextos(v.idOrcamento) }),
+    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: chaveTextos(v.alvo) }),
     onError: (e) => toast.error(mensagemErro(e, "Não foi possível guardar o texto no histórico.")),
   });
 }

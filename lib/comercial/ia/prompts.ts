@@ -21,13 +21,17 @@ import {
   type Orcamento,
 } from "@/lib/orcamentos/modelo";
 
-export type AcaoIa = "textos" | "email" | "followup";
+export type AcaoIa = "textos" | "email" | "followup" | "resumo" | "perguntas";
 export const ACOES_ORCAMENTO: readonly AcaoIa[] = ["textos", "email", "followup"];
+/** 0.3.374 (etapa 2): as ações do cartão das Oportunidades. */
+export const ACOES_CARTAO: readonly AcaoIa[] = ["resumo", "perguntas"];
 
 export const ROTULO_ACAO: Record<AcaoIa, string> = {
   textos: "Textos do orçamento",
   email: "E-mail de envio",
   followup: "Follow-up",
+  resumo: "Resumo para o cliente",
+  perguntas: "Perguntas que faltam",
 };
 
 /** As partes de cada resposta, na ordem em que aparecem na tela. */
@@ -42,6 +46,14 @@ export const PARTES: Record<AcaoIa, { chave: string; rotulo: string }[]> = {
     { chave: "corpo", rotulo: "Mensagem" },
   ],
   followup: [
+    { chave: "assunto", rotulo: "Assunto" },
+    { chave: "corpo", rotulo: "Mensagem" },
+  ],
+  resumo: [
+    { chave: "assunto", rotulo: "Assunto" },
+    { chave: "corpo", rotulo: "Resumo" },
+  ],
+  perguntas: [
     { chave: "assunto", rotulo: "Assunto" },
     { chave: "corpo", rotulo: "Mensagem" },
   ],
@@ -120,15 +132,27 @@ Formato: {"assunto": "...", "corpo": "..."}
 Formato: {"assunto": "...", "corpo": "..."}
 - assunto: até 80 caracteres, retomando a proposta pelo número.
 - corpo: cordial e breve (até 120 palavras): pergunte se recebeu, se ficou alguma dúvida e ofereça uma conversa rápida. Sem pressionar. Despedida com o nome de quem assina.`,
+  resumo: `Escreva, para o cliente, um resumo do que a avaliação técnica encontrou e do que indicamos, para mandar por e-mail antes do orçamento.
+Formato: {"assunto": "...", "corpo": "..."}
+- assunto: até 80 caracteres, com o nome do cliente.
+- corpo: saudação; 1 parágrafo curto sobre por que a avaliação indica esses serviços; os serviços indicados, um por linha começando com "- ", cada um com o motivo em linguagem simples; se houver intervenções psicossociais, os temas e como o plano funciona (cronograma, se houver); convite para conversar sobre o orçamento; despedida com o nome de quem assina. Até 300 palavras.
+- Base legal: cite norma SOMENTE com as palavras do bloco <base_legal>, se ele existir. Sem ele, não cite norma, portaria, multa nem prazo.
+- Não mencione nomes de pessoas da equipe, situação interna, vendas nem valores.`,
+  perguntas: `Escreva uma mensagem curta e cordial para o cliente pedindo as informações que faltam para montarmos o orçamento.
+Formato: {"assunto": "...", "corpo": "..."}
+- assunto: até 80 caracteres, com o nome do cliente.
+- corpo: saudação; 1 frase explicando que precisamos de algumas informações para preparar o orçamento; as perguntas numeradas (1., 2., …), exatamente as dos fatos, na mesma ordem, podendo só ajustar a redação; agradecimento e despedida com o nome de quem assina. Pode ser lida no WhatsApp ou no e-mail.`,
 };
 
 export function promptSistema(acao: AcaoIa): string {
   return `Você é assistente do time comercial de uma empresa de Saúde e Segurança do Trabalho.\n\n${PEDIDO[acao]}\n\n${REGRAS}`;
 }
 
-export function promptUsuario(acao: AcaoIa, fatos: string, quemAssina: string | null): string {
-  const assina = acao === "textos" ? "" : `\nQuem assina o e-mail: ${limpar(quemAssina, 120) || "Equipe Comercial"}`;
-  return `<fatos>\n${fatos}\n</fatos>${assina}\n\nGere o JSON da ação "${ROTULO_ACAO[acao]}".`;
+/** `baseLegal` (só no resumo): o texto legal que a IA pode citar (lib/comercial/ia/base-legal.ts). */
+export function promptUsuario(acao: AcaoIa, fatos: string, quemAssina: string | null, baseLegal?: string | null): string {
+  const assina = acao === "textos" ? "" : `\nQuem assina: ${limpar(quemAssina, 120) || "Equipe Comercial"}`;
+  const legal = acao === "resumo" && baseLegal?.trim() ? `\n<base_legal>\n${baseLegal.trim()}\n</base_legal>` : "";
+  return `<fatos>\n${fatos}\n</fatos>${legal}${assina}\n\nGere o JSON da ação "${ROTULO_ACAO[acao]}".`;
 }
 
 /** Lê o JSON da IA e devolve só as partes da ação (texto vazio onde faltar). Lança erro se não for JSON. */

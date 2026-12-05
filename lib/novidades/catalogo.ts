@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "oportunidades-assistente-ia-resumo-perguntas",
+    data: "2026-12-04",
+    tipo: "novidade",
+    titulo: "Oportunidades: resumo para o cliente e perguntas que faltam, com IA",
+    texto:
+      "O cartão aberto das Oportunidades ganhou o quadro Assistente IA. \"Resumo para o cliente\" transforma o que a avaliação " +
+      "indicou (os serviços com o motivo, as intervenções psicossociais por tema e o cronograma) num texto para mandar ao " +
+      "cliente; norma, só a NR-01 / Portaria MTE nº 1.419/2024, e sem multa nem prazo. \"Perguntas que faltam\" lista o que o " +
+      "orçamento precisa saber (trabalhadores, endereços, atividades de risco e o que cada serviço pede); desmarque o que não " +
+      "quiser perguntar e a IA escreve a mensagem, para e-mail ou WhatsApp. O texto abre para editar e fica no histórico do cartão.",
+    onde: "Comercial › Oportunidades › cartão aberto (abaixo do parecer da equipe)",
+    impacto: "Confira sempre o texto antes de mandar ao cliente. O limite de 40 gerações por pessoa por dia vale para todas as ações da IA.",
+    versoes: ["0.3.374"],
+  },
+  {
     id: "orcamentos-assistente-ia-textos-email",
     data: "2026-12-04",
     tipo: "novidade",
