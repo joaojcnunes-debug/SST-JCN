@@ -129,3 +129,28 @@ gestores de preço.
 - **Prompt**: endurecido depois do teste real. A IA tinha inventado "início após a assinatura e o pagamento da 1ª mensalidade"
   e "sem custos adicionais"; agora as regras proíbem condições que não estejam nos fatos e afirmações de gratuidade.
 - Testes: `lib/comercial/ia/prompts.test.ts` (7, incluindo "a precificação nunca vai para a IA") e `uso.test.ts` (2).
+
+## Como ficou: Etapa 2 (0.3.374, sem banco)
+- **Sem migration:** a v393 já aceitava as ações `resumo` e `perguntas`; o histórico do cartão usa `comercial_ia_textos.id_empresa`
+  (empresa, ou `grupo:<id>` no cartão do grupo).
+- **De onde vêm os fatos:** o cartão das Oportunidades é montado na tela (`useComercial` junta inspeção, AEP, Conciliação,
+  grupos, planos e vendas). Remontar no servidor exigiria refazer o hook. Por isso a rota segue o precedente do PDF do cartão
+  (0.3.344): recebe `dadosDoCartao` em texto, confere com `validarCartao` (campos, tipos e tamanho) e `lib/comercial/ia/cartao.ts`
+  tira o que é interno (situação, venda, quem fez ou liberou, CNPJ, contatos, notas da equipe, o que já foi vendido). O cartão
+  não tem custo nem margem.
+- **(a) Resumo para o cliente:** serviços a vender com o motivo, intervenções por tema (riscos e setores), plano e cronograma,
+  parecer técnico. Norma, só `BASE_LEGAL_PSICOSSOCIAL` (`lib/comercial/ia/base-legal.ts`: NR-01 e Portaria MTE nº 1.419/2024, sem
+  multa nem prazo), e só quando há serviço psicossocial. Na etapa 3, esse texto passa para a base de conhecimento.
+- **(b) Perguntas que faltam:** `perguntasQueFaltam` decide pelo código.
+  - Sempre: trabalhadores, endereços (unidades e distância) e atividades de maior risco (complexidade), porque o orçamento supõe
+    1 unidade, 30 km e complexidade média.
+  - Por serviço a vender: setor não informado, AET, treinamentos, máquinas (NR-12), turnos (medição), FDS (químicos),
+    questionário online ou papel (DRPS) e encontros (intervenções).
+  - A tela mostra a lista com o motivo; a vendedora desmarca o que não quiser. A rota recebe só os ids e a IA redige com as
+    perguntas exatas, numeradas.
+- **Tela:** o quadro foi para `components/comercial/QuadroIa.tsx`, comum ao orçamento (`AssistenteIa`) e ao cartão
+  (`AssistenteCartao`, abaixo do parecer da equipe).
+- **Teste real:** as perguntas saíram na ordem e sem acréscimo; o resumo do grupo citou a norma com o texto cadastrado. Ajustes
+  depois do teste: o DRPS sozinho não pergunta dos encontros (pergunta do questionário), e a AET deixou de perguntar dos turnos
+  (a medição já pergunta).
+- Testes: `cartao.test.ts` (6) e mais um em `prompts.test.ts`.
