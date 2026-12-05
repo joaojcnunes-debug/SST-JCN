@@ -50,6 +50,7 @@ import { cn } from "@/lib/utils";
 import type { ModuloPermitido } from "@/lib/supabase/types";
 import { cartaoBloqueado, telaBloqueada } from "@/lib/acesso/telas-modulo";
 import { podeGerirUsuarios } from "@/lib/usuarios/gestao-supervisor";
+import { plural, rotuloDoCard } from "@/lib/indicadores/status";
 
 type Categoria = "seguranca" | "psicossocial" | "interno";
 
@@ -1010,6 +1011,7 @@ function PresencaDirectCard() {
 }
 
 function HubCard({
+  modulo,
   href,
   title,
   description,
@@ -1019,6 +1021,7 @@ function HubCard({
   isLoadingStats,
   staticLabel,
 }: {
+  modulo?: ModuloPermitido;
   href: string;
   title: string;
   description: string;
@@ -1029,6 +1032,8 @@ function HubCard({
   staticLabel?: string;
   skipStats?: boolean;
 }) {
+  // Texto do contador por módulo (lib/indicadores/status.ts): "em rascunho", "em aberto", "NCs abertas"…
+  const rotulo = rotuloDoCard(modulo ?? "");
   return (
     <Link
       href={href}
@@ -1060,7 +1065,7 @@ function HubCard({
             <span
               className="rounded-full px-2 py-0.5 font-semibold text-white"
               style={{ backgroundColor: accent }}
-              title="Total no período"
+              title={rotulo.selo}
             >
               {stats.total}
             </span>
@@ -1070,13 +1075,16 @@ function HubCard({
                   <span className="font-semibold text-amber-700">
                     {stats.pendente}
                   </span>
-                  <span> pendente{stats.pendente !== 1 && "s"}</span>
+                  <span> {stats.pendente === 1 ? rotulo.pendente[0] : rotulo.pendente[1]}</span>
+                  {rotulo.vencido && (stats.vencido ?? 0) > 0 && (
+                    <span className="font-semibold text-red-700">
+                      {" · "}{plural(stats.vencido ?? 0, rotulo.vencido)}
+                    </span>
+                  )}
                 </>
               )}
               {stats.pendente === 0 && stats.recente > 0 && (
-                <span>
-                  {stats.recente} novo{stats.recente !== 1 && "s"} (30d)
-                </span>
+                <span>{plural(stats.recente, rotulo.recente)}</span>
               )}
               {stats.pendente === 0 && stats.recente === 0 && stats.total === 0 && (
                 <span className="italic">Nenhum registro ainda</span>

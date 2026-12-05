@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import toast from "react-hot-toast";
 import { mensagemErro } from "@/lib/errors";
@@ -9,9 +9,17 @@ import ThemeManager from "@/components/ThemeManager";
 import Comemoracao from "@/components/ui/Comemoracao";
 
 export default function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
+  const [client] = useState(() => {
+    const qc: QueryClient = new QueryClient({
+        // Contadores do Início/Módulos e "dias sem acidente": qualquer gravação bem-sucedida os marca como velhos
+        // (Indicadores, Prompt 1). Antes, criar/editar/excluir não invalidava nada e o card ficava até 5 min com
+        // o número antigo. Só marca: recarrega na hora o que está na tela, o resto quando a tela abrir.
+        mutationCache: new MutationCache({
+          onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: ["home-stats"] });
+            void qc.invalidateQueries({ queryKey: ["ultimo-acidente-afastamento"] });
+          },
+        }),
         queryCache: new QueryCache({
           onError: (error, query) => {
             // Queries best-effort (ex.: assinar URL de mídia) marcam-se com
@@ -29,8 +37,9 @@ export default function Providers({ children }: { children: ReactNode }) {
             retry: 1,
           },
         },
-      })
-  );
+      });
+    return qc;
+  });
 
   return (
     <QueryClientProvider client={client}>

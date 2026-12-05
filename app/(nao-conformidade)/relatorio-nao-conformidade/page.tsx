@@ -1,6 +1,7 @@
 "use client";
 
 import { LinhasSkeleton } from "@/components/ui/PageSkeletons";
+import { ehConcluido, STATUS_NAO_CONFORMIDADE } from "@/lib/indicadores/status";
 
 import { useMemo } from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export default function VisaoGeralNaoConformidadePage() {
   }, [empresas]);
 
   const totalFinalizados = relatorios.filter(
-    (r) => r.status === "FINALIZADO"
+    (r) => ehConcluido(STATUS_NAO_CONFORMIDADE, r.status)
   ).length;
   const totalRascunho = relatorios.length - totalFinalizados;
 

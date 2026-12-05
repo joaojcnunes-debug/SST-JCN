@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { ehConcluido, ehPendente, STATUS_AET } from "@/lib/indicadores/status";
+import { mesSP } from "@/lib/indicadores/datas";
 import Link from "next/link";
 import {
   Activity,
@@ -132,13 +134,11 @@ export default function AetDashboardPage() {
 
   const stats = useMemo(() => {
     const total = relatorios.length;
-    const rascunho = relatorios.filter((r) => r.status === "RASCUNHO").length;
-    const concluido = relatorios.filter((r) => r.status === "CONCLUIDO").length;
-    const agora = new Date();
-    const esteMes = relatorios.filter((r) => {
-      const d = new Date(r.created_at);
-      return d.getFullYear() === agora.getFullYear() && d.getMonth() === agora.getMonth();
-    }).length;
+    const rascunho = relatorios.filter((r) => ehPendente(STATUS_AET, r.status)).length;
+    const concluido = relatorios.filter((r) => ehConcluido(STATUS_AET, r.status)).length;
+    // Mês de São Paulo, pela data de elaboração (a do documento); sem ela, a de criação (Indicadores, Prompt 1).
+    const mesAtual = mesSP(new Date());
+    const esteMes = relatorios.filter((r) => mesSP(r.data_elaboracao || r.created_at) === mesAtual).length;
     return { total, rascunho, concluido, esteMes };
   }, [relatorios]);
 
@@ -153,8 +153,8 @@ export default function AetDashboardPage() {
     return counts;
   }, [relatorios]);
 
-  const rascunhos = relatorios.filter((r) => r.status === "RASCUNHO");
-  const concluidos = relatorios.filter((r) => r.status === "CONCLUIDO");
+  const rascunhos = relatorios.filter((r) => ehPendente(STATUS_AET, r.status));
+  const concluidos = relatorios.filter((r) => ehConcluido(STATUS_AET, r.status));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -207,7 +207,7 @@ export default function AetDashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wider text-white/65">Este mês</p>
             <p className="mt-1 text-3xl font-bold">{stats.esteMes}</p>
             <div className="mt-1 flex items-center gap-1 text-xs text-white/55">
-              <Users className="size-3" /> criados
+              <Users className="size-3" /> elaborados
             </div>
           </div>
         </div>

@@ -138,7 +138,7 @@ export function useIniciarLaudoErgo(tipo: TipoErgo) {
     onSuccess: (_d, args) => {
       qc.invalidateQueries({ queryKey: ["ergo-inspecao", tipo, args.idInspecao] });
       qc.invalidateQueries({ queryKey: [`${tipo}-relatorios`] });
-      qc.invalidateQueries({ queryKey: [`home-stats-${tipo}`] });
+      qc.invalidateQueries({ queryKey: ["home-stats", tipo] });
       qc.invalidateQueries({ queryKey: ["comercial-dados"] });
       toast.success(`${ROTULO_ERGO[tipo]} iniciada com os setores e cargos da inspeção e já cadastrada no módulo ${ROTULO_ERGO[tipo]}`);
     },
@@ -364,7 +364,7 @@ export function useEnviarLaudoErgoModulo(tipo: TipoErgo) {
     onSuccess: (_d, args) => {
       qc.invalidateQueries({ queryKey: ["ergo-inspecao", tipo, args.idInspecao] });
       qc.invalidateQueries({ queryKey: [`${tipo}-relatorios`] });
-      qc.invalidateQueries({ queryKey: [`home-stats-${tipo}`] });
+      qc.invalidateQueries({ queryKey: ["home-stats", tipo] });
       toast.success(`${ROTULO_ERGO[tipo]} enviada — já está disponível no módulo ${ROTULO_ERGO[tipo]}`);
     },
     onError: (e: Error) => toast.error(e.message || "Falha ao enviar para o módulo"),
@@ -385,7 +385,7 @@ export function useExcluirLaudoErgo(tipo: TipoErgo) {
     onSuccess: (_d, args) => {
       qc.invalidateQueries({ queryKey: ["ergo-inspecao", tipo, args.idInspecao] });
       qc.invalidateQueries({ queryKey: [`${tipo}-relatorios`] });
-      qc.invalidateQueries({ queryKey: [`home-stats-${tipo}`] });
+      qc.invalidateQueries({ queryKey: ["home-stats", tipo] });
       qc.invalidateQueries({ queryKey: ["comercial-dados"] });
       toast.success(`${ROTULO_ERGO[tipo]} excluída — está na Lixeira`);
     },

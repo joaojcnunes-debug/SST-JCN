@@ -1,6 +1,7 @@
 "use client";
 
 import { LinhasSkeleton } from "@/components/ui/PageSkeletons";
+import { ehConcluido, STATUS_CONFORMIDADE } from "@/lib/indicadores/status";
 
 import { useMemo } from "react";
 import Link from "next/link";
@@ -24,7 +25,7 @@ export default function VisaoGeralConformidadePage() {
   const relatorios = useMemo(() => relatoriosAll.filter((r) => inUnidade(r.id_empresa)), [relatoriosAll, inUnidade]);
   const nrs = useMemo(() => listarNRs(), []);
 
-  const totalFinalizados = relatorios.filter((r) => r.status === "FINALIZADO").length;
+  const totalFinalizados = relatorios.filter((r) => ehConcluido(STATUS_CONFORMIDADE, r.status)).length;
   const totalRascunho = relatorios.length - totalFinalizados;
 
   return (

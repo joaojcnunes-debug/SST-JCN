@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "modulos-contadores-corrigidos",
+    data: "2026-12-05",
+    tipo: "correcao",
+    titulo: "Módulos: os números dos cards agora batem com o banco",
+    texto:
+      "Os cards de Segurança do Trabalho contavam no máximo 200 registros (por isso AEP e Inspeções mostravam 200). Agora a " +
+      "contagem é feita direto no banco, respeita a unidade escolhida e atualiza logo depois de salvar, sem precisar recarregar. " +
+      "Os textos ficaram mais claros: \"em rascunho\" (Conformidade e Apreciação), \"em aberto\" (Inspeções, AEP e AET) e " +
+      "\"analisados (30d)\" em Químicos. O card de Não Conformidade passa a mostrar as NCs abertas e quantas estão vencidas, " +
+      "em vez do número de relatórios. Inspeções não contam mais as renovações de documento, como já acontecia no painel.",
+    onde: "Módulos › Segurança do Trabalho (e Início)",
+    impacto: "Os números podem mudar em relação ao que aparecia antes: agora são os totais reais. Uma apreciação só sai de \"em rascunho\" pelo botão Finalizar; assinar o laudo não finaliza.",
+    versoes: ["0.3.376"],
+  },
+  {
     id: "comercial-assistente-ia-duvida-prospeccao",
     data: "2026-12-05",
     tipo: "novidade",
