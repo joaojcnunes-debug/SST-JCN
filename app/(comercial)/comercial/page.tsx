@@ -45,6 +45,7 @@ import { buscar } from "@/lib/busca/texto";
 import { useGruposEmpresas } from "@/lib/hooks/useGruposEmpresas";
 import { cn, fmtData, formatCNPJ } from "@/lib/utils";
 import AssistenteCartao from "@/components/comercial/AssistenteCartao";
+import ProspectarCnpj from "@/components/comercial/ProspectarCnpj";
 
 const selectCls =
   "w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/20";
@@ -101,6 +102,8 @@ export default function ComercialPage() {
   const unidadeDe = (id: string | null) => (id && nomeUnidade.get(id)) || "";
 
   const [busca, setBusca] = useState("");
+  // 0.3.375 (Fase 5, etapa 3): o painel de prospecção pelo CNPJ (empresa que ainda não é cliente).
+  const [prospectando, setProspectando] = useState(false);
   const { nomeGrupoDe } = useGruposEmpresas();
   const [produto, setProduto] = useState<"" | Produto>("");
   // "vender" = aberta + revisão recomendada (o padrão da tela).
@@ -194,6 +197,13 @@ export default function ComercialPage() {
           <BotaoCadastroEmpresa />
           <button
             type="button"
+            onClick={() => setProspectando((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50"
+          >
+            <Building2 className="size-4" /> Prospectar pelo CNPJ
+          </button>
+          <button
+            type="button"
             disabled={filtradas.length === 0}
             onClick={() => baixarCsv(linhasCsv(filtradas, unidadeDe))}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
@@ -202,6 +212,8 @@ export default function ComercialPage() {
           </button>
         </div>
       </div>
+
+      {prospectando && <ProspectarCnpj onFechar={() => setProspectando(false)} />}
 
       {/* Contadores */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

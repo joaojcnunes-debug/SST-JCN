@@ -5,9 +5,10 @@
 // para ela). O texto abre editável; copiar ou usar nas observações grava o texto final no histórico. O PDF não muda: só as
 // Observações (que já saem no documento) recebem o texto, e só no rascunho.
 // 0.3.374: o quadro passou para components/comercial/QuadroIa.tsx (o mesmo do cartão das Oportunidades).
+// 0.3.375: "Dúvida do cliente", respondida só com a base de conhecimento dos gestores e o orçamento salvo.
 
 import toast from "react-hot-toast";
-import { Mail, MailQuestion, NotebookPen } from "lucide-react";
+import { Mail, MailQuestion, MessageCircleQuestion, NotebookPen } from "lucide-react";
 import QuadroIa, { type BotaoIa } from "@/components/comercial/QuadroIa";
 import type { Orcamento } from "@/lib/orcamentos/modelo";
 
@@ -15,6 +16,7 @@ const BOTOES: BotaoIa[] = [
   { acao: "textos", rotulo: "Gerar textos", icone: NotebookPen },
   { acao: "email", rotulo: "E-mail de envio", icone: Mail },
   { acao: "followup", rotulo: "Follow-up", icone: MailQuestion },
+  { acao: "duvida", rotulo: "Dúvida do cliente", icone: MessageCircleQuestion },
 ];
 
 export default function AssistenteIa({ o, onUsarObservacoes }: { o: Orcamento; onUsarObservacoes?: (texto: string) => void }) {

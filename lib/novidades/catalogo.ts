@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-assistente-ia-duvida-prospeccao",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Comercial: IA responde dúvidas do cliente e prospecta pelo CNPJ",
+    texto:
+      "\"Dúvida do cliente\" (no orçamento e no cartão das Oportunidades): cole a pergunta do cliente e a IA escreve a resposta " +
+      "usando só a base de conhecimento dos gestores de preço e o que está no orçamento ou no cartão. O que não estiver lá, ela " +
+      "diz que vai confirmar com a equipe técnica. \"Prospectar pelo CNPJ\" (nas Oportunidades): para uma empresa que ainda não " +
+      "é cliente, a consulta traz a atividade e o grau de risco da NR-04 e mostra os serviços que as regras indicam; depois a IA " +
+      "escreve o primeiro contato. Os gestores de preço cadastram a base e as regras em Orçamentos › Assistente IA.",
+    onde: "Comercial › Orçamentos e Oportunidades (quadro Assistente IA e botão Prospectar pelo CNPJ); Orçamentos › Assistente IA (gestor de preços)",
+    impacto: "A base de conhecimento começa desligada: a dúvida do cliente só funciona depois que os gestores revisarem e ligarem os assuntos. Confira sempre o texto antes de mandar.",
+    versoes: ["0.3.375"],
+  },
+  {
     id: "oportunidades-assistente-ia-resumo-perguntas",
     data: "2026-12-04",
     tipo: "novidade",

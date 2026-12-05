@@ -6,10 +6,11 @@
 // - "Perguntas que faltam": o código decide o que falta para precificar (lib/comercial/ia/cartao.ts); a vendedora desmarca o
 //   que não quiser perguntar e a IA só redige a mensagem.
 // O cartão vai em texto (`dadosDoCartao`, o mesmo do PDF do cartão); a rota tira o que é interno. Histórico por empresa/grupo.
+// 0.3.375 (etapa 3): "Dúvida do cliente", respondida só com a base de conhecimento dos gestores e os fatos do cartão.
 
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { ListChecks, MessageSquareText } from "lucide-react";
+import { ListChecks, MessageCircleQuestion, MessageSquareText } from "lucide-react";
 import QuadroIa, { type BotaoIa } from "./QuadroIa";
 import { dadosDoCartao, type OrganizarPor } from "@/lib/comercial/exportar-cartao";
 import { perguntasQueFaltam } from "@/lib/comercial/ia/cartao";
@@ -18,6 +19,7 @@ import type { EmpresaComercial } from "@/lib/comercial/oportunidades";
 const BOTOES: BotaoIa[] = [
   { acao: "resumo", rotulo: "Resumo para o cliente", icone: MessageSquareText },
   { acao: "perguntas", rotulo: "Perguntas que faltam", icone: ListChecks },
+  { acao: "duvida", rotulo: "Dúvida do cliente", icone: MessageCircleQuestion },
 ];
 
 export default function AssistenteCartao({ c, unidade, por }: { c: EmpresaComercial; unidade: string; por: OrganizarPor }) {

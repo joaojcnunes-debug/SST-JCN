@@ -196,6 +196,7 @@ function NavItemView({
       !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/custos")) &&
       !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/porte")) &&
       !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/painel")) &&
+      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/assistente-ia")) &&
       // /inspecoes/minhas tem item próprio no menu do Painel.
       !(href === "/inspecoes" && pathname.startsWith("/inspecoes/minhas"))) ||
     (href === "/inspecoes" &&
