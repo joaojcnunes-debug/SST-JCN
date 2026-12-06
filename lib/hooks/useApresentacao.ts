@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAssociacoesEmpresas, useContasDoPainel, useInspecoesConcluidas, useReaberturas, useTecnicosDeCampo } from "@/lib/hooks/useDashboardFontes";
 import { useCicloDocumentos } from "@/lib/hooks/useCicloDocumentos";
+import { useAcoes } from "@/lib/hooks/useAcoes";
 import { useDocumentosConcluidos } from "@/lib/hooks/useDocumentosConcluidos";
 import { useTempoDocumentos } from "@/lib/hooks/useDocumentoSessoes";
 import { useTempoCampo } from "@/lib/hooks/useCampoSessoes";
@@ -17,6 +18,7 @@ import { mesAbsSP } from "@/lib/dashboard/mes";
 import { contarSaude } from "@/lib/visao-geral/saude";
 import type { EntradaResumo } from "@/lib/apresentacao/resumo";
 import type { EntradaSecoes } from "@/lib/apresentacao/secoes";
+import type { EntradaE3 } from "@/lib/apresentacao/secoesE3";
 import { MAX_MESES } from "@/lib/apresentacao/periodo";
 
 /** Histórico de sessões carregado: o maior período (24 meses) + o mesmo período do ano anterior. */
@@ -43,11 +45,13 @@ export function useApresentacao(unidade: string) {
   // E2: reabertas (Campo) e ciclo do documento (Tempo). Não seguram a página: as seções mostram "carregando".
   const reab = useReaberturas("inspecao");
   const ciclo = useCicloDocumentos();
+  // E3: ações 5W2H (status e prioridade), a mesma consulta da lista de Ações.
+  const listaAcoes = useAcoes();
 
   const consultas = [insp, tec, contas, docs, assoc, tempoDoc, tempoCampo, painel, mapaUnidade, laudos, acoes, acidente];
   const carregando = consultas.some((q) => q.isLoading) || (!!unidade && !mapaUnidade.data);
   const erro = consultas.find((q) => q.error)?.error ?? null;
-  const atualizando = consultas.some((q) => q.isFetching) || reab.isFetching || ciclo.isFetching;
+  const atualizando = consultas.some((q) => q.isFetching) || reab.isFetching || ciclo.isFetching || listaAcoes.isFetching;
   const atualizadoEm = Math.max(...consultas.map((q) => q.dataUpdatedAt || 0));
 
   const dados = useMemo(() => {
@@ -64,7 +68,8 @@ export function useApresentacao(unidade: string) {
     const listaContas = contas.data ?? [];
     const docsAssocU = assoc.data ? assoc.data.docs.filter((d) => naUnidade(d.id_empresa)) : [];
     const entrada: Omit<EntradaResumo, "faixa" | "comparar" | "colaborador" | "mesAtual" | "hoje" | "agora"> &
-      Omit<EntradaSecoes, "faixa" | "colaborador" | "agora" | "inspecoes" | "opcoes" | "documentos" | "eventosAssociacao" | "sessoesDocumento" | "sessoesCampo" | "painel"> = {
+      Omit<EntradaSecoes, "faixa" | "colaborador" | "agora" | "inspecoes" | "opcoes" | "documentos" | "eventosAssociacao" | "sessoesDocumento" | "sessoesCampo" | "painel"> &
+      Pick<EntradaE3, "acoes" | "laudos"> = {
       inspecoes: (insp.data ?? []).filter((r) => naUnidade(r.id_empresa)),
       opcoes: { tecnicosDeCampo: tec.data ?? new Map(), cadastro: listaContas.map((c) => c.nome), contas: listaContas },
       documentos: (docs.data ?? []).filter((r) => naUnidade(r.id_empresa)),
@@ -80,9 +85,12 @@ export function useApresentacao(unidade: string) {
       associacoesDoc: assoc.data?.assoc ?? [],
       reaberturas: reab.data ?? null,
       ciclo: ciclo.data ? ciclo.data.filter((c) => naUnidade(c.id_empresa)) : null,
+      acoes: listaAcoes.data ? listaAcoes.data.filter((a) => naUnidade(a.id_empresa)) : null,
+      // Saúde e radar: toda a carteira, como a tela Início.
+      laudos: laudos.data ?? null,
     };
     return entrada;
-  }, [carregando, unidade, mapaUnidade.data, tempoDoc.data, painel.data, contas.data, assoc.data, insp.data, tec.data, docs.data, tempoCampo.data, laudos.data, acoes.data, acidente.data, reab.data, ciclo.data]);
+  }, [carregando, unidade, mapaUnidade.data, tempoDoc.data, painel.data, contas.data, assoc.data, insp.data, tec.data, docs.data, tempoCampo.data, laudos.data, acoes.data, acidente.data, reab.data, ciclo.data, listaAcoes.data]);
 
   /** Nomes para o filtro de colaborador: contas ativas do painel (as mesmas que o dashboard usa para os nomes). */
   const colaboradores = useMemo(
@@ -91,7 +99,7 @@ export function useApresentacao(unidade: string) {
   );
 
   function atualizar() {
-    for (const q of [...consultas, reab]) void q.refetch();
+    for (const q of [...consultas, reab, listaAcoes]) void q.refetch();
     void qc.invalidateQueries({ queryKey: ["home-stats"] });
   }
 

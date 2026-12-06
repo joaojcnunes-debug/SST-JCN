@@ -41,6 +41,23 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "apresentacao-indicadores-e3",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Apresentação de Indicadores: Pendências, Atrasos e Evolução",
+    texto:
+      "Mais três seções na Apresentação. Pendências (hoje): campo aberto, parado há mais de 30 dias, documento não iniciado, " +
+      "em elaboração e críticas/urgentes, há quanto tempo cada item está aberto, quem está com mais pendências (10 primeiros " +
+      "e Outros), os pendentes por ferramenta e o Plano de Ação 5W2H por status e prioridade. Atrasos e vencimentos: % dos " +
+      "documentos entregues no prazo (só os que têm prazo, com a cobertura), itens vencidos por ferramenta e por pessoa, " +
+      "atraso médio, a validade dos documentos dos clientes igual à tela Início (os sem validade à parte) e o radar de " +
+      "vencimentos. Evolução: 12 meses de inspeções, documentos, associados e horas, com média móvel de 3 meses, melhor mês " +
+      "e o total do período comparado.",
+    onde: "Indicadores › Apresentação",
+    impacto: "Só leitura; nada muda nas telas de origem. O Pulso mês a mês chega com a gravação mensal (próxima etapa).",
+    versoes: ["0.3.381"],
+  },
+  {
     id: "apresentacao-indicadores-e2",
     data: "2026-12-05",
     tipo: "novidade",
