@@ -68,6 +68,8 @@ export interface LinhaCiclo extends DocumentoConcluido {
   primeira_conclusao_em: string | null;
   /** v309: quando a elaboração começou de verdade (botão ou 1ª edição). Antes disso: nulo. */
   elaboracao_iniciada_em: string | null;
+  /** E3: prazo do documento (manual e opcional), para o % no prazo. */
+  prazo?: string | null;
 }
 
 export interface EntradaSecoes {

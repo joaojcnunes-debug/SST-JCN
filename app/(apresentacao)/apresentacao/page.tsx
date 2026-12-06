@@ -7,6 +7,7 @@ import BarraApresentacao from "@/components/apresentacao/BarraApresentacao";
 import KpiGrande from "@/components/apresentacao/KpiGrande";
 import TabelaProducao from "@/components/apresentacao/TabelaProducao";
 import { ConteudoCampo, ConteudoEscritorio, ConteudoTempo } from "@/components/apresentacao/SecoesE2";
+import { ConteudoAtrasos, ConteudoEvolucao, ConteudoPendencias } from "@/components/apresentacao/SecoesE3";
 import Secao from "@/components/apresentacao/Secao";
 import { DashboardSkeleton } from "@/components/ui/PageSkeletons";
 import { useApresentacao } from "@/lib/hooks/useApresentacao";
@@ -30,6 +31,7 @@ import {
 import { inspecoesParaProducao, montarResumo } from "@/lib/apresentacao/resumo";
 import { faixaParaDatas, linhasProducao } from "@/lib/apresentacao/producao";
 import { montarCampo, montarEscritorio, montarTempo, type EntradaSecoes } from "@/lib/apresentacao/secoes";
+import { montarAtrasos, montarEvolucao, montarPendencias, type EntradaE3 } from "@/lib/apresentacao/secoesE3";
 import { cn, fmtData } from "@/lib/utils";
 
 const SECOES = [
@@ -39,10 +41,13 @@ const SECOES = [
   { id: "campo", rotulo: "Produção de campo" },
   { id: "escritorio", rotulo: "Produção do escritório" },
   { id: "tempo", rotulo: "Tempo nas atividades" },
+  { id: "pendencias", rotulo: "Pendências" },
+  { id: "atrasos", rotulo: "Atrasos e vencimentos" },
+  { id: "evolucao", rotulo: "Evolução" },
 ] as const;
 
 /**
- * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta; E2: campo, escritório e tempo). Página isolada, só leitura, sem links para outras rotas.
+ * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta; E2: campo, escritório e tempo; E3: pendências, atrasos e evolução). Página isolada, só leitura, sem links para outras rotas.
  * Filtros na URL; modo apresentação = tela cheia, ← → passam as seções, Esc sai.
  */
 export default function ApresentacaoPage() {
@@ -104,6 +109,13 @@ export default function ApresentacaoPage() {
     const ent: EntradaSecoes = { ...ap.dados, faixa: filtros, colaborador: filtros.colaborador, agora: Date.now() };
     return { campo: montarCampo(ent), escritorio: montarEscritorio(ent), tempo: montarTempo(ent) };
   }, [filtros, ap.dados]);
+
+  // E3: Pendências, Atrasos e Evolução (ver lib/apresentacao/secoesE3).
+  const e3 = useMemo(() => {
+    if (!filtros || !ap.dados) return null;
+    const ent: EntradaE3 = { ...ap.dados, faixa: filtros, comparar: filtros.comparar, colaborador: filtros.colaborador, hoje, mesAtual, agora: Date.now(), ferramentas: ferramentas?.atual ?? null };
+    return { pendencias: montarPendencias(ent), atrasos: montarAtrasos(ent), evolucao: montarEvolucao(ent) };
+  }, [filtros, ap.dados, ferramentas, hoje, mesAtual]);
 
   const estimadas = useMemo(() => {
     if (!filtros || !ap.dados) return 0;
@@ -179,7 +191,7 @@ export default function ApresentacaoPage() {
     );
     secoes.forEach((s) => obs.observe(s));
     return () => obs.disconnect();
-  }, [resumo, e2, producao]);
+  }, [resumo, e2, e3, producao]);
 
   if (!filtros) return <DashboardSkeleton />;
 
@@ -304,6 +316,21 @@ export default function ApresentacaoPage() {
       {/* 6 · Tempo nas atividades */}
       <Secao id="tempo" titulo="Tempo nas atividades" leitura={`Horas apontadas, quanto leva cada documento e inspeção, e onde o documento espera (${rotuloFaixa(filtros)}).`}>
         {e2 ? <ConteudoTempo d={e2.tempo} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 7 · Pendências */}
+      <Secao id="pendencias" titulo="Pendências" leitura="O que está aberto hoje: no campo, no escritório, por pessoa, por ferramenta e no Plano de Ação.">
+        {e3 ? <ConteudoPendencias d={e3.pendencias} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 8 · Atrasos e vencimentos */}
+      <Secao id="atrasos" titulo="Atrasos e vencimentos" leitura={`Entregas no prazo em ${rotuloFaixa(filtros)}, o que está vencido hoje e a validade dos documentos dos clientes.`}>
+        {e3 ? <ConteudoAtrasos d={e3.atrasos} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 9 · Evolução */}
+      <Secao id="evolucao" titulo="Evolução" leitura={`Os últimos 12 meses, com a média móvel de 3 meses${rotuloComp ? ` e o total do período comparado com ${rotuloComp}` : ""}.`}>
+        {e3 ? <ConteudoEvolucao d={e3.evolucao} rotuloComp={rotuloComp} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* Bolinhas: seção atual (botões, não links — a página não sai para outra rota). */}

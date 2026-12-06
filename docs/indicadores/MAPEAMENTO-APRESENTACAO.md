@@ -41,6 +41,13 @@ Código puro em `lib/apresentacao/secoes.ts` (`montarCampo`, `montarEscritorio`,
 - Ciclo: fila = início da elaboração − 1ª conclusão do campo; elaboração = 1ª conclusão do documento − início. Sem início registrado: entra só no total. Etapa "envio": sem dados (mesmo evento da conclusão).
 - Aguardando cliente: `resumirSessoes(...).aguardandoClienteMs` dos documentos entregues no período, média só dos que esperaram.
 
+### Etapa 3 (0.3.381): seções 7, 8 e 9 implementadas
+
+Código puro em `lib/apresentacao/secoesE3.ts` (`montarPendencias`, `montarAtrasos`, `montarEvolucao`), testes em `secoesE3.test.ts`. Sem banco; `useCicloDocumentos` passou a trazer `prazo`, e a página usa `useAcoes` (lista de Ações) e os laudos de `useLaudosValidade`.
+- Pendências: `itensAbertos` aplica as categorias da `situacaoPorColaborador` uma vez por inspeção (time) ou só as do colaborador; faixas por `dias_espera`; por módulo = `indicadores_seguranca.hoje.modulos`; 5W2H por `STATUS_ACAO_5W2H` / `noRecorte`.
+- Atrasos: % no prazo = dia (SP) da 1ª conclusão do documento ≤ `prazo`, só com prazo, cobertura sempre visível; vencidos hoje = inspeções (Situação por colaborador) + NC e Ações (`atrasados` da função); saúde = `contarSaude`; radar = `derivarVencimentos`. Gestão fora (opcional).
+- Evolução: 24 meses calculados (12 + ano anterior); ano anterior só a partir da 1ª conclusão registrada; MM3 tracejada; Pulso mês a mês = sem dados até o snapshot (E4).
+
 ### Produção de campo (3 → 4 na numeração final)
 
 - Técnico: `tecnicosCreditados`. Ordem: técnicos travados na 1ª conclusão, depois a aba Responsáveis, depois quem abriu (marcado "sem registro"). Visita em dupla conta para os dois. **OK.**
