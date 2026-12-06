@@ -41,6 +41,22 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "apresentacao-indicadores-e2",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Apresentação de Indicadores: Campo, Escritório e Tempo",
+    texto:
+      "Três seções novas na Apresentação. Produção de campo: quem mais foi a campo (visitas novas e cópias/revisões), os " +
+      "últimos 12 meses com o melhor mês, a tabela por técnico (horas de campo, horas por inspeção, deslocamento e sessões) e " +
+      "as inspeções reabertas. Produção do escritório: o que entrou (associados) e o que saiu (concluídos e enviados) mês a " +
+      "mês, quem mais entregou e os documentos por situação de hoje. Tempo nas atividades: horas de documentos e de campo por " +
+      "mês, horas por documento e por inspeção (média e mediana), o ciclo do documento em etapas (espera até começar × " +
+      "elaboração), a média por complexidade e o \"aguardando cliente\" à parte. Os números são os mesmos do Dashboard.",
+    onde: "Indicadores › Apresentação",
+    impacto: "Só leitura; nada muda nas telas de origem.",
+    versoes: ["0.3.380"],
+  },
+  {
     id: "apresentacao-indicadores-e1",
     data: "2026-12-05",
     tipo: "novidade",

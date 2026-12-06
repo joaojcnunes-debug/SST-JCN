@@ -31,6 +31,16 @@ Uma linha por card (Segurança: Inspeções, RC, RNC, Apreciação, Químicos, A
 - Card sem acesso: "sem acesso". Com colaborador, Químicos, EPI e Sinalização: "sem dados por colaborador" (não têm responsável).
 - Filtro de responsável no banco (v398): comparação sem acento e sem caixa (`ind_norm`); Inspeções olha `responsavel`, `tecnicos_campo` e `elaboracao_responsavel`.
 
+### Etapa 2 (0.3.380): seções 4, 5 e 6 implementadas
+
+Código puro em `lib/apresentacao/secoes.ts` (`montarCampo`, `montarEscritorio`, `montarTempo`), testes em `secoes.test.ts`. Consulta nova só de leitura: `useCicloDocumentos` (inspecoes com documento concluído: `primeira_conclusao_em`, `elaboracao_iniciada_em`, `primeira_elaboracao_em`). Decisões:
+- Horas por técnico: sessões de campo **iniciadas** no período (régua de `horasPorMes`), agregadas por `campoPorPessoa`.
+- Reabertas: `dashboard_reaberturas('inspecao')` com `reaberta_em` no período, das inspeções creditadas (unidade/colaborador).
+- Por tipo de documento: não repetido; está na seção 3 (Produção por ferramenta).
+- Rosca de situação: sempre da equipe toda (não há versão por pessoa).
+- Ciclo: fila = início da elaboração − 1ª conclusão do campo; elaboração = 1ª conclusão do documento − início. Sem início registrado: entra só no total. Etapa "envio": sem dados (mesmo evento da conclusão).
+- Aguardando cliente: `resumirSessoes(...).aguardandoClienteMs` dos documentos entregues no período, média só dos que esperaram.
+
 ### Produção de campo (3 → 4 na numeração final)
 
 - Técnico: `tecnicosCreditados`. Ordem: técnicos travados na 1ª conclusão, depois a aba Responsáveis, depois quem abriu (marcado "sem registro"). Visita em dupla conta para os dois. **OK.**
