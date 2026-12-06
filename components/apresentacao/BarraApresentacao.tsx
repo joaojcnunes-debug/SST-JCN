@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { CalendarRange, Expand, FileDown, MapPin, RefreshCw, UserRound } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { CalendarRange, Expand, MapPin, RefreshCw, UserRound } from "lucide-react";
 import SelectBusca, { type OpcaoSelectBusca } from "@/components/ui/SelectBusca";
 import {
   faixaDoPreset,
@@ -31,6 +31,7 @@ export default function BarraApresentacao({
   atualizando,
   onAtualizar,
   onApresentar,
+  botaoPdf,
 }: {
   filtros: FiltrosApresentacao;
   onChange: (f: FiltrosApresentacao) => void;
@@ -41,6 +42,8 @@ export default function BarraApresentacao({
   atualizando: boolean;
   onAtualizar: () => void;
   onApresentar: () => void;
+  /** E4b: o botão "Exportar PDF" (BotaoGerarPdf, o mesmo dos outros PDFs do sistema). */
+  botaoPdf?: ReactNode;
 }) {
   const opcoesColab = useMemo<OpcaoSelectBusca[]>(
     () => [{ value: "", label: "Todos os colaboradores", fixa: true }, ...colaboradores.map((n) => ({ value: n, label: n }))],
@@ -92,14 +95,7 @@ export default function BarraApresentacao({
         >
           <Expand className="size-3.5" /> Modo apresentação
         </button>
-        <button
-          type="button"
-          disabled
-          className="flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-400"
-          title="Chega na etapa 4, com todas as seções"
-        >
-          <FileDown className="size-3.5" /> Exportar PDF
-        </button>
+        {botaoPdf}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">

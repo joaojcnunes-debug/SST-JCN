@@ -23,6 +23,9 @@ interface Props {
   /** false: gera o PDF mas não oferece "Assinar PDF A1" (ex.: um recorte da
    *  página, que não pode ocupar o lugar do documento assinado). */
   assinavel?: boolean;
+  /** Opcional: prepara a página antes da captura (ex.: Apresentação de Indicadores ajusta a largura ao A4 paisagem
+   *  para os gráficos se redesenharem) e devolve a função que desfaz. Sem ele, nada muda. */
+  antesDeGerar?: () => Promise<() => void>;
 }
 
 export default function BotaoGerarPdf({
@@ -36,6 +39,7 @@ export default function BotaoGerarPdf({
   registrarPdf,
   apiPdfUrl,
   assinavel = true,
+  antesDeGerar,
 }: Props) {
   const [gerando, setGerando] = useState(false);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
@@ -45,7 +49,9 @@ export default function BotaoGerarPdf({
   async function handleGerar() {
     setGerando(true);
     setBuffer(null);
+    let desfazer: (() => void) | null = null;
     try {
+      if (antesDeGerar && !apiPdfUrl) desfazer = await antesDeGerar();
       // Template Puppeteer server-side (vetorial, idêntico ao assinado).
       const ab = apiPdfUrl
         ? await fetch(apiPdfUrl).then(async (res) => {
@@ -93,6 +99,7 @@ export default function BotaoGerarPdf({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao gerar PDF");
     } finally {
+      desfazer?.();
       setGerando(false);
     }
   }
