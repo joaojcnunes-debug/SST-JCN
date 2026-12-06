@@ -12,6 +12,7 @@ import { useVencimentos } from "@/lib/hooks/useVencimentos";
 import { useUltimoAcidenteAfastamento } from "@/lib/hooks/useUltimoAcidenteAfastamento";
 import { useAcoesPulso } from "@/lib/hooks/useAcoesPulso";
 import { calcularPulso, contarAcoes } from "@/lib/visao-geral/pulso";
+import { contarSaude } from "@/lib/visao-geral/saude";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import { useLaudosValidade } from "@/lib/hooks/useLaudosValidade";
 import { useInspecoesStatus } from "@/lib/hooks/useInspecoesStatus";
@@ -47,21 +48,10 @@ export default function VisaoGeralPage() {
   // Saúde dos documentos (anel): total + composição por status de validade.
   // Enquanto carrega devolve undefined: a Visão geral ESCONDE o anel nesse caso,
   // e desenhar "0 documentos" seria afirmar algo que ainda não se sabe.
+  // Conta em lib/visao-geral/saude.ts (a Apresentação de Indicadores usa a mesma).
   const saude = useMemo(() => {
     if (laudosLoading) return undefined;
-    const s = { total: laudosVal.length, emDia: 0, vencendo: 0, vencido: 0, semValidade: 0 };
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    for (const l of laudosVal) {
-      if (!l.data_validade) { s.semValidade++; continue; }
-      const dias = Math.round(
-        (new Date(l.data_validade + "T00:00:00").getTime() - hoje.getTime()) / 86_400_000,
-      );
-      if (dias < 0) s.vencido++;
-      else if (dias <= 60) s.vencendo++;
-      else s.emDia++;
-    }
-    return s;
+    return contarSaude(laudosVal, new Date());
   }, [laudosVal, laudosLoading]);
 
   // Pulso de segurança (Etapa 4): documentos válidos (70%) + ações 5W2H no prazo (30%).

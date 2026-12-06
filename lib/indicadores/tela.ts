@@ -103,6 +103,9 @@ export const MODULOS_TABELA: readonly ModuloTabela[] = [
   { chave: "apreciacao_maquinas", rotulo: "Apreciação de Máquinas", modulo: "apreciacao_maquinas", href: "/apreciacao-maquinas" },
   { chave: "investigacao_acidente", rotulo: "Investigação de Acidente", modulo: "investigacao_acidente", href: "/investigacao-acidente" },
   { chave: "acoes_5w2h", rotulo: "Ações 5W2H", modulo: "painel", href: "/acoes" },
+  // v398: cards de Psicossocial
+  { chave: "drps", rotulo: "DRPS", modulo: "psicossocial", href: "/psicossocial" },
+  { chave: "qps", rotulo: "Questionários Psicossociais", modulo: "questionarios_psicossociais", href: "/questionarios-psicossociais" },
 ];
 
 export interface LinhaSituacao extends ModuloTabela {

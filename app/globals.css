@@ -7,6 +7,8 @@
    estáticas; só superfícies/texto/borda trocam de valor.
    ════════════════════════════════════════════════════════════════════ */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Apresentação de Indicadores (0.3.379): no modo apresentação (tela cheia) números e textos crescem para leitura a 3 m. */
+@custom-variant apresentando (&:where(.apresentando, .apresentando *));
 
 @theme {
   /* Marca JCN (azul). Os antigos "verde-*" viraram "marca-*" (Etapa 0 do plano-skin-viva). */

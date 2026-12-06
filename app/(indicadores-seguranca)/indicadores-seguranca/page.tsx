@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, BarChart3, Info } from "lucide-react";
+import { AlertTriangle, BarChart3, Info, Presentation } from "lucide-react";
 import { useUnidadeAtiva } from "@/lib/store";
 import { useIndicadoresSeguranca } from "@/lib/hooks/useIndicadoresSeguranca";
 import { escreverFiltrosTela, kpis, lerFiltrosTela, linhasSituacao, periodoVazio, type FiltrosTela } from "@/lib/indicadores/tela";
@@ -45,7 +45,7 @@ function Conteudo() {
   const linhas = useMemo(() => (data ? linhasSituacao(data) : []), [data]);
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
@@ -61,6 +61,15 @@ function Conteudo() {
             )}
           </p>
         </div>
+        {/* A Apresentação (0.3.379) é uma página isolada: abre em nova aba. */}
+        <a
+          href="/apresentacao"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-marca-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
+        >
+          <Presentation className="size-3.5" /> Apresentação
+        </a>
       </div>
 
       <BarraFiltros filtros={filtros} onChange={mudar} onAtualizar={() => refetch()} atualizando={isFetching} />

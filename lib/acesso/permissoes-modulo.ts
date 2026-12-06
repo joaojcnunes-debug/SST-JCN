@@ -203,6 +203,7 @@ export const MODULO_DA_ROTA: Readonly<Record<string, ModuloPermitido | readonly 
   frota: "frota",
   "gestao-gerencial": "gestao_gerencial",
   "indicadores-seguranca": "indicadores_seguranca",
+  apresentacao: "indicadores_seguranca",
   "investigacao-acidente": "investigacao_acidente",
   "relatorio-nao-conformidade": "nao_conformidade",
   psicossocial: "psicossocial",

@@ -41,6 +41,27 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "apresentacao-indicadores-e1",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Apresentação de Indicadores: a página para a reunião com a gerência e a diretoria",
+    texto:
+      "Nova página só de apresentação, aberta pelo botão Apresentação da tela Indicadores (em nova aba). Começa com a capa " +
+      "e o Resumo executivo: inspeções concluídas, visitas novas, documentos concluídos e enviados, documentos associados, " +
+      "horas de campo e em documentos (com a variação contra o período de comparação e o mini-gráfico de 6 meses), e de hoje " +
+      "as pendências, o prazo vencido, o Pulso de Segurança e os dias sem acidente com afastamento. Os números são os mesmos " +
+      "do Dashboard e do Início (mesmas contas). Pendências e documentos concluídos somam todas as ferramentas (os 9 cards " +
+      "de Segurança e os 3 de Psicossocial), e a seção Produção por ferramenta mostra cada card: concluídos no período com a " +
+      "variação, pendentes e atrasados de hoje. Filtros de período, comparação, unidade e colaborador vão no endereço; o " +
+      "Modo apresentação abre em tela cheia e as setas ← → passam as seções (Esc sai). As demais seções e o PDF chegam nas " +
+      "próximas versões.",
+    onde: "Indicadores › Apresentação",
+    impacto:
+      "Mesmo acesso da tela Indicadores (módulo Indicadores de Segurança do Trabalho); card que a pessoa não tem aparece como \"sem acesso\". " +
+      "A página não tem link para outras telas. A tabela da tela Indicadores ganhou as linhas DRPS e Questionários Psicossociais.",
+    versoes: ["0.3.379"],
+  },
+  {
     id: "indicadores-seguranca-card-tela",
     data: "2026-12-05",
     tipo: "novidade",

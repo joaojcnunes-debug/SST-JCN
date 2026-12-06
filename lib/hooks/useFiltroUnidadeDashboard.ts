@@ -26,14 +26,9 @@ const useEscolha = create<{ id: string | null; set: (id: string) => void }>()((s
   set: (id) => set({ id }),
 }));
 
-export function useFiltroUnidadeDashboard() {
-  const ativa = useUnidadeAtiva((s) => s.id);
-  const escolha = useEscolha((s) => s.id);
-  const setIdUnidade = useEscolha((s) => s.set);
-  const idUnidade = escolha ?? ativa ?? "";
-  const { data: unidades = [] } = useUnidades();
-
-  const { data: unidadeDaEmpresa } = useQuery<Map<string, string | null>>({
+/** empresa → unidade (a mesma consulta e chave do Dashboard; a Apresentação de Indicadores também usa, 0.3.379). */
+export function useUnidadeDaEmpresa() {
+  return useQuery<Map<string, string | null>>({
     queryKey: ["dashboard-empresa-unidade"],
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -44,6 +39,16 @@ export function useFiltroUnidadeDashboard() {
       return new Map(linhas.map((e) => [e.id_empresa, e.id_unidade]));
     },
   });
+}
+
+export function useFiltroUnidadeDashboard() {
+  const ativa = useUnidadeAtiva((s) => s.id);
+  const escolha = useEscolha((s) => s.id);
+  const setIdUnidade = useEscolha((s) => s.set);
+  const idUnidade = escolha ?? ativa ?? "";
+  const { data: unidades = [] } = useUnidades();
+
+  const { data: unidadeDaEmpresa } = useUnidadeDaEmpresa();
 
   const naUnidade = useMemo(
     () => (idEmpresa: string | null | undefined): boolean =>
