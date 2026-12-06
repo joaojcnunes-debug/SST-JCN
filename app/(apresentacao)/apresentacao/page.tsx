@@ -6,6 +6,7 @@ import { AlertTriangle, Info } from "lucide-react";
 import BarraApresentacao from "@/components/apresentacao/BarraApresentacao";
 import KpiGrande from "@/components/apresentacao/KpiGrande";
 import TabelaProducao from "@/components/apresentacao/TabelaProducao";
+import { ConteudoCampo, ConteudoEscritorio, ConteudoTempo } from "@/components/apresentacao/SecoesE2";
 import Secao from "@/components/apresentacao/Secao";
 import { DashboardSkeleton } from "@/components/ui/PageSkeletons";
 import { useApresentacao } from "@/lib/hooks/useApresentacao";
@@ -28,16 +29,20 @@ import {
 } from "@/lib/apresentacao/periodo";
 import { inspecoesParaProducao, montarResumo } from "@/lib/apresentacao/resumo";
 import { faixaParaDatas, linhasProducao } from "@/lib/apresentacao/producao";
+import { montarCampo, montarEscritorio, montarTempo, type EntradaSecoes } from "@/lib/apresentacao/secoes";
 import { cn, fmtData } from "@/lib/utils";
 
 const SECOES = [
   { id: "capa", rotulo: "Capa" },
   { id: "resumo", rotulo: "Resumo executivo" },
   { id: "producao", rotulo: "Produção por ferramenta" },
+  { id: "campo", rotulo: "Produção de campo" },
+  { id: "escritorio", rotulo: "Produção do escritório" },
+  { id: "tempo", rotulo: "Tempo nas atividades" },
 ] as const;
 
 /**
- * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta). Página isolada, só leitura, sem links para outras rotas.
+ * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta; E2: campo, escritório e tempo). Página isolada, só leitura, sem links para outras rotas.
  * Filtros na URL; modo apresentação = tela cheia, ← → passam as seções, Esc sai.
  */
 export default function ApresentacaoPage() {
@@ -92,6 +97,13 @@ export default function ApresentacaoPage() {
         : null,
     [filtros, ferramentas, entrada],
   );
+
+  // E2: Campo, Escritório e Tempo (as mesmas funções do /dashboard; ver lib/apresentacao/secoes).
+  const e2 = useMemo(() => {
+    if (!filtros || !ap.dados) return null;
+    const ent: EntradaSecoes = { ...ap.dados, faixa: filtros, colaborador: filtros.colaborador, agora: Date.now() };
+    return { campo: montarCampo(ent), escritorio: montarEscritorio(ent), tempo: montarTempo(ent) };
+  }, [filtros, ap.dados]);
 
   const estimadas = useMemo(() => {
     if (!filtros || !ap.dados) return 0;
@@ -162,11 +174,12 @@ export default function ApresentacaoPage() {
       (entradas) => {
         for (const en of entradas) if (en.isIntersecting) setAtual(secoes.indexOf(en.target as HTMLElement));
       },
-      { root: raiz, threshold: 0.55 },
+      // A seção que cruza o meio da tela (funciona também com seção mais alta que a tela).
+      { root: raiz, rootMargin: "-50% 0px -50% 0px", threshold: 0 },
     );
     secoes.forEach((s) => obs.observe(s));
     return () => obs.disconnect();
-  }, [resumo]);
+  }, [resumo, e2, producao]);
 
   if (!filtros) return <DashboardSkeleton />;
 
@@ -276,6 +289,21 @@ export default function ApresentacaoPage() {
             </p>
           </>
         )}
+      </Secao>
+
+      {/* 4 · Produção de campo */}
+      <Secao id="campo" titulo="Produção de campo" leitura={`Quem foi a campo em ${rotuloFaixa(filtros)}, quanto tempo levou e como foram os últimos 12 meses.`}>
+        {e2 ? <ConteudoCampo d={e2.campo} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 5 · Produção do escritório */}
+      <Secao id="escritorio" titulo="Produção do escritório" leitura={`Documentos que entraram e saíram do escritório em ${rotuloFaixa(filtros)}, quem entregou e a situação de hoje.`}>
+        {e2 ? <ConteudoEscritorio d={e2.escritorio} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 6 · Tempo nas atividades */}
+      <Secao id="tempo" titulo="Tempo nas atividades" leitura={`Horas apontadas, quanto leva cada documento e inspeção, e onde o documento espera (${rotuloFaixa(filtros)}).`}>
+        {e2 ? <ConteudoTempo d={e2.tempo} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* Bolinhas: seção atual (botões, não links — a página não sai para outra rota). */}

@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAssociacoesEmpresas, useContasDoPainel, useInspecoesConcluidas, useTecnicosDeCampo } from "@/lib/hooks/useDashboardFontes";
+import { useAssociacoesEmpresas, useContasDoPainel, useInspecoesConcluidas, useReaberturas, useTecnicosDeCampo } from "@/lib/hooks/useDashboardFontes";
+import { useCicloDocumentos } from "@/lib/hooks/useCicloDocumentos";
 import { useDocumentosConcluidos } from "@/lib/hooks/useDocumentosConcluidos";
 import { useTempoDocumentos } from "@/lib/hooks/useDocumentoSessoes";
 import { useTempoCampo } from "@/lib/hooks/useCampoSessoes";
@@ -15,6 +16,7 @@ import { eventosDeAssociacao } from "@/lib/dashboard/associacoes-empresas";
 import { mesAbsSP } from "@/lib/dashboard/mes";
 import { contarSaude } from "@/lib/visao-geral/saude";
 import type { EntradaResumo } from "@/lib/apresentacao/resumo";
+import type { EntradaSecoes } from "@/lib/apresentacao/secoes";
 import { MAX_MESES } from "@/lib/apresentacao/periodo";
 
 /** Histórico de sessões carregado: o maior período (24 meses) + o mesmo período do ano anterior. */
@@ -38,11 +40,14 @@ export function useApresentacao(unidade: string) {
   const laudos = useLaudosValidade();
   const acoes = useAcoesPulso();
   const acidente = useUltimoAcidenteAfastamento();
+  // E2: reabertas (Campo) e ciclo do documento (Tempo). Não seguram a página: as seções mostram "carregando".
+  const reab = useReaberturas("inspecao");
+  const ciclo = useCicloDocumentos();
 
   const consultas = [insp, tec, contas, docs, assoc, tempoDoc, tempoCampo, painel, mapaUnidade, laudos, acoes, acidente];
   const carregando = consultas.some((q) => q.isLoading) || (!!unidade && !mapaUnidade.data);
   const erro = consultas.find((q) => q.error)?.error ?? null;
-  const atualizando = consultas.some((q) => q.isFetching);
+  const atualizando = consultas.some((q) => q.isFetching) || reab.isFetching || ciclo.isFetching;
   const atualizadoEm = Math.max(...consultas.map((q) => q.dataUpdatedAt || 0));
 
   const dados = useMemo(() => {
@@ -58,7 +63,8 @@ export function useApresentacao(unidade: string) {
     }
     const listaContas = contas.data ?? [];
     const docsAssocU = assoc.data ? assoc.data.docs.filter((d) => naUnidade(d.id_empresa)) : [];
-    const entrada: Omit<EntradaResumo, "faixa" | "comparar" | "colaborador" | "mesAtual" | "hoje" | "agora"> = {
+    const entrada: Omit<EntradaResumo, "faixa" | "comparar" | "colaborador" | "mesAtual" | "hoje" | "agora"> &
+      Omit<EntradaSecoes, "faixa" | "colaborador" | "agora" | "inspecoes" | "opcoes" | "documentos" | "eventosAssociacao" | "sessoesDocumento" | "sessoesCampo" | "painel"> = {
       inspecoes: (insp.data ?? []).filter((r) => naUnidade(r.id_empresa)),
       opcoes: { tecnicosDeCampo: tec.data ?? new Map(), cadastro: listaContas.map((c) => c.nome), contas: listaContas },
       documentos: (docs.data ?? []).filter((r) => naUnidade(r.id_empresa)),
@@ -70,9 +76,13 @@ export function useApresentacao(unidade: string) {
       saude: laudos.data ? contarSaude(laudos.data, new Date()) : null,
       acoesPulso: acoes.data ?? null,
       ultimoAcidente: acidente.data,
+      docsTempo,
+      associacoesDoc: assoc.data?.assoc ?? [],
+      reaberturas: reab.data ?? null,
+      ciclo: ciclo.data ? ciclo.data.filter((c) => naUnidade(c.id_empresa)) : null,
     };
     return entrada;
-  }, [carregando, unidade, mapaUnidade.data, tempoDoc.data, painel.data, contas.data, assoc.data, insp.data, tec.data, docs.data, tempoCampo.data, laudos.data, acoes.data, acidente.data]);
+  }, [carregando, unidade, mapaUnidade.data, tempoDoc.data, painel.data, contas.data, assoc.data, insp.data, tec.data, docs.data, tempoCampo.data, laudos.data, acoes.data, acidente.data, reab.data, ciclo.data]);
 
   /** Nomes para o filtro de colaborador: contas ativas do painel (as mesmas que o dashboard usa para os nomes). */
   const colaboradores = useMemo(
@@ -81,7 +91,7 @@ export function useApresentacao(unidade: string) {
   );
 
   function atualizar() {
-    for (const q of consultas) void q.refetch();
+    for (const q of [...consultas, reab]) void q.refetch();
     void qc.invalidateQueries({ queryKey: ["home-stats"] });
   }
 
