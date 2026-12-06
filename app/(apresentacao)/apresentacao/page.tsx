@@ -1,0 +1,302 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Info } from "lucide-react";
+import BarraApresentacao from "@/components/apresentacao/BarraApresentacao";
+import KpiGrande from "@/components/apresentacao/KpiGrande";
+import TabelaProducao from "@/components/apresentacao/TabelaProducao";
+import Secao from "@/components/apresentacao/Secao";
+import { DashboardSkeleton } from "@/components/ui/PageSkeletons";
+import { useApresentacao } from "@/lib/hooks/useApresentacao";
+import { useIndicadoresSeguranca } from "@/lib/hooks/useIndicadoresSeguranca";
+import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
+import { useUnidades } from "@/lib/hooks/useUnidades";
+import { useUnidadeAtiva } from "@/lib/store";
+import { mesAbsAgoraSP } from "@/lib/dashboard/mes";
+import { conclusaoEhAproximada, mesDeConclusao } from "@/lib/dashboard/inspecoes";
+import { hojeSP } from "@/lib/inspecoes/prioridade";
+import {
+  escreverFiltrosApresentacao,
+  faixaComparacao,
+  lerFiltrosApresentacao,
+  noIntervalo,
+  ROTULO_COMPARAR,
+  rotuloFaixa,
+  tituloPadrao,
+  type FiltrosApresentacao,
+} from "@/lib/apresentacao/periodo";
+import { inspecoesParaProducao, montarResumo } from "@/lib/apresentacao/resumo";
+import { faixaParaDatas, linhasProducao } from "@/lib/apresentacao/producao";
+import { cn, fmtData } from "@/lib/utils";
+
+const SECOES = [
+  { id: "capa", rotulo: "Capa" },
+  { id: "resumo", rotulo: "Resumo executivo" },
+  { id: "producao", rotulo: "Produção por ferramenta" },
+] as const;
+
+/**
+ * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta). Página isolada, só leitura, sem links para outras rotas.
+ * Filtros na URL; modo apresentação = tela cheia, ← → passam as seções, Esc sai.
+ */
+export default function ApresentacaoPage() {
+  const router = useRouter();
+  const mesAtual = mesAbsAgoraSP();
+  const unidadeAtiva = useUnidadeAtiva((s) => s.id) ?? "";
+  const [filtros, setFiltros] = useState<FiltrosApresentacao | null>(null);
+
+  // A URL só existe no navegador: lê depois de montar (evita divergência de hidratação).
+  useEffect(() => {
+    setFiltros(lerFiltrosApresentacao(new URLSearchParams(window.location.search), mesAtual, unidadeAtiva));
+    // Só na entrada: depois a fonte da verdade é o estado (que reescreve a URL).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const mudar = useCallback(
+    (f: FiltrosApresentacao) => {
+      setFiltros(f);
+      router.replace(`/apresentacao?${escreverFiltrosApresentacao(f).toString()}`, { scroll: false });
+    },
+    [router],
+  );
+
+  const { data: unidades = [] } = useUnidades();
+  const { data: configs } = useConfiguracoes();
+  const ap = useApresentacao(filtros?.unidade ?? unidadeAtiva);
+  const hoje = hojeSP();
+
+  // v398: todos os cards (função indicadores_seguranca, a mesma da tela Indicadores), no período e na comparação.
+  const datas = filtros ? faixaParaDatas(filtros, hoje) : null;
+  const compFaixa = filtros ? faixaComparacao(filtros, filtros.comparar) : null;
+  const datasComp = compFaixa ? faixaParaDatas(compFaixa, hoje) : null;
+  const filtroRpc = { unidade: (filtros?.unidade ?? unidadeAtiva) || null, responsavel: filtros?.colaborador || null };
+  const indAtual = useIndicadoresSeguranca({ inicio: datas?.inicio ?? "", fim: datas?.fim ?? "", ...filtroRpc }, !!datas);
+  const indComp = useIndicadoresSeguranca({ inicio: datasComp?.inicio ?? "", fim: datasComp?.fim ?? "", ...filtroRpc }, !!datasComp);
+  const ferramentas = useMemo(
+    () => (indAtual.data ? { atual: indAtual.data, comp: indComp.data ?? null } : null),
+    [indAtual.data, indComp.data],
+  );
+
+  const entrada = useMemo(
+    () => (filtros && ap.dados ? { ...ap.dados, ferramentas, faixa: filtros, comparar: filtros.comparar, colaborador: filtros.colaborador, mesAtual, hoje, agora: Date.now() } : null),
+    [filtros, ap.dados, ferramentas, mesAtual, hoje],
+  );
+  const resumo = useMemo(() => (entrada ? montarResumo(entrada) : null), [entrada]);
+
+  // A linha Inspeções usa a régua do /dashboard (bate com o Resumo); as outras, a função do banco.
+  const producao = useMemo(
+    () =>
+      filtros && ferramentas && entrada
+        ? linhasProducao(ferramentas.atual, ferramentas.comp, filtros.comparar, !!filtros.colaborador, inspecoesParaProducao(entrada))
+        : null,
+    [filtros, ferramentas, entrada],
+  );
+
+  const estimadas = useMemo(() => {
+    if (!filtros || !ap.dados) return 0;
+    return ap.dados.inspecoes.filter((i) => noIntervalo(mesDeConclusao(i), filtros) && conclusaoEhAproximada(i)).length;
+  }, [filtros, ap.dados]);
+
+  // ── Modo apresentação ──
+  const rolagem = useRef<HTMLDivElement>(null);
+  const [apresentando, setApresentando] = useState(false);
+  const [atual, setAtual] = useState(0);
+
+  const irPara = useCallback((i: number) => {
+    const alvo = rolagem.current?.querySelectorAll<HTMLElement>("[data-secao]")[i];
+    alvo?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  const apresentar = useCallback(async () => {
+    setApresentando(true);
+    try {
+      await document.documentElement.requestFullscreen?.();
+    } catch {
+      // Sem tela cheia (navegador recusou): o modo continua, sem a barra e com as setas.
+    }
+  }, []);
+
+  const sair = useCallback(() => {
+    setApresentando(false);
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+  }, []);
+
+  useEffect(() => {
+    const aoMudarTelaCheia = () => {
+      if (!document.fullscreenElement) setApresentando(false);
+    };
+    document.addEventListener("fullscreenchange", aoMudarTelaCheia);
+    return () => document.removeEventListener("fullscreenchange", aoMudarTelaCheia);
+  }, []);
+
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "SELECT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        if (apresentando) sair();
+        else void apresentar();
+        return;
+      }
+      if (!apresentando) return;
+      if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+        e.preventDefault();
+        irPara(Math.min(atual + 1, SECOES.length - 1));
+      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        irPara(Math.max(atual - 1, 0));
+      } else if (e.key === "Escape") sair();
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [apresentando, atual, irPara, apresentar, sair]);
+
+  // Qual seção está na tela (para as bolinhas e para as setas).
+  useEffect(() => {
+    const raiz = rolagem.current;
+    if (!raiz) return;
+    const secoes = [...raiz.querySelectorAll<HTMLElement>("[data-secao]")];
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        for (const en of entradas) if (en.isIntersecting) setAtual(secoes.indexOf(en.target as HTMLElement));
+      },
+      { root: raiz, threshold: 0.55 },
+    );
+    secoes.forEach((s) => obs.observe(s));
+    return () => obs.disconnect();
+  }, [resumo]);
+
+  if (!filtros) return <DashboardSkeleton />;
+
+  const comp = faixaComparacao(filtros, filtros.comparar);
+  const rotuloComp = comp ? rotuloFaixa(comp) : null;
+  const titulo = filtros.titulo.trim() || tituloPadrao(filtros);
+  const nomeUnidade = filtros.unidade ? (unidades.find((u) => u.id_unidade === filtros.unidade)?.nome ?? "Unidade") : "Todas as unidades";
+  const atualizadoEm = ap.atualizadoEm
+    ? new Date(ap.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  return (
+    <div
+      ref={rolagem}
+      className={cn("h-screen overflow-y-auto", apresentando && "apresentando snap-y snap-mandatory bg-[var(--color-app-bg)]")}
+    >
+      <BarraApresentacao
+        filtros={filtros}
+        onChange={mudar}
+        mesAtual={mesAtual}
+        unidades={unidades}
+        colaboradores={ap.colaboradores}
+        atualizadoEm={atualizadoEm}
+        atualizando={ap.atualizando}
+        onAtualizar={ap.atualizar}
+        onApresentar={() => void apresentar()}
+      />
+
+      {/* 1 · Capa */}
+      <Secao id="capa" titulo="">
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={configs?.logo_url?.trim() || "/logo-jcn.svg"}
+            alt="Logo"
+            className="force-light h-24 w-auto max-w-[200px] rounded-xl bg-white object-contain p-2 shadow apresentando:h-36"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              const img = e.currentTarget as HTMLImageElement;
+              if (!img.src.endsWith("/logo-jcn.svg")) img.src = "/logo-jcn.svg";
+            }}
+          />
+          <h1 className="text-3xl font-black text-gray-900 md:text-5xl apresentando:text-7xl">{titulo}</h1>
+          <div className="space-y-1 text-base text-gray-600 apresentando:text-2xl">
+            {filtros.titulo.trim() && <p className="font-semibold first-letter:uppercase">{rotuloFaixa(filtros)}</p>}
+            <p>
+              {nomeUnidade}
+              {filtros.colaborador ? ` · ${filtros.colaborador}` : ""}
+            </p>
+            <p className="text-sm text-gray-400 apresentando:text-lg">
+              {comp ? `Comparado com ${rotuloComp} (${ROTULO_COMPARAR[filtros.comparar].toLowerCase()})` : "Sem comparação"} · emitido em {fmtData(hoje)}
+            </p>
+          </div>
+        </div>
+      </Secao>
+
+      {/* 2 · Resumo executivo */}
+      <Secao
+        id="resumo"
+        titulo="Resumo executivo"
+        leitura={`O que a equipe produziu em ${rotuloFaixa(filtros)}${rotuloComp ? `, comparado com ${rotuloComp}` : ""}. Os cartões marcados "hoje" mostram a situação de agora.`}
+      >
+        {ap.erro ? (
+          <div className="glass flex items-start gap-2 rounded-2xl p-5 text-sm text-red-700">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            Não foi possível carregar os números: {(ap.erro as Error).message}
+          </div>
+        ) : !resumo ? (
+          <DashboardSkeleton />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+              {resumo.map((k) => (
+                <KpiGrande key={k.chave} kpi={k} rotuloComparacao={rotuloComp} />
+              ))}
+            </div>
+            {estimadas > 0 && (
+              <p className="mt-4 flex items-center gap-1.5 text-xs text-amber-700 apresentando:text-base">
+                <Info className="size-4 shrink-0" />
+                {estimadas} {estimadas === 1 ? "inspeção concluída" : "inspeções concluídas"} no período antes de 04/08/26: nessas, a data de conclusão é estimada.
+              </p>
+            )}
+          </>
+        )}
+      </Secao>
+
+      {/* 3 · Produção por ferramenta (v398: todos os cards) */}
+      <Secao
+        id="producao"
+        titulo="Produção por ferramenta"
+        leitura={`O que cada ferramenta concluiu em ${rotuloFaixa(filtros)}${rotuloComp ? ` e a variação contra ${rotuloComp}` : ""}; pendentes e atrasados são de hoje.`}
+      >
+        {indAtual.error ? (
+          <div className="glass flex items-start gap-2 rounded-2xl p-5 text-sm text-red-700">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            Não foi possível carregar a produção: {(indAtual.error as Error).message}
+          </div>
+        ) : !producao ? (
+          <DashboardSkeleton />
+        ) : (
+          <>
+            <TabelaProducao linhas={producao} rotuloComparacao={rotuloComp} />
+            <p className="mt-3 flex items-start gap-1.5 text-xs text-gray-500 apresentando:text-base">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              Concluídos pela data do documento, com as mesmas regras da tela Indicadores de Segurança.
+              {filtros.colaborador ? " Com colaborador, Químicos, EPI e Sinalização ficam sem dados (não têm responsável cadastrado)." : ""}
+            </p>
+          </>
+        )}
+      </Secao>
+
+      {/* Bolinhas: seção atual (botões, não links — a página não sai para outra rota). */}
+      <nav aria-label="Seções" className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/40 px-3 py-1.5 backdrop-blur print:hidden">
+        {SECOES.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => irPara(i)}
+            aria-label={s.rotulo}
+            aria-current={atual === i ? "step" : undefined}
+            title={s.rotulo}
+            className={cn("size-2.5 rounded-full transition", atual === i ? "scale-125 bg-white" : "bg-white/50 hover:bg-white/80")}
+          />
+        ))}
+        {apresentando && (
+          <button type="button" onClick={sair} className="ml-2 text-[11px] font-semibold text-white/90 hover:text-white">
+            Esc · sair
+          </button>
+        )}
+      </nav>
+    </div>
+  );
+}

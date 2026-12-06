@@ -1,8 +1,10 @@
 /**
- * Retorno da função `indicadores_seguranca` (banco v396 + v397). `null` = "sem dado" (o dado não existe nas tabelas, ou
+ * Retorno da função `indicadores_seguranca` (banco v396 + v397 + v398). `null` = "sem dado" (o dado não existe nas tabelas, ou
  * não há registro para calcular uma taxa) — a tela mostra "sem dado", nunca 0.
  *
  * v397: número de módulo que a pessoa NÃO tem também vem `null`; `acesso[modulo] === false` diz que é "sem acesso".
+ * v398: cards DRPS e Questionários Psicossociais (`drps`, `qps`) e filtro opcional por responsável (colaborador):
+ * com ele, os blocos que não têm responsável (químicos, catálogo de EPI, psicossocial) vêm `null`.
  */
 
 export type ModuloIndicador =
@@ -13,7 +15,9 @@ export type ModuloIndicador =
   | "aet"
   | "apreciacao_maquinas"
   | "investigacao_acidente"
-  | "acoes_5w2h";
+  | "acoes_5w2h"
+  | "drps"
+  | "qps";
 
 /** Módulos do sistema que entram nos indicadores (chaves de `acesso`, v397). */
 export type ModuloAcesso =
@@ -173,7 +177,7 @@ export interface Periodo {
 export interface IndicadoresSeguranca {
   periodo: Periodo;
   periodo_anterior: Periodo;
-  filtros: { empresa: string | null; unidade: string | null };
+  filtros: { empresa: string | null; unidade: string | null; responsavel?: string | null };
   /** v397: true = tem o módulo; false = os números dele vêm null ("sem acesso"). */
   acesso: Record<ModuloAcesso, boolean>;
   atual: BlocoPeriodo;
@@ -188,4 +192,6 @@ export interface FiltrosIndicadores {
   fim: string;
   empresa?: string | null;
   unidade?: string | null;
+  /** v398: nome do colaborador (sem acento/caixa); vazio = todos. */
+  responsavel?: string | null;
 }

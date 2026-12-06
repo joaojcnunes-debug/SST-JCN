@@ -1,4 +1,4 @@
--- Teste da função indicadores_seguranca (v396 + v397). NÃO GRAVA NADA: tudo numa transação desfeita (rollback no fim).
+-- Teste da função indicadores_seguranca (v396 + v397 + v398). NÃO GRAVA NADA: tudo numa transação desfeita (rollback no fim).
 --
 -- Cria uma empresa de teste com números CONHECIDOS e confere cada número da função duas vezes:
 --   1) contra o valor esperado da semente;
@@ -6,6 +6,8 @@
 -- Depois confere o escopo: Técnico com a empresa vinculada vê só ela, e não vê empresa fora do vínculo.
 -- v397: Técnico só com o módulo Inspeções vê null ("sem acesso") nos outros módulos, sem linha no rls_modulo_log;
 -- sem o módulo Indicadores, a função recusa (42501).
+-- v398: cards DRPS e Questionários Psicossociais no período e nas pendências; filtro p_responsavel (sem acento/caixa);
+-- com responsável, os blocos sem responsável (químicos, catálogo de EPI, psicossocial) vêm null.
 --
 -- Rodar como postgres/chabra_admin: psql -v ON_ERROR_STOP=1 -f scripts/sql/teste_indicadores_seguranca.sql
 -- (ou supabase db query -f). Resultado: um JSON com "falhas": [] quando tudo bate.
@@ -64,6 +66,19 @@ begin
     ('ENT-TI-1', 'EMP-TESTE-IND', 'COL-TI-1', h - 3),
     ('ENT-TI-2', 'EMP-TESTE-IND', 'COL-TI-1', h - 2);
   insert into public.epi_entrega_assinaturas (id, id_entrega, empresa_id, id_colaborador) values ('ASS-TI-1', 'ENT-TI-1', 'EMP-TESTE-IND', 'COL-TI-1');
+
+  -- v398: DRPS 2 no período (1 concluído de José, 1 em andamento de Maria) + 1 excluído;
+  --       Questionários 2 no período (1 enviado ao cliente de José, 1 rascunho de Maria) + 1 excluído.
+  insert into public.drps_relatorios (id_relatorio, id_empresa, revisao, status, data_elaboracao, responsavel_tecnico) values
+    ('DRPS-TI-1', 'EMP-TESTE-IND', 0, 'CONCLUIDO',    h - 4, 'José da Silva'),
+    ('DRPS-TI-2', 'EMP-TESTE-IND', 0, 'EM_ANDAMENTO', h - 2, 'Maria Souza'),
+    ('DRPS-TI-3', 'EMP-TESTE-IND', 0, 'DELETADO',     h - 2, 'José da Silva');
+  insert into public.qps_aplicacoes (id_tipo, id_empresa, titulo, status, data_elaboracao, responsavel) values
+    ((select id_tipo from public.qps_tipos limit 1), 'EMP-TESTE-IND', 'TESTE 1', 'ENVIADO_CLIENTE', h - 6, 'JOSE DA SILVA '),
+    ((select id_tipo from public.qps_tipos limit 1), 'EMP-TESTE-IND', 'TESTE 2', 'RASCUNHO',        h - 1, 'Maria Souza'),
+    ((select id_tipo from public.qps_tipos limit 1), 'EMP-TESTE-IND', 'TESTE 3', 'DELETADO',        h - 1, 'Maria Souza');
+  -- v398: a inspeção concluída é do José (os outros registros da semente não têm responsável).
+  update public.inspecoes set responsavel = 'José da Silva' where id_inspecao = 'INSP-TI-1';
 end $$;
 
 -- ── Chamada como admin do banco (sem JWT: sem filtro de Técnico), filtrando a empresa de teste ─────────────────────────
@@ -109,7 +124,38 @@ select k, esperado, obtido from (values
   ('empresas_atendidas',    '1',    (select j #>> '{atual,empresas_atendidas}' from t_ind)),
   ('empresas_sem_atividade','0',    (select j #>> '{atual,empresas_sem_atividade}' from t_ind)),
   ('serie_12_meses',        '12',   (select jsonb_array_length(j -> 'series')::text from t_ind)),
-  ('periodo_anterior_dias', '30',   (select j #>> '{periodo_anterior,dias}' from t_ind))
+  ('periodo_anterior_dias', '30',   (select j #>> '{periodo_anterior,dias}' from t_ind)),
+  -- v398
+  ('v398_drps_total',       '2',    (select j #>> '{atual,modulos,drps,total}' from t_ind)),
+  ('v398_drps_concluidos',  '1',    (select j #>> '{atual,modulos,drps,concluidos}' from t_ind)),
+  ('v398_qps_total',        '2',    (select j #>> '{atual,modulos,qps,total}' from t_ind)),
+  ('v398_qps_concluidos',   '1',    (select j #>> '{atual,modulos,qps,concluidos}' from t_ind)),
+  ('v398_drps_pend_hoje',   '1',    (select j #>> '{hoje,modulos,drps,pendentes}' from t_ind)),
+  ('v398_qps_pend_hoje',    '1',    (select j #>> '{hoje,modulos,qps,pendentes}' from t_ind)),
+  ('v398_drps_sem_atraso',  null,   (select j #>> '{hoje,modulos,drps,atrasados}' from t_ind)),
+  -- 2 inspeções + 2 NCs + 1 ação + 1 investigação + 1 DRPS + 1 Questionário
+  ('v398_pendencias_total', '8',    (select j #>> '{hoje,pendencias_total}' from t_ind)),
+  ('v398_filtro_resp_vazio', null,  (select j #>> '{filtros,responsavel}' from t_ind))
+) v(k, esperado, obtido);
+
+-- v398: filtro por responsável (sem acento, sem caixa, espaços a mais)
+create temp table t_resp as
+select public.indicadores_seguranca(
+  ((now() at time zone 'America/Sao_Paulo')::date - 29),
+  (now() at time zone 'America/Sao_Paulo')::date,
+  'EMP-TESTE-IND', null, '  jose   DA silva ') as j;
+insert into t_r select k, esperado, obtido from (values
+  ('v398_resp_insp_total',      '1',    (select j #>> '{atual,modulos,inspecoes,total}' from t_resp)),
+  ('v398_resp_drps_total',      '1',    (select j #>> '{atual,modulos,drps,total}' from t_resp)),
+  ('v398_resp_qps_total',       '1',    (select j #>> '{atual,modulos,qps,total}' from t_resp)),
+  ('v398_resp_nc_total',        '0',    (select j #>> '{atual,modulos,nao_conformidade,total}' from t_resp)),
+  ('v398_resp_pendencias',      '0',    (select j #>> '{hoje,pendencias_total}' from t_resp)),
+  ('v398_resp_quimicos_null',   'null', (select coalesce(jsonb_typeof(j #> '{atual,analise_quimicos}'), 'null') from t_resp)),
+  ('v398_resp_epi_hoje_null',   'null', (select coalesce(jsonb_typeof(j #> '{hoje,epi}'), 'null') from t_resp)),
+  ('v398_resp_psico_null',      'null', (select coalesce(jsonb_typeof(j #> '{hoje,psicossocial}'), 'null') from t_resp)),
+  ('v398_resp_filtro_eco',      'jose   DA silva', (select j #>> '{filtros,responsavel}' from t_resp)),
+  ('v398_resp_maria_drps',      '1',    (select public.indicadores_seguranca((now() at time zone 'America/Sao_Paulo')::date - 29, (now() at time zone 'America/Sao_Paulo')::date,
+                                            'EMP-TESTE-IND', null, 'maria souza') #>> '{hoje,modulos,drps,pendentes}'))
 ) v(k, esperado, obtido);
 
 -- 2) Contra a consulta de conferência (mesmas regras do conferencia.sql, filtrando a empresa)

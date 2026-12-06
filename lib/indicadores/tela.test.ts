@@ -58,7 +58,7 @@ function bloco(mods: Partial<Record<ModuloIndicador, ReturnType<typeof n> | null
   return {
     modulos: {
       inspecoes: null, conformidade: null, nao_conformidade: null, aep: null, aet: null,
-      apreciacao_maquinas: null, investigacao_acidente: null, acoes_5w2h: null, ...mods,
+      apreciacao_maquinas: null, investigacao_acidente: null, acoes_5w2h: null, drps: null, qps: null, ...mods,
     },
     analise_quimicos: null,
     empresas_atendidas: 1,
