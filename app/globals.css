@@ -701,6 +701,34 @@ select:focus {
   }
 }
 
+/* Apresentação de Indicadores (E4b): cabeçalho que só existe no PDF/impressão (regra: classe aqui, nunca hidden print:*). */
+.apresentacao-cab-print {
+  display: none;
+}
+@media print {
+  .apresentacao-cab-print {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 0.7rem;
+    color: #6b7280;
+  }
+}
+/* Durante a geração do PDF: a página fica na largura útil do A4 paisagem (277 mm) para os gráficos se redesenharem. */
+.apresentacao-pdf {
+  width: 1047px !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.apresentacao-pdf [data-secao] {
+  min-height: 0 !important;
+  break-after: page;
+}
+
 /* Print styles — base global */
 @media print {
   .no-print { display: none !important; }

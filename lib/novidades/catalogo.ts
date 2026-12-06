@@ -41,6 +41,24 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "apresentacao-indicadores-e4b",
+    data: "2026-12-06",
+    tipo: "novidade",
+    titulo: "Apresentação de Indicadores: Evolução do Programa, Conclusão e PDF",
+    texto:
+      "As duas últimas seções da Apresentação. Evolução do Programa (não depende do período): desde quando o painel existe, " +
+      "a linha do tempo (marcos dos próprios dados e as entregas das Novidades), o crescimento mês a mês (inspeções, " +
+      "documentos, associados, horas de uso do painel e horas apontadas, ações de pessoas × automáticas, pessoas ativas e " +
+      "empresas), o antes × agora e os totais desde o início. Conclusão: um resumo automático do período, até 3 pontos de " +
+      "atenção e os Próximos passos, que a equipe registra antes da reunião. O botão Exportar PDF gera o arquivo em A4 " +
+      "paisagem, uma seção por página, com cabeçalho; no app de desktop ele fica em PDFs gerados. O Pulso de Segurança e as " +
+      "pendências passam a ter histórico mês a mês: o primeiro Admin que abre o Início ou a Apresentação num mês novo grava " +
+      "a foto do mês que fechou.",
+    onde: "Indicadores › Apresentação",
+    impacto: "Só leitura nos números; o único registro novo são os Próximos passos e a foto mensal (automática).",
+    versoes: ["0.3.383"],
+  },
+  {
     id: "apresentacao-indicadores-e4a",
     data: "2026-12-05",
     tipo: "novidade",

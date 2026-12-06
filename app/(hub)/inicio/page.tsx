@@ -12,6 +12,8 @@ import { useVencimentos } from "@/lib/hooks/useVencimentos";
 import { useUltimoAcidenteAfastamento } from "@/lib/hooks/useUltimoAcidenteAfastamento";
 import { useAcoesPulso } from "@/lib/hooks/useAcoesPulso";
 import { calcularPulso, contarAcoes } from "@/lib/visao-geral/pulso";
+import { itensPulsoSaude } from "@/lib/apresentacao/secoesE4b";
+import { useGravarSnapshot } from "@/lib/hooks/useIndicadoresSnapshot";
 import { contarSaude } from "@/lib/visao-geral/saude";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import { useLaudosValidade } from "@/lib/hooks/useLaudosValidade";
@@ -59,6 +61,11 @@ export default function VisaoGeralPage() {
     if (!saude || laudosLoading || !acoesPulso.data) return undefined;
     return calcularPulso(saude, contarAcoes(acoesPulso.data, hojeSP()));
   }, [saude, laudosLoading, acoesPulso.data]);
+
+  // Foto do mês que fechou (banco v400): o 1º Admin a abrir o Início num mês novo grava Pulso e saúde dos documentos,
+  // com estas mesmas contas, para a evolução mês a mês da Apresentação de Indicadores. Uma vez por mês, sem sobrescrever.
+  const itensFoto = useMemo(() => (saude && pulso ? itensPulsoSaude(saude, pulso.nota) : null), [saude, pulso]);
+  useGravarSnapshot(itensFoto, "", "pulso_saude");
 
   // Laudos por tipo (donut) — exclui inspeções.
   const laudosPorTipo = useMemo(() => {

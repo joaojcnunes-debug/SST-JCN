@@ -8,11 +8,14 @@ export default function Secao({
   id,
   titulo,
   leitura,
+  cabecalho,
   children,
 }: {
   id: string;
   titulo: string;
   leitura?: string;
+  /** Linha do topo de cada página do PDF (marca, título, período, unidade); não aparece na tela. */
+  cabecalho?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -21,6 +24,7 @@ export default function Secao({
       data-secao
       className="flex min-h-[calc(100vh-1rem)] snap-start flex-col px-4 py-8 md:px-8 apresentando:min-h-screen apresentando:px-12 apresentando:py-10 print:min-h-0 print:break-after-page"
     >
+      {cabecalho && <div className="apresentacao-cab-print">{cabecalho}</div>}
       {titulo && <h2 className="text-xl font-bold text-gray-900 apresentando:text-4xl">{titulo}</h2>}
       {leitura && <p className="mt-1 text-sm text-gray-500 apresentando:text-xl">{leitura}</p>}
       <div className="mt-5 flex flex-1 flex-col apresentando:mt-8">{children}</div>
