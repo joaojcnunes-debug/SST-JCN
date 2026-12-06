@@ -2447,6 +2447,8 @@ export interface Database {
       equipamentos_status_historico: TableShape<Record<string, unknown>>;
       novidades_avisos: TableShape<Record<string, unknown>>;
       novidades_vistas: TableShape<Record<string, unknown>>;
+      // v399: conquistas manuais e próximos passos da Apresentação de Indicadores (lib/apresentacao/secoesE4).
+      conquistas: TableShape<Record<string, unknown>>;
       gestao_google_contas: TableShape<Record<string, unknown>>;
       gestao_google_eventos: TableShape<Record<string, unknown>>;
       gestao_google_fila: TableShape<Record<string, unknown>>;
