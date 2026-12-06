@@ -261,16 +261,30 @@ function medida(casos: { mes: number; horas: number }[], f: Faixa): MedidaHoras 
   };
 }
 
+/**
+ * Horas trabalhadas por documento entregue (mês de elaboracao_concluida_em, régua de mediasPorComplexidade), só os que
+ * têm sessão apontada. Usado no Tempo (média/mediana) e nos Recordes (menor tempo médio por documento).
+ */
+export function casosTempoDocumento(e: Pick<EntradaSecoes, "sessoesDocumento" | "docsTempo" | "colaborador" | "agora">) {
+  const sDoc = e.sessoesDocumento.filter((s) => !e.colaborador || mesma(s.nome, e.colaborador));
+  const porDoc = agruparPorDoc(sDoc);
+  const entregues = e.docsTempo.filter((d) => d.elaboracao_status === "CONCLUIDO" && !!d.elaboracao_concluida_em && porDoc.has(d.id_inspecao));
+  const casos = entregues.map((d) => {
+    const ate = new Date(d.elaboracao_concluida_em!).getTime();
+    const r = resumirSessoes(porDoc.get(d.id_inspecao)!, e.agora, ate);
+    return { mes: mesAbsSP(d.elaboracao_concluida_em!), horas: r.trabalhadoMs / H, espera: r.aguardandoClienteMs };
+  });
+  return { sDoc, porDoc, entregues, casos };
+}
+
 export function montarTempo(e: EntradaSecoes): SecaoTempo {
   const daPessoa = (s: SessaoDocumento) => !e.colaborador || mesma(s.nome, e.colaborador);
-  const sDoc = e.sessoesDocumento.filter(daPessoa);
+  const { sDoc, porDoc, entregues, casos: casosDoc } = casosTempoDocumento(e);
   const sCampo = e.sessoesCampo.filter(daPessoa);
   const hDoc = horasPorMes(sDoc, e.faixa.fim, MESES_EVOLUCAO, e.agora);
   const hCampo = horasPorMes(sCampo, e.faixa.fim, MESES_EVOLUCAO, e.agora);
 
   // Documentos entregues: mês de elaboracao_concluida_em (régua de mediasPorComplexidade).
-  const porDoc = agruparPorDoc(sDoc);
-  const entregues = e.docsTempo.filter((d) => d.elaboracao_status === "CONCLUIDO" && !!d.elaboracao_concluida_em && porDoc.has(d.id_inspecao));
   const entreguesPeriodo = entregues.filter((d) => noIntervalo(mesAbsSP(d.elaboracao_concluida_em!), e.faixa));
   const complexidade = mediasPorComplexidade(entreguesPeriodo, porDoc, e.agora)
     .map((m) => ({
@@ -281,12 +295,6 @@ export function montarTempo(e: EntradaSecoes): SecaoTempo {
       calendarioDias: r1(m.calendarioMs / DIA),
     }))
     .sort((a, b) => b.documentos - a.documentos);
-
-  const casosDoc = entregues.map((d) => {
-    const ate = new Date(d.elaboracao_concluida_em!).getTime();
-    const r = resumirSessoes(porDoc.get(d.id_inspecao)!, e.agora, ate);
-    return { mes: mesAbsSP(d.elaboracao_concluida_em!), horas: r.trabalhadoMs / H, espera: r.aguardandoClienteMs };
-  });
 
   // Horas de campo por inspeção concluída (mês da 1ª conclusão), só as que têm sessão de campo.
   const campoPorInsp = new Map<string, number>();

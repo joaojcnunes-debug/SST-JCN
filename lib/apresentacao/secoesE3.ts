@@ -232,14 +232,22 @@ function diaSP(iso: string): string {
 }
 const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate + "T00:00:00Z") - Date.parse(de + "T00:00:00Z")) / 86_400_000);
 
-export function montarAtrasos(e: EntradaE3): SecaoAtrasos {
-  // % no prazo: documento concluído (1ª conclusão) até o dia do prazo, só onde existe prazo.
-  const docs = (e.ciclo ?? [])
+/**
+ * Cada documento concluído com o mês da conclusão e o atraso em dias contra o prazo (null sem prazo). No prazo = concluído
+ * até o dia do prazo (data de São Paulo). Usado no % no prazo (Atrasos) e no recorde de maior % no prazo.
+ */
+export function prazosDocumentos(e: Pick<EntradaE3, "ciclo" | "colaborador">) {
+  return (e.ciclo ?? [])
     .filter((c) => c.status !== "DELETADA" && !!dataConclusaoDoc(c) && (!e.colaborador || mesma(admDoDoc(c), e.colaborador)))
     .map((c) => {
       const dia = diaSP(dataConclusaoDoc(c)!);
       return { mes: mesAbsDataSP(dia)!, prazo: c.prazo ?? null, atraso: c.prazo ? diasEntre(c.prazo, dia) : null };
     });
+}
+
+export function montarAtrasos(e: EntradaE3): SecaoAtrasos {
+  // % no prazo: documento concluído (1ª conclusão) até o dia do prazo, só onde existe prazo.
+  const docs = prazosDocumentos(e);
   const doPeriodo = docs.filter((d) => noIntervalo(d.mes, e.faixa));
   const comPrazo = doPeriodo.filter((d) => d.atraso != null);
   const atrasados = comPrazo.filter((d) => d.atraso! > 0);

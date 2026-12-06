@@ -108,6 +108,18 @@ Código puro em `lib/apresentacao/secoesE3.ts` (`montarPendencias`, `montarAtras
 
 Texto montado por função pura (`montarConclusao`), testada, com os números já calculados na página.
 
+### E4a (0.3.382, banco v399): Recordes (10), Conquistas (11), Indicadores técnicos (12)
+
+Código puro em `lib/apresentacao/secoesE4.ts` (testes em `secoesE4.test.ts`).
+
+- **Melhor mês (12 meses até o fim do período):** `serieMensal` + `concluidosPorMes`, inspeções + documentos; também o melhor de cada um.
+- **Recordes (histórico, até 36 meses, até o mês atual):** mais inspeções / mais documentos num mês (mesmas séries); menor tempo médio por documento (`casosTempoDocumento`, extraída de `montarTempo`); maior % no prazo (`prazosDocumentos`, extraída de `montarAtrasos`). Média e % só em mês com **3+ documentos** (`MIN_CASOS_RECORDE`); abaixo disso, "Sem dados".
+- **Destaques do período:** `porTecnico` (mais visitas novas) e `concluidosPorAdm` (mais documentos).
+- **Maior redução de pendências:** "Sem dados" até existir a foto mensal (E4b, `indicadores_snapshot`).
+- **Conquistas automáticas:** marcos do ano (500/750/1.000/1.500/2.000/3.000 inspeções ou documentos), recorde batido no período (só se havia meses antes com dado), 100% no prazo (3+ documentos com prazo), nenhum documento de cliente vencido (`derivarVencimentos`, carteira toda, sem filtro de colaborador), dias sem acidente com afastamento (`diasSemAcidente`, marcos 30/60/90/180/365/730/1.095; sem acidente registrado não conta), empresas novas (1ª inspeção concluída no período; só se o histórico começa antes do período).
+- **Conquistas manuais (tabela `conquistas`, v399):** `periodo_ref` (1º dia do mês), `unidade_id` (vazia = todas), `tipo` CONQUISTA | PROXIMOS_PASSOS, `titulo`, `descricao`, `criado_por` (gravado pelo banco a partir do JWT), `criado_em`, `atualizado_em`. RLS: lê quem tem o módulo `indicadores_seguranca` (`ind_tem`); grava/edita/apaga quem tem o módulo **e** `caller_pode_editar()` (Admin ou Técnico; o JCN não tem perfil Gerência). Botão e formulário com `apresentando:hidden print:hidden`.
+- **Indicadores técnicos:** blocos da função `indicadores_seguranca` (período): status por ferramenta (`modulos[*]` concluídos × em andamento), `top_riscos` (agentes mais citados; a função não classifica "risco alto" por categoria), `nao_conformidade`, `ergonomia`, `apreciacao`, `analise_quimicos`, DRPS/QPS, `epi`, `investigacao_acidente` + `acidentes`. Bloco sem dado não aparece.
+
 ## 2. Respostas do item 6.1.3
 
 - **a) Data de envio ao cliente separada da conclusão?** Não. "Concluído" no SGG = elaborado e enviado (`elaboracao_status = CONCLUIDO`, data em `elaboracao_concluida_em` / `primeira_elaboracao_em`). `sgg_envios` é outra coisa: o envio de riscos por setor para a API do SGG.

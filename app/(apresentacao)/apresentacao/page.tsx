@@ -8,10 +8,12 @@ import KpiGrande from "@/components/apresentacao/KpiGrande";
 import TabelaProducao from "@/components/apresentacao/TabelaProducao";
 import { ConteudoCampo, ConteudoEscritorio, ConteudoTempo } from "@/components/apresentacao/SecoesE2";
 import { ConteudoAtrasos, ConteudoEvolucao, ConteudoPendencias } from "@/components/apresentacao/SecoesE3";
+import { ConteudoConquistas, ConteudoRecordes, ConteudoTecnicos } from "@/components/apresentacao/SecoesE4";
 import Secao from "@/components/apresentacao/Secao";
 import { DashboardSkeleton } from "@/components/ui/PageSkeletons";
 import { useApresentacao } from "@/lib/hooks/useApresentacao";
 import { useIndicadoresSeguranca } from "@/lib/hooks/useIndicadoresSeguranca";
+import { useConquistas, usePodeGravarConquista } from "@/lib/hooks/useConquistas";
 import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import { useUnidades } from "@/lib/hooks/useUnidades";
 import { useUnidadeAtiva } from "@/lib/store";
@@ -32,6 +34,7 @@ import { inspecoesParaProducao, montarResumo } from "@/lib/apresentacao/resumo";
 import { faixaParaDatas, linhasProducao } from "@/lib/apresentacao/producao";
 import { montarCampo, montarEscritorio, montarTempo, type EntradaSecoes } from "@/lib/apresentacao/secoes";
 import { montarAtrasos, montarEvolucao, montarPendencias, type EntradaE3 } from "@/lib/apresentacao/secoesE3";
+import { montarConquistas, montarRecordes, montarTecnicos, type EntradaE4 } from "@/lib/apresentacao/secoesE4";
 import { cn, fmtData } from "@/lib/utils";
 
 const SECOES = [
@@ -44,10 +47,13 @@ const SECOES = [
   { id: "pendencias", rotulo: "Pendências" },
   { id: "atrasos", rotulo: "Atrasos e vencimentos" },
   { id: "evolucao", rotulo: "Evolução" },
+  { id: "recordes", rotulo: "Melhor mês e recordes" },
+  { id: "conquistas", rotulo: "Conquistas" },
+  { id: "tecnicos", rotulo: "Indicadores técnicos" },
 ] as const;
 
 /**
- * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta; E2: campo, escritório e tempo; E3: pendências, atrasos e evolução). Página isolada, só leitura, sem links para outras rotas.
+ * Apresentação de Indicadores (E1: capa, resumo executivo e produção por ferramenta; E2: campo, escritório e tempo; E3: pendências, atrasos e evolução; E4a: recordes, conquistas e indicadores técnicos). Página isolada, só leitura, sem links para outras rotas.
  * Filtros na URL; modo apresentação = tela cheia, ← → passam as seções, Esc sai.
  */
 export default function ApresentacaoPage() {
@@ -116,6 +122,27 @@ export default function ApresentacaoPage() {
     const ent: EntradaE3 = { ...ap.dados, faixa: filtros, comparar: filtros.comparar, colaborador: filtros.colaborador, hoje, mesAtual, agora: Date.now(), ferramentas: ferramentas?.atual ?? null };
     return { pendencias: montarPendencias(ent), atrasos: montarAtrasos(ent), evolucao: montarEvolucao(ent) };
   }, [filtros, ap.dados, ferramentas, hoje, mesAtual]);
+
+  // E4a: Recordes, Conquistas e Indicadores técnicos (ver lib/apresentacao/secoesE4). Conquistas manuais: tabela v399.
+  const conquistas = useConquistas();
+  const podeGravar = usePodeGravarConquista();
+  const e4 = useMemo(() => {
+    if (!filtros || !ap.dados) return null;
+    const ent: EntradaE4 = {
+      ...ap.dados,
+      faixa: filtros,
+      comparar: filtros.comparar,
+      colaborador: filtros.colaborador,
+      hoje,
+      mesAtual,
+      agora: Date.now(),
+      ferramentas: ferramentas?.atual ?? null,
+      conquistas: conquistas.data ?? (conquistas.error ? [] : null),
+      unidade: filtros.unidade ?? "",
+    };
+    const recordes = montarRecordes(ent);
+    return { recordes, conquistas: montarConquistas(ent, recordes), tecnicos: montarTecnicos(ent) };
+  }, [filtros, ap.dados, ferramentas, hoje, mesAtual, conquistas.data, conquistas.error]);
 
   const estimadas = useMemo(() => {
     if (!filtros || !ap.dados) return 0;
@@ -191,7 +218,7 @@ export default function ApresentacaoPage() {
     );
     secoes.forEach((s) => obs.observe(s));
     return () => obs.disconnect();
-  }, [resumo, e2, e3, producao]);
+  }, [resumo, e2, e3, e4, producao]);
 
   if (!filtros) return <DashboardSkeleton />;
 
@@ -331,6 +358,30 @@ export default function ApresentacaoPage() {
       {/* 9 · Evolução */}
       <Secao id="evolucao" titulo="Evolução" leitura={`Os últimos 12 meses, com a média móvel de 3 meses${rotuloComp ? ` e o total do período comparado com ${rotuloComp}` : ""}.`}>
         {e3 ? <ConteudoEvolucao d={e3.evolucao} rotuloComp={rotuloComp} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 10 · Melhor mês e recordes */}
+      <Secao id="recordes" titulo="Melhor mês e recordes" leitura="O mês mais forte dos últimos 12, os recordes do histórico e quem se destacou no período.">
+        {e4 ? <ConteudoRecordes d={e4.recordes} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 11 · Conquistas */}
+      <Secao id="conquistas" titulo="Conquistas" leitura={`O que a equipe alcançou em ${rotuloFaixa(filtros)}: o que o sistema mede e o que a gerência registrou.`}>
+        {e4 ? <ConteudoConquistas d={e4.conquistas} podeGravar={podeGravar && !conquistas.error} faixa={filtros} unidade={filtros.unidade ?? ""} /> : <DashboardSkeleton />}
+      </Secao>
+
+      {/* 12 · Indicadores técnicos */}
+      <Secao id="tecnicos" titulo="Indicadores técnicos" leitura={`O que as ferramentas técnicas mostraram em ${rotuloFaixa(filtros)} (só os indicadores com dados).`}>
+        {indAtual.error ? (
+          <div className="glass flex items-start gap-2 rounded-2xl p-5 text-sm text-red-700">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            Não foi possível carregar os indicadores: {(indAtual.error as Error).message}
+          </div>
+        ) : e4?.tecnicos ? (
+          <ConteudoTecnicos d={e4.tecnicos} />
+        ) : (
+          <DashboardSkeleton />
+        )}
       </Secao>
 
       {/* Bolinhas: seção atual (botões, não links — a página não sai para outra rota). */}

@@ -41,6 +41,24 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "apresentacao-indicadores-e4a",
+    data: "2026-12-05",
+    tipo: "novidade",
+    titulo: "Apresentação de Indicadores: Recordes, Conquistas e Indicadores técnicos",
+    texto:
+      "Mais três seções na Apresentação. Melhor mês e recordes: o mês mais forte dos últimos 12 (inspeções + documentos), os " +
+      "recordes do histórico (mais inspeções e mais documentos em um mês, menor tempo médio por documento e maior % no prazo, " +
+      "esses dois só em meses com 3 ou mais documentos) e quem se destacou no período (técnico com mais visitas novas e ADM " +
+      "com mais documentos). Conquistas: as que o sistema calcula (marcos do ano, recorde batido, 100% no prazo, nenhum " +
+      "documento de cliente vencido, dias sem acidente com afastamento, empresas novas atendidas) e as que a equipe registra " +
+      "pelo botão \"Registrar conquista\" (Admin e Técnico com o módulo Indicadores; o botão some no modo apresentação). " +
+      "Indicadores técnicos: documentos por ferramenta (concluídos × em andamento), agentes de risco mais citados, não " +
+      "conformidades, AEP × AET, apreciação de máquinas, químicos, DRPS/questionários, EPI e investigações, só os que têm dados.",
+    onde: "Indicadores › Apresentação",
+    impacto: "Só leitura nos números; o único registro novo são as conquistas manuais.",
+    versoes: ["0.3.382"],
+  },
+  {
     id: "apresentacao-indicadores-e3",
     data: "2026-12-05",
     tipo: "novidade",
