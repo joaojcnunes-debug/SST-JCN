@@ -1,17 +1,21 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { Flame } from "lucide-react";
+import { Flame, Plus } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRequireModule } from "@/lib/hooks/useRequireModule";
 
 // Brigada de Incêndio (0.3.385, banco v402): cálculo pela NT 2-11 do CBMERJ, gated pelo módulo "brigada_incendio".
+// 0.3.386 (v403): cálculos salvos por empresa, revisões e PDF.
 const sections: NavSection[] = [
   {
     label: "Brigada de Incêndio",
-    items: [{ href: "/brigada-incendio", label: "Cálculo (NT 2-11)", icon: Flame }],
+    items: [
+      { href: "/brigada-incendio", label: "Cálculos salvos", icon: Flame },
+      { href: "/brigada-incendio/novo", label: "Novo cálculo", icon: Plus },
+    ],
   },
 ];
 
