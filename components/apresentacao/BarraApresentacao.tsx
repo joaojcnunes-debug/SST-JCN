@@ -32,6 +32,7 @@ export default function BarraApresentacao({
   onAtualizar,
   onApresentar,
   botaoPdf,
+  botaoPersonalizar,
 }: {
   filtros: FiltrosApresentacao;
   onChange: (f: FiltrosApresentacao) => void;
@@ -44,6 +45,8 @@ export default function BarraApresentacao({
   onApresentar: () => void;
   /** E4b: o botão "Exportar PDF" (BotaoGerarPdf, o mesmo dos outros PDFs do sistema). */
   botaoPdf?: ReactNode;
+  /** 0.3.384 (v401): o botão Personalizar (escolher o que aparece). */
+  botaoPersonalizar?: ReactNode;
 }) {
   const opcoesColab = useMemo<OpcaoSelectBusca[]>(
     () => [{ value: "", label: "Todos os colaboradores", fixa: true }, ...colaboradores.map((n) => ({ value: n, label: n }))],
@@ -95,6 +98,7 @@ export default function BarraApresentacao({
         >
           <Expand className="size-3.5" /> Modo apresentação
         </button>
+        {botaoPersonalizar}
         {botaoPdf}
       </div>
 

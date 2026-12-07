@@ -179,7 +179,10 @@ export function montarResumo(e: EntradaResumo): KpiApresentacao[] {
 
   // ── Pendências e prazo vencido: hoje (régua da Situação por colaborador) ──
   // v398: + os outros cards (função indicadores_seguranca, com o mesmo colaborador): todas as ferramentas.
-  const pend = pendenciasHoje(e);
+  // 0.3.384 (v401): Inspeções escondidas em Personalizar não entram nas pendências nem no prazo vencido.
+  const semInsp = !!e.ferramentas?.atual?.ocultas?.includes("inspecoes");
+  const p0 = pendenciasHoje(e);
+  const pend = semInsp ? { ...p0, total: 0, prazoVencido: 0 } : p0;
   const outros = pendenciasOutrosCards(e.ferramentas?.atual ?? null);
   kpis.push(
     {
@@ -188,9 +191,9 @@ export function montarResumo(e: EntradaResumo): KpiApresentacao[] {
         "Pendências abertas (todas as ferramentas)",
         pend.total + (outros?.pendentes ?? 0),
         false,
-        [`${pl(pend.total, "inspeção", "inspeções")}`, ...(outros?.partes ?? [])].join(" · "),
+        [...(semInsp ? [] : [`${pl(pend.total, "inspeção", "inspeções")}`]), ...(outros?.partes ?? [])].join(" · "),
       ),
-      nota: outros ? `Inspeções: ${pend.sub}` : "Carregando os outros cards…",
+      nota: !outros ? "Carregando os outros cards…" : semInsp ? undefined : `Inspeções: ${pend.sub}`,
     },
     {
       ...hoje("prazo_vencido", "Prazo vencido", pend.prazoVencido + (outros?.atrasados ?? 0), false, "Inspeções, NCs e Ações 5W2H (só elas têm prazo)"),

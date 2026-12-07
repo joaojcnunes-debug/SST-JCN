@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AlertTriangle, Building2, HardHat, Lock } from "lucide-react";
 import type { IndicadoresSeguranca } from "@/lib/indicadores/tipos";
-import { linkNc, temAcesso, type FiltrosTela } from "@/lib/indicadores/tela";
+import { linkNc, mostra, temAcesso, type FiltrosTela } from "@/lib/indicadores/tela";
 import { fmtData } from "@/lib/utils";
 
 /** "Pontos de atenção" (de hoje): empresas com mais pendências, NCs vencidas há mais tempo e C.A. vencidos. */
@@ -34,6 +34,7 @@ export default function PontosAtencao({ data, filtros }: { data: IndicadoresSegu
         </Lista>
 
         <Lista
+          oculto={!mostra(data, "nao_conformidade")}
           titulo="NCs vencidas há mais tempo"
           icone={<AlertTriangle className="size-4" />}
           rodape={temAcesso(data, "nao_conformidade") ? <Link href={linkNc(filtros, "vencidas")} className="text-xs font-medium text-marca-primary hover:underline">Ver todas as vencidas →</Link> : undefined}
@@ -52,7 +53,7 @@ export default function PontosAtencao({ data, filtros }: { data: IndicadoresSegu
           )}
         </Lista>
 
-        <Lista titulo="C.A. vencidos" icone={<HardHat className="size-4" />}>
+        <Lista oculto={!mostra(data, "epi")} titulo="C.A. vencidos" icone={<HardHat className="size-4" />}>
           {!temAcesso(data, "epi") ? (
             <SemAcesso />
           ) : !a.ca_vencidos?.length ? (
@@ -70,7 +71,9 @@ export default function PontosAtencao({ data, filtros }: { data: IndicadoresSegu
   );
 }
 
-function Lista({ titulo, icone, children, rodape }: { titulo: string; icone: React.ReactNode; children: React.ReactNode; rodape?: React.ReactNode }) {
+function Lista({ titulo, icone, children, rodape, oculto }: { titulo: string; icone: React.ReactNode; children: React.ReactNode; rodape?: React.ReactNode; oculto?: boolean }) {
+  // 0.3.384 (v401): ferramenta escondida em Personalizar.
+  if (oculto) return null;
   return (
     <div className="glass reveal-up flex flex-col rounded-2xl p-4">
       <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800">

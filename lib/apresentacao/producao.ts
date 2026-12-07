@@ -106,7 +106,8 @@ export function linhasProducao(
   colaborador: boolean,
   inspecoes?: InspecoesDashboard | null,
 ): LinhaProducao[] {
-  return FERRAMENTAS.map((def): LinhaProducao => {
+  // 0.3.384 (v401): as ferramentas escondidas em Personalizar não entram (nem na soma dos documentos).
+  return FERRAMENTAS.filter((def) => !atual?.ocultas?.includes(def.chave)).map((def): LinhaProducao => {
     const linha = montarLinha(def, atual, comp, comparar, colaborador);
     if (def.chave !== "inspecoes" || !inspecoes || !linha.acesso) return linha;
     const anterior = comparar === "nenhum" ? null : inspecoes.anterior;

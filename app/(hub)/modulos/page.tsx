@@ -55,6 +55,8 @@ import { plural, rotuloDoCard } from "@/lib/indicadores/status";
 import { useIndicadoresSeguranca } from "@/lib/hooks/useIndicadoresSeguranca";
 import { periodoPronto } from "@/lib/indicadores/variacao";
 import { rodapeCard } from "@/lib/indicadores/tela";
+import { aplicarFerramentas } from "@/lib/indicadores/config";
+import { useIndicadoresConfig } from "@/lib/hooks/useIndicadoresConfig";
 import { useUnidadeAtiva } from "@/lib/store";
 
 type Categoria = "seguranca" | "psicossocial" | "interno";
@@ -1043,7 +1045,9 @@ function IndicadoresCard(c: HubCardCfg) {
   const unidade = useUnidadeAtiva((s) => s.id);
   const { inicio, fim } = periodoPronto("mes");
   const { data, isLoading, isError } = useIndicadoresSeguranca({ inicio, fim, empresa: null, unidade: unidade ?? null });
-  const r = rodapeCard(data?.hoje);
+  // 0.3.384 (v401): sem as ferramentas escondidas em Personalizar (a mesma conta da tela).
+  const { config } = useIndicadoresConfig();
+  const r = rodapeCard(data ? aplicarFerramentas(data, config).hoje : undefined);
   return (
     <HubCard
       {...c}

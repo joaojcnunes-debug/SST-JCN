@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "indicadores-personalizar",
+    data: "2026-12-07",
+    tipo: "novidade",
+    titulo: "Indicadores: escolha o que aparece",
+    texto:
+      "Novo botão Personalizar na tela Indicadores e na barra da Apresentação. Dá para escolher quais ferramentas entram " +
+      "(as desmarcadas saem das tabelas, dos gráficos e dos totais de pendências, documentos e taxa de conclusão), quais " +
+      "cartões do topo da tela aparecem, quais cartões do Resumo executivo e quais seções da Apresentação (também no PDF). " +
+      "A escolha vale para todos que veem os Indicadores; quem edita (Admin ou Técnico com o módulo) é quem muda.",
+    onde: "Indicadores › Personalizar · Apresentação › Personalizar",
+    impacto: "Nada muda até alguém desmarcar algo. A lista Empresas com mais pendências continua contando todas as ferramentas.",
+    versoes: ["0.3.384"],
+  },
+  {
     id: "apresentacao-indicadores-e4b",
     data: "2026-12-06",
     tipo: "novidade",

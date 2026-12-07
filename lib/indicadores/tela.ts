@@ -124,8 +124,13 @@ export function temAcesso(d: Pick<IndicadoresSeguranca, "acesso">, modulo: Modul
   return d.acesso ? d.acesso[modulo] !== false : true;
 }
 
+/** 0.3.384 (v401): a ferramenta não foi escondida na configuração (Personalizar). */
+export function mostra(d: Pick<IndicadoresSeguranca, "ocultas">, ferramenta: string): boolean {
+  return !d.ocultas?.includes(ferramenta);
+}
+
 export function linhasSituacao(d: IndicadoresSeguranca): LinhaSituacao[] {
-  return MODULOS_TABELA.map((m) => {
+  return MODULOS_TABELA.filter((m) => mostra(d, m.chave)).map((m) => {
     const acesso = temAcesso(d, m.modulo);
     const per = acesso ? d.atual.modulos?.[m.chave] ?? null : null;
     const hoje = acesso ? d.hoje.modulos?.[m.chave] ?? null : null;
