@@ -64,7 +64,9 @@ export type ModuloPermitido =
   | "comercial"
   | "consolidacao_psicossocial"
   /** v397: tela Indicadores de Segurança do Trabalho (só leitura; para gerentes e diretores). */
-  | "indicadores_seguranca";
+  | "indicadores_seguranca"
+  /** v402: cálculo da Brigada de Incêndio (NT 2-11 do CBMERJ). */
+  | "brigada_incendio";
 
 export const TODOS_MODULOS: ModuloPermitido[] = [
   "painel",
@@ -87,6 +89,7 @@ export const TODOS_MODULOS: ModuloPermitido[] = [
   "comercial",
   "consolidacao_psicossocial",
   "indicadores_seguranca",
+  "brigada_incendio",
 ];
 
 /**
@@ -109,6 +112,7 @@ export const CATEGORIAS_MODULO: { label: string; modulos: ModuloPermitido[] }[] 
       "aep",
       "investigacao_acidente",
       "epi",
+      "brigada_incendio",
       "consolidacao_psicossocial",
     ],
   },
@@ -151,6 +155,7 @@ export const ROTULO_MODULO: Record<ModuloPermitido, string> = {
   comercial: "Comercial – Oportunidades de venda",
   consolidacao_psicossocial: "Consolidação Psicossocial de Grupo",
   indicadores_seguranca: "Indicadores de Segurança do Trabalho (gestão)",
+  brigada_incendio: "Brigada de Incêndio (NT 2-11 CBMERJ)",
 };
 
 // ─── Investigação de Acidente de Trabalho ────────────────────────────────────
