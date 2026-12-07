@@ -175,7 +175,7 @@ export function montarPendencias(e: EntradaE3): SecaoPendencias {
   }));
 
   const hj = e.ferramentas?.hoje.modulos ?? null;
-  const modulos = hj ? ROTULO_MODULO.filter(([m]) => m in hj).map(([m, rotulo]) => ({ rotulo, pendentes: hj[m]?.pendentes ?? null })) : null;
+  const modulos = hj ? ROTULO_MODULO.filter(([m]) => m in hj && !e.ferramentas?.ocultas?.includes(m)).map(([m, rotulo]) => ({ rotulo, pendentes: hj[m]?.pendentes ?? null })) : null;
 
   const ac = acoesDaPessoa(e);
   let acoes: SecaoPendencias["acoes"] = null;
@@ -264,7 +264,7 @@ export function montarAtrasos(e: EntradaE3): SecaoAtrasos {
   const inspVencidas = itens.filter((i) => i.vencido).length;
   const hj = e.ferramentas?.hoje.modulos ?? {};
   const porModulo = [
-    { modulo: "Inspeções", vencidos: inspVencidas },
+    ...(e.ferramentas?.ocultas?.includes("inspecoes") ? [] : [{ modulo: "Inspeções", vencidos: inspVencidas }]),
     ...(hj.nao_conformidade ? [{ modulo: "Não Conformidades", vencidos: hj.nao_conformidade.atrasados ?? 0 }] : []),
     ...(hj.acoes_5w2h ? [{ modulo: "Ações 5W2H", vencidos: hj.acoes_5w2h.atrasados ?? 0 }] : []),
   ];

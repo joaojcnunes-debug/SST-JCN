@@ -185,6 +185,8 @@ export interface IndicadoresSeguranca {
   hoje: BlocoHoje;
   series: PontoSerie[];
   gerado_em: string;
+  /** 0.3.384 (v401): ferramentas escondidas pela configuração (preenchido na tela por `aplicarFerramentas`). */
+  ocultas?: string[];
 }
 
 export interface FiltrosIndicadores {

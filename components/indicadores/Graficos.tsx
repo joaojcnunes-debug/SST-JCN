@@ -5,7 +5,7 @@ import { Lock } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BalaoGrafico, BalaoUmValor, LinhaBalao } from "@/components/ui/BalaoGrafico";
 import type { IndicadoresSeguranca, PontoSerie } from "@/lib/indicadores/tipos";
-import { linkAcoes, linkNc, temAcesso, type FiltrosTela } from "@/lib/indicadores/tela";
+import { linkAcoes, linkNc, mostra, temAcesso, type FiltrosTela } from "@/lib/indicadores/tela";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,7 +23,9 @@ function rotuloMes(mes: string): string {
   return `${MESES[Number(m) - 1]}/${a.slice(2)}`;
 }
 
-function Cartao({ titulo, sub, children, className, acao }: { titulo: string; sub: string; children: React.ReactNode; className?: string; acao?: React.ReactNode }) {
+function Cartao({ titulo, sub, children, className, acao, oculto }: { titulo: string; sub: string; children: React.ReactNode; className?: string; acao?: React.ReactNode; oculto?: boolean }) {
+  // 0.3.384 (v401): ferramenta escondida em Personalizar.
+  if (oculto) return null;
   return (
     <div className={cn("glass reveal-up flex flex-col rounded-2xl p-5", className)}>
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -98,7 +100,7 @@ export default function Graficos({ data, filtros }: { data: IndicadoresSeguranca
     <section className="space-y-4">
       <h2 className="text-sm font-semibold text-gray-800">Evolução e distribuição</h2>
       <div className="grid gap-4 lg:grid-cols-3">
-        <Cartao titulo="Inspeções por mês" sub={`12 meses (${fimSerie}) · pela data da inspeção`}>
+        <Cartao oculto={!mostra(data, "inspecoes")} titulo="Inspeções por mês" sub={`12 meses (${fimSerie}) · pela data da inspeção`}>
           {!temInsp ? (
             <SemAcesso />
           ) : soma("inspecoes") === 0 ? (
@@ -116,7 +118,7 @@ export default function Graficos({ data, filtros }: { data: IndicadoresSeguranca
           )}
         </Cartao>
 
-        <Cartao titulo="NCs registradas × encerradas" sub="12 meses · NCs do mês e quantas delas já foram encerradas">
+        <Cartao oculto={!mostra(data, "nao_conformidade")} titulo="NCs registradas × encerradas" sub="12 meses · NCs do mês e quantas delas já foram encerradas">
           {!temNc ? (
             <SemAcesso />
           ) : soma("ncs") === 0 ? (
@@ -136,7 +138,7 @@ export default function Graficos({ data, filtros }: { data: IndicadoresSeguranca
           )}
         </Cartao>
 
-        <Cartao titulo="Acidentes por mês" sub="12 meses · com e sem afastamento">
+        <Cartao oculto={!mostra(data, "investigacao_acidente")} titulo="Acidentes por mês" sub="12 meses · com e sem afastamento">
           {!temAcid ? (
             <SemAcesso />
           ) : soma("acidentes") === 0 ? (
@@ -161,6 +163,7 @@ export default function Graficos({ data, filtros }: { data: IndicadoresSeguranca
         </Cartao>
 
         <Cartao
+          oculto={!mostra(data, "nao_conformidade")}
           titulo="NCs por NR"
           sub="As 5 NRs com mais NCs no período"
           acao={temNc ? <Link href={linkNc(filtros, "abertas")} className="text-xs font-medium text-marca-primary hover:underline">NCs abertas →</Link> : undefined}
@@ -183,6 +186,7 @@ export default function Graficos({ data, filtros }: { data: IndicadoresSeguranca
         </Cartao>
 
         <Cartao
+          oculto={!mostra(data, "acoes_5w2h")}
           titulo="Ações 5W2H"
           sub="Criadas e concluídas no período · abertas e vencidas hoje"
           className="lg:col-span-2"

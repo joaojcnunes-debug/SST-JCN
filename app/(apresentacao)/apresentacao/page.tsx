@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, Info, SlidersHorizontal } from "lucide-react";
 import BarraApresentacao from "@/components/apresentacao/BarraApresentacao";
 import KpiGrande from "@/components/apresentacao/KpiGrande";
 import TabelaProducao from "@/components/apresentacao/TabelaProducao";
@@ -11,6 +11,9 @@ import { ConteudoAtrasos, ConteudoEvolucao, ConteudoPendencias } from "@/compone
 import { ConteudoConquistas, ConteudoRecordes, ConteudoTecnicos } from "@/components/apresentacao/SecoesE4";
 import { ConteudoConclusao, ConteudoPrograma } from "@/components/apresentacao/SecoesE4b";
 import BotaoGerarPdf from "@/components/ui/BotaoGerarPdf";
+import PersonalizarModal from "@/components/indicadores/PersonalizarModal";
+import { useIndicadoresConfig } from "@/lib/hooks/useIndicadoresConfig";
+import { aplicarFerramentas, resumoVisivel, secaoVisivel, totalOcultos } from "@/lib/indicadores/config";
 import Secao from "@/components/apresentacao/Secao";
 import { DashboardSkeleton } from "@/components/ui/PageSkeletons";
 import { useApresentacao } from "@/lib/hooks/useApresentacao";
@@ -99,10 +102,18 @@ export default function ApresentacaoPage() {
   const filtroRpc = { unidade: (filtros?.unidade ?? unidadeAtiva) || null, responsavel: filtros?.colaborador || null };
   const indAtual = useIndicadoresSeguranca({ inicio: datas?.inicio ?? "", fim: datas?.fim ?? "", ...filtroRpc }, !!datas);
   const indComp = useIndicadoresSeguranca({ inicio: datasComp?.inicio ?? "", fim: datasComp?.fim ?? "", ...filtroRpc }, !!datasComp);
+  // 0.3.384 (v401): o que foi escondido em Personalizar (igual para todos) sai das contas e da tela.
+  const { config } = useIndicadoresConfig();
+  const [personalizar, setPersonalizar] = useState(false);
   const ferramentas = useMemo(
-    () => (indAtual.data ? { atual: indAtual.data, comp: indComp.data ?? null } : null),
-    [indAtual.data, indComp.data],
+    () =>
+      indAtual.data
+        ? { atual: aplicarFerramentas(indAtual.data, config), comp: indComp.data ? aplicarFerramentas(indComp.data, config) : null }
+        : null,
+    [indAtual.data, indComp.data, config],
   );
+  const secoes = useMemo(() => SECOES.filter((s) => secaoVisivel(config, s.id)), [config]);
+  const ver = (id: string) => secaoVisivel(config, id);
 
   const entrada = useMemo(
     () => (filtros && ap.dados ? { ...ap.dados, ferramentas, faixa: filtros, comparar: filtros.comparar, colaborador: filtros.colaborador, mesAtual, hoje, agora: Date.now() } : null),
@@ -186,8 +197,9 @@ export default function ApresentacaoPage() {
   }, [ap.dados, hoje]);
   useGravarSnapshot(itensPS, "", "pulso_saude");
   const itensPend = useMemo(
-    () => (filtros && !filtros.colaborador && resumo && ferramentas && e3 ? itensPendencias(resumo, e3.pendencias.kpis.criticas) : null),
-    [filtros, resumo, ferramentas, e3],
+    // Com ferramenta escondida o total seria parcial: a foto só é gravada com todas as ferramentas.
+    () => (filtros && !filtros.colaborador && !config.ferramentas.length && resumo && ferramentas && e3 ? itensPendencias(resumo, e3.pendencias.kpis.criticas) : null),
+    [filtros, resumo, ferramentas, e3, config.ferramentas.length],
   );
   useGravarSnapshot(itensPend, filtros?.unidade ?? "", "pendencias");
 
@@ -241,7 +253,7 @@ export default function ApresentacaoPage() {
       if (!apresentando) return;
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
         e.preventDefault();
-        irPara(Math.min(atual + 1, SECOES.length - 1));
+        irPara(Math.min(atual + 1, secoes.length - 1));
       } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
         e.preventDefault();
         irPara(Math.max(atual - 1, 0));
@@ -249,7 +261,7 @@ export default function ApresentacaoPage() {
     };
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [apresentando, atual, irPara, apresentar, sair]);
+  }, [apresentando, atual, irPara, apresentar, sair, secoes.length]);
 
   // Qual seção está na tela (para as bolinhas e para as setas).
   useEffect(() => {
@@ -265,7 +277,7 @@ export default function ApresentacaoPage() {
     );
     secoes.forEach((s) => obs.observe(s));
     return () => obs.disconnect();
-  }, [resumo, e2, e3, e4, producao, programa, conclusao]);
+  }, [resumo, e2, e3, e4, producao, programa, conclusao, secoes]);
 
   if (!filtros) return <DashboardSkeleton />;
 
@@ -313,6 +325,17 @@ export default function ApresentacaoPage() {
         atualizando={ap.atualizando}
         onAtualizar={ap.atualizar}
         onApresentar={() => void apresentar()}
+        botaoPersonalizar={
+          <button
+            type="button"
+            onClick={() => setPersonalizar(true)}
+            title="Escolher os cartões, as ferramentas e as seções que aparecem (vale para todos)"
+            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 active:scale-95"
+          >
+            <SlidersHorizontal className="size-3.5" /> Personalizar
+            {totalOcultos(config) > 0 && <span className="rounded-full bg-gray-100 px-1.5 text-[10px] text-gray-500">{totalOcultos(config)} ocultos</span>}
+          </button>
+        }
         botaoPdf={
           <BotaoGerarPdf
             label="Exportar PDF"
@@ -324,6 +347,7 @@ export default function ApresentacaoPage() {
           />
         }
       />
+      <PersonalizarModal open={personalizar} onClose={() => setPersonalizar(false)} />
       {/* PDF: A4 paisagem (só nesta página; o app de desktop respeita o tamanho do CSS). */}
       <style>{"@media print { @page { size: A4 landscape; margin: 8mm; } }"}</style>
 
@@ -356,7 +380,7 @@ export default function ApresentacaoPage() {
       </Secao>
 
       {/* 2 · Resumo executivo */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("resumo")}
         id="resumo"
         titulo="Resumo executivo"
         leitura={`O que a equipe produziu em ${rotuloFaixa(filtros)}${rotuloComp ? `, comparado com ${rotuloComp}` : ""}. Os cartões marcados "hoje" mostram a situação de agora.`}
@@ -371,7 +395,7 @@ export default function ApresentacaoPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-              {resumo.map((k) => (
+              {resumo.filter((k) => resumoVisivel(config, k.chave)).map((k) => (
                 <KpiGrande key={k.chave} kpi={k} rotuloComparacao={rotuloComp} />
               ))}
             </div>
@@ -386,7 +410,7 @@ export default function ApresentacaoPage() {
       </Secao>
 
       {/* 3 · Produção por ferramenta (v398: todos os cards) */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("producao")}
         id="producao"
         titulo="Produção por ferramenta"
         leitura={`O que cada ferramenta concluiu em ${rotuloFaixa(filtros)}${rotuloComp ? ` e a variação contra ${rotuloComp}` : ""}; pendentes e atrasados são de hoje.`}
@@ -411,55 +435,55 @@ export default function ApresentacaoPage() {
       </Secao>
 
       {/* 4 · Produção de campo */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("campo")}
         id="campo" titulo="Produção de campo" leitura={`Quem foi a campo em ${rotuloFaixa(filtros)}, quanto tempo levou e como foram os últimos 12 meses.`}>
         {e2 ? <ConteudoCampo d={e2.campo} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 5 · Produção do escritório */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("escritorio")}
         id="escritorio" titulo="Produção do escritório" leitura={`Documentos que entraram e saíram do escritório em ${rotuloFaixa(filtros)}, quem entregou e a situação de hoje.`}>
         {e2 ? <ConteudoEscritorio d={e2.escritorio} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 6 · Tempo nas atividades */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("tempo")}
         id="tempo" titulo="Tempo nas atividades" leitura={`Horas apontadas, quanto leva cada documento e inspeção, e onde o documento espera (${rotuloFaixa(filtros)}).`}>
         {e2 ? <ConteudoTempo d={e2.tempo} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 7 · Pendências */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("pendencias")}
         id="pendencias" titulo="Pendências" leitura="O que está aberto hoje: no campo, no escritório, por pessoa, por ferramenta e no Plano de Ação.">
         {e3 ? <ConteudoPendencias d={e3.pendencias} colaborador={filtros.colaborador} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 8 · Atrasos e vencimentos */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("atrasos")}
         id="atrasos" titulo="Atrasos e vencimentos" leitura={`Entregas no prazo em ${rotuloFaixa(filtros)}, o que está vencido hoje e a validade dos documentos dos clientes.`}>
         {e3 ? <ConteudoAtrasos d={e3.atrasos} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 9 · Evolução */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("evolucao")}
         id="evolucao" titulo="Evolução" leitura={`Os últimos 12 meses, com a média móvel de 3 meses${rotuloComp ? ` e o total do período comparado com ${rotuloComp}` : ""}.`}>
         {e3 ? <ConteudoEvolucao d={e3.evolucao} rotuloComp={rotuloComp} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 10 · Melhor mês e recordes */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("recordes")}
         id="recordes" titulo="Melhor mês e recordes" leitura="O mês mais forte dos últimos 12, os recordes do histórico e quem se destacou no período.">
         {e4 ? <ConteudoRecordes d={e4.recordes} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 11 · Conquistas */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("conquistas")}
         id="conquistas" titulo="Conquistas" leitura={`O que a equipe alcançou em ${rotuloFaixa(filtros)}: o que o sistema mede e o que a gerência registrou.`}>
         {e4 ? <ConteudoConquistas d={e4.conquistas} podeGravar={podeGravar && !conquistas.error} faixa={filtros} unidade={filtros.unidade ?? ""} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 12 · Indicadores técnicos */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("tecnicos")}
         id="tecnicos" titulo="Indicadores técnicos" leitura={`O que as ferramentas técnicas mostraram em ${rotuloFaixa(filtros)} (só os indicadores com dados).`}>
         {indAtual.error ? (
           <div className="glass flex items-start gap-2 rounded-2xl p-5 text-sm text-red-700">
@@ -474,13 +498,13 @@ export default function ApresentacaoPage() {
       </Secao>
 
       {/* 13 · Evolução do Programa (não depende do período) */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("programa")}
         id="programa" titulo="Evolução do Programa" leitura="Desde quando o painel existe e o quanto ele cresceu: do 1º registro até hoje.">
         {programa ? <ConteudoPrograma d={programa} mesFechado={rotuloMesAbs(mesAtual - 1, true)} /> : <DashboardSkeleton />}
       </Secao>
 
       {/* 14 · Conclusão */}
-      <Secao cabecalho={cab}
+      <Secao cabecalho={cab} oculta={!ver("conclusao")}
         id="conclusao" titulo="Conclusão" leitura={`O resumo de ${rotuloFaixa(filtros)}, os pontos de atenção e os próximos passos.`}>
         {conclusao && e4 ? (
           <ConteudoConclusao
@@ -497,7 +521,7 @@ export default function ApresentacaoPage() {
 
       {/* Bolinhas: seção atual (botões, não links — a página não sai para outra rota). */}
       <nav aria-label="Seções" className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/40 px-3 py-1.5 backdrop-blur print:hidden">
-        {SECOES.map((s, i) => (
+        {secoes.map((s, i) => (
           <button
             key={s.id}
             type="button"

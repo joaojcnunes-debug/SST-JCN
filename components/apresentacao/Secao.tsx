@@ -10,6 +10,7 @@ export default function Secao({
   leitura,
   cabecalho,
   children,
+  oculta,
 }: {
   id: string;
   titulo: string;
@@ -17,7 +18,10 @@ export default function Secao({
   /** Linha do topo de cada página do PDF (marca, título, período, unidade); não aparece na tela. */
   cabecalho?: ReactNode;
   children: ReactNode;
+  /** 0.3.384 (v401): seção escondida em Personalizar (não aparece na tela nem no PDF). */
+  oculta?: boolean;
 }) {
+  if (oculta) return null;
   return (
     <section
       id={id}
