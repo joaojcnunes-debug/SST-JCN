@@ -189,6 +189,7 @@ export const MODULO_DA_ROTA: Readonly<Record<string, ModuloPermitido | readonly 
   "texto-padrao": "painel",
   aep: "aep",
   aet: "aet",
+  "brigada-incendio": "brigada_incendio",
   "analise-quimicos": "analise_quimicos",
   "apreciacao-maquinas": "apreciacao_maquinas",
   comercial: "comercial",

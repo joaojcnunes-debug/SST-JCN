@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "brigada-incendio-calculo",
+    data: "2026-12-07",
+    tipo: "novidade",
+    titulo: "Brigada de Incêndio: cálculo pela NT 2-11 do CBMERJ",
+    texto:
+      "Card novo em Segurança do Trabalho. Escolha a ocupação (com mais de uma, vale a de maior risco), informe a área " +
+      "construída e as pessoas de cada turno por setor ou pela edificação inteira (incluindo terceirizados). A tela mostra " +
+      "quantos brigadistas voluntários (Anexo C) e bombeiros civis (Anexo D) cada turno precisa, a memória de cálculo com os " +
+      "itens da norma, o treinamento exigido e avisos. A lista usa a numeração da NT 2-11 e mostra o código do COSCIP atual.",
+    onde: "Início › Segurança do Trabalho › Brigada de Incêndio",
+    impacto: "Só calcula na tela; nada é gravado ainda. O Admin libera o módulo para os outros usuários.",
+    versoes: ["0.3.385"],
+  },
+  {
     id: "indicadores-personalizar",
     data: "2026-12-07",
     tipo: "novidade",

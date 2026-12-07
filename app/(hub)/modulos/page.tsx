@@ -37,6 +37,7 @@ import {
   Network,
   FileText,
   BarChart3,
+  Flame,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUserStore } from "@/lib/store";
@@ -176,6 +177,18 @@ const CARDS: HubCardCfg[] = [
     categoria: "seguranca",
     skipStats: true,
     staticLabel: "Controle de EPI por empresa",
+  },
+  // v402 (0.3.385): cálculo da brigada pela NT 2-11 do CBMERJ (Anexos C e D). Sem contagem: rótulo fixo.
+  {
+    modulo: "brigada_incendio",
+    href: "/brigada-incendio",
+    title: "Brigada de Incêndio",
+    description: "Quantos brigadistas e bombeiros civis por turno, pela NT 2-11 do CBMERJ, com memória de cálculo",
+    icon: <Flame className="size-12" />,
+    accent: "#C2410C",
+    categoria: "seguranca",
+    skipStats: true,
+    staticLabel: "Dimensionamento · NT 2-11 CBMERJ",
   },
   {
     modulo: "consolidacao_psicossocial",
