@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "brigada-incendio-salvar-pdf",
+    data: "2026-12-07",
+    tipo: "novidade",
+    titulo: "Brigada de Incêndio: salvar por empresa, revisões e PDF",
+    texto:
+      "O cálculo da brigada agora é salvo por empresa e edificação. A tela inicial lista os cálculos de cada empresa, com " +
+      "busca e filtro rascunho/finalizado. Ao finalizar, o resultado fica guardado como foi entregue e não muda mais; para " +
+      "alterar, use Nova revisão (Rev. 01, 02…), e todas as revisões da edificação aparecem no histórico. O botão Gerar PDF " +
+      "monta o laudo com os dados, o resultado por turno, a memória de cálculo, o treinamento e a assinatura do responsável; " +
+      "o PDF entra em PDFs Gerados e nos documentos da empresa.",
+    onde: "Início › Segurança do Trabalho › Brigada de Incêndio",
+    impacto: "Admin e Técnico salvam e finalizam; Visualizador só consulta. Só o Admin reabre um finalizado ou apaga.",
+    versoes: ["0.3.386"],
+  },
+  {
     id: "brigada-incendio-calculo",
     data: "2026-12-07",
     tipo: "novidade",

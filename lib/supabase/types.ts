@@ -2458,6 +2458,8 @@ export interface Database {
       indicadores_snapshot: TableShape<Record<string, unknown>>;
       // v401: o que fica escondido nos Indicadores e na Apresentação (uma linha, igual para todos).
       indicadores_config: TableShape<Record<string, unknown>>;
+
+      brigada_calculos: TableShape<Record<string, unknown>>;
       gestao_google_contas: TableShape<Record<string, unknown>>;
       gestao_google_eventos: TableShape<Record<string, unknown>>;
       gestao_google_fila: TableShape<Record<string, unknown>>;
