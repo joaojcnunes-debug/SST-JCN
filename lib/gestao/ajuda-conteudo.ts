@@ -239,8 +239,9 @@ const BASE: TopicoAjuda[] = [
     grupo: CONFIG,
     titulo: "Modelos de tarefa",
     blocos: [
-      { tipo: "p", texto: "Configurar ▾ › **Modelos de tarefa** (Gestor da lista): guardam descrição, checklist, subtarefas, os **campos da lista**, prioridade, etiquetas e prazo em dias. Use em **Usar modelo…** na tarefa ou em automações. O modelo mostra só os campos que a tarefa padrão da lista mostra." },
-      { tipo: "p", texto: "**Padrão desta lista**: marque no modelo e a **Nova tarefa** da lista já abre com ele aplicado (o que você escrever por cima fica). Só um modelo é o padrão por lista: marcar outro tira a marca do anterior. Ao criar um modelo, o editor já abre com essa opção." },
+      { tipo: "p", texto: "Configurar ▾ › **Modelos de tarefa** (Gestor da lista): guardam descrição, checklist, subtarefas e os campos da coluna da direita: responsáveis, seguidores, prioridade, região, produtos, empresa, etiquetas, término (em dias depois de criar), estimativa, pontos e os **campos da lista**. Use em **Usar modelo…** na tarefa ou em automações." },
+      { tipo: "p", texto: "**O modelo abre na mesma janela da tarefa**: o nome do modelo fica no lugar do título, com as abas Descrição, Subtarefas e Checklist, e à direita os campos na **mesma ordem da tarefa padrão** da lista (o que a lista esconde não aparece). Não tem Status, Início nem Recorrência. O que ficar vazio não muda a Nova tarefa, e o que a pessoa já preencheu fica. **Novo modelo** só é criado ao clicar em **Salvar modelo**." },
+      { tipo: "p", texto: "**Padrão desta lista**: marque no modelo e a **Nova tarefa** da lista já abre com ele aplicado (o que você escrever por cima fica). Só um modelo é o padrão por lista: marcar outro tira a marca do anterior. A opção fica no topo da janela do modelo." },
       { tipo: "dica", texto: "Se trocar o código do modelo depois, as automações que usam o código antigo param." },
     ],
   },

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { aplicarModelo, resumoModelo, somarDiasUteis, type EstadoNovaTarefa } from "./modelos";
+import { aplicarModelo, limparValoresModelo, resumoModelo, somarDiasUteis, type EstadoNovaTarefa } from "./modelos";
 import { acaoDaTecla } from "./atalhos";
 
 const vazio: EstadoNovaTarefa = { titulo: "", descricao: "", prioridade: "Media", prazo: "", etiquetas: [], checklist: [], subtarefas: [] };
@@ -46,6 +46,22 @@ describe("Modelo de tarefa", () => {
     const r = aplicarModelo({ ...vazio, campos: { a: "meu", b: "" } }, { titulo: "x", campos: { a: "PJ", b: "Sim", c: ["1"] } }, "2026-11-13");
     assert.deepEqual(r.campos, { a: "meu", b: "Sim", c: ["1"] });
     assert.match(resumoModelo({ titulo: "x", campos: { a: "PJ", b: "" } }), /1 campo/);
+  });
+  test("campos fixos (v409): responsáveis, seguidores, empresa, estimativa e pontos só nos vazios", () => {
+    const valores = { responsaveis: ["Ana@x.com", ""], seguidores: ["ana@x.com", "bia@x.com"], id_empresa: "e1", estimativa_min: 90, pontos: 3 };
+    const r = aplicarModelo(vazio, { titulo: "x", valores }, "2026-11-13");
+    assert.deepEqual(r.responsaveis, ["ana@x.com"]);
+    assert.deepEqual(r.seguidores, ["bia@x.com"]); // quem é responsável não vira seguidor
+    assert.equal(r.idEmpresa, "e1");
+    assert.equal(r.estimativaMin, 90);
+    assert.equal(r.pontos, "3");
+    const meu = aplicarModelo({ ...vazio, responsaveis: ["eu@x.com"], idEmpresa: "e9", estimativaMin: 30, pontos: "8" }, { titulo: "x", valores }, "2026-11-13");
+    assert.deepEqual(meu.responsaveis, ["eu@x.com"]);
+    assert.equal(meu.idEmpresa, "e9");
+    assert.equal(meu.estimativaMin, 30);
+    assert.equal(meu.pontos, "8");
+    assert.deepEqual(limparValoresModelo({ responsaveis: [], estimativa_min: 0, pontos: null, id_empresa: "" }), {});
+    assert.match(resumoModelo({ titulo: "x", valores }), /1 responsável · empresa/);
   });
   test("resumo", () => {
     assert.equal(resumoModelo(visita), "descrição · 2 itens no checklist · 1 subtarefa · prazo em 3 dias úteis");
