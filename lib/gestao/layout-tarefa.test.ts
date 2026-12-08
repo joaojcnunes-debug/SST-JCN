@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DIVISORIA, LAYOUT_PADRAO, herancaLayout, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, preencherVazios, resolverLayout, valoresPadrao,
+  DIVISORIA, LAYOUT_PADRAO, herancaLayout, inserirDepois, limparDivisorias, mover, moverPara, obrigatoriosVazios, paraGravar, preencherVazios, resolverLayout, valoresPadrao,
 } from "./layout-tarefa";
 
 const campos = [{ id: "a", nome: "Tipo de cliente" }, { id: "b", nome: "Serviço à parte" }];
@@ -92,4 +92,14 @@ test("valor padrão (v408): guarda só nos campos que aceitam e só os que apare
 
 test("preencherVazios: não apaga o que já tem valor", () => {
   assert.deepEqual(preencherVazios({ a: "meu", b: "", c: [] }, { a: "PJ", b: "x", c: ["y"], d: true }), { a: "meu", b: "x", c: ["y"], d: true });
+});
+
+test("moverPara (0.3.392): antes/depois do alvo, para cima e para baixo", () => {
+  const l = ["a", "b", "c", "d"];
+  assert.deepEqual(moverPara(l, 3, 0, false), ["d", "a", "b", "c"]);
+  assert.deepEqual(moverPara(l, 3, 0, true), ["a", "d", "b", "c"]);
+  assert.deepEqual(moverPara(l, 0, 2, false), ["b", "a", "c", "d"]);
+  assert.deepEqual(moverPara(l, 0, 2, true), ["b", "c", "a", "d"]);
+  assert.deepEqual(moverPara(l, 0, 3, true), ["b", "c", "d", "a"]);
+  assert.deepEqual(moverPara(l, 1, 1, true), l);
 });

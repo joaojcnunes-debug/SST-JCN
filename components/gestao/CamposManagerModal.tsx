@@ -3,7 +3,7 @@
 import Dica from "@/components/ui/Dica";
 import { DICAS_GESTAO_LISTA } from "@/lib/dicas/gestao";
 import { useState } from "react";
-import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw, Layers, Folder, Wand2 } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw, Layers, Folder, Wand2, GripVertical } from "lucide-react";
 import ValorPadraoCampo from "@/components/gestao/ValorPadraoCampo";
 import { formatarCampoValor } from "@/components/gestao/CampoInput";
 import Modal from "@/components/ui/Modal";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/hooks/useGestao";
 import { CAMPO_PRODUTOS_ID } from "@/lib/gestao/regiao-produtos";
 import {
-  DIVISORIA, FIXOS, FIXOS_COM_PADRAO, TIPOS_CAMPO, TRAVADOS, idDoCampo, temValor, mover, paraGravar, resolverLayout, type ItemLayout, type OrigemLayout,
+  DIVISORIA, FIXOS, FIXOS_COM_PADRAO, TIPOS_CAMPO, TRAVADOS, idDoCampo, temValor, mover, moverPara, paraGravar, resolverLayout, type ItemLayout, type OrigemLayout,
 } from "@/lib/gestao/layout-tarefa";
 
 /** v407: Campos da tarefa de um Espaço ou de uma Pasta (o padrão das listas dele/dela). */
@@ -94,6 +94,39 @@ export default function CamposManagerModal({
     }));
   // v408 (0.3.391): a linha com o editor do valor padrão aberto.
   const [padraoAberto, setPadraoAberto] = useState<string | null>(null);
+  // 0.3.392: arrastar as linhas (além das setas).
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [soltarEm, setSoltarEm] = useState<{ i: number; depois: boolean } | null>(null);
+  const arrastavel = (i: number) => (podeEditar && !ocupado ? {
+    onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+      if (arrastando == null) return;
+      e.preventDefault();
+      const r = e.currentTarget.getBoundingClientRect();
+      const depois = e.clientY > r.top + r.height / 2;
+      if (soltarEm?.i !== i || soltarEm.depois !== depois) setSoltarEm({ i, depois });
+    },
+    onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const de = arrastando;
+      setArrastando(null);
+      setSoltarEm(null);
+      if (de != null && de !== i) gravar(moverPara(layout, de, i, soltarEm?.depois ?? false));
+    },
+  } : {});
+  const marcaSoltar = (i: number) =>
+    soltarEm?.i === i && arrastando !== i ? (soltarEm.depois ? " border-b-2 border-b-marca-primary" : " border-t-2 border-t-marca-primary") : arrastando === i ? " opacity-40" : "";
+  const alca = (i: number) => podeEditar && (
+    <span
+      draggable={!ocupado}
+      onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); setArrastando(i); }}
+      onDragEnd={() => { setArrastando(null); setSoltarEm(null); }}
+      title="Arraste para mudar a ordem"
+      aria-label="Arrastar para mudar a ordem"
+      className="shrink-0 cursor-grab rounded p-0.5 text-gray-300 hover:bg-gray-100 hover:text-gray-500 active:cursor-grabbing"
+    >
+      <GripVertical className="size-4" />
+    </span>
+  );
 
   // Campo novo: na lista, é da lista; no espaço, do espaço. Na pasta não se cria campo (só se arruma o padrão).
   const podeCriar = podeEditar && (ehLista ? !!idQuadro : nivel?.tipo === "space");
@@ -143,7 +176,8 @@ export default function CamposManagerModal({
             );
             if (it.k === DIVISORIA) {
               return (
-                <div key={chaveLinha} className="flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-2.5 py-1">
+                <div key={chaveLinha} {...arrastavel(i)} className={`flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-2.5 py-1${marcaSoltar(i)}`}>
+                  {alca(i)}
                   {setas}
                   <span className="flex-1 text-center text-[11px] uppercase tracking-wide text-gray-400">divisória</span>
                   {podeEditar && (
@@ -165,8 +199,9 @@ export default function CamposManagerModal({
               ? null
               : c ? formatarCampoValor(c, it.d) : Array.isArray(it.d) ? (it.d as string[]).join(", ") : it.k === "prioridade" && it.d === "Media" ? "Média" : String(it.d);
             return (
-              <div key={chaveLinha} className={`rounded-lg border p-2.5 ${visivel ? "border-gray-200 bg-white" : "border-gray-200 bg-gray-50"}`}>
+              <div key={chaveLinha} {...arrastavel(i)} className={`rounded-lg border p-2.5 ${visivel ? "border-gray-200 bg-white" : "border-gray-200 bg-gray-50"}${marcaSoltar(i)}`}>
                 <div className="flex flex-wrap items-center gap-2">
+                  {alca(i)}
                   {setas}
                   {c ? (
                     <>
