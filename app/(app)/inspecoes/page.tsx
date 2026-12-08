@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import InspecaoRow, { ACOES_FIXAS } from "@/components/inspecoes/InspecaoRow";
+import PedidosCorrecaoPendentes from "@/components/inspecoes/PedidosCorrecaoPendentes";
 import { useAssociadosPorInspecao } from "@/lib/hooks/useInspecaoAssociados";
 import { TabelaSkeleton } from "@/components/ui/PageSkeletons";
 import Pagination from "@/components/ui/Pagination";
@@ -230,6 +231,8 @@ function InspecoesInner() {
 
   return (
     <div className="space-y-4">
+      {/* 0.3.387 (banco v404): pedidos de correção da data de conclusão aguardando o supervisor. */}
+      <PedidosCorrecaoPendentes supervisor={isAdmin} />
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         {/* 28/10: a busca por ID/empresa saiu daqui — a empresa se escolhe no seletor. */}
         <div className="min-w-[240px] flex-1 max-w-xl">

@@ -35,6 +35,7 @@ import { useVoltaInspecao } from "@/lib/hooks/useVoltaInspecao";
 import { rotuloVolta } from "@/lib/inspecoes/volta";
 import { ehSupervisor, useCurrentUser } from "@/lib/hooks/useUsuario";
 import AssociadosElaboracao from "@/components/inspecoes/AssociadosElaboracao";
+import CorrecaoConclusao from "@/components/inspecoes/CorrecaoConclusao";
 import AguardandoInicio, { useAguardandoInicio } from "@/components/inspecoes/AguardandoInicio";
 import { soConsultaDocumento } from "@/lib/inspecoes/acoes-lista";
 import PainelTempoDocumento from "@/components/inspecoes/PainelTempoDocumento";
@@ -460,6 +461,17 @@ export default function RelatorioChabraPage({ params }: Props) {
                 {/* Mesma frase da coluna "Associados" da lista (lib/inspecoes/documento). */}
                 {situacaoDocumento(inspecao, associados.map((a) => a.nome), "longo")?.texto}
               </p>
+              {/* 0.3.387 (banco v404): supervisor corrige a data de conclusão; o ADM pede a correção. */}
+              {podeElaborar && inspecao.elaboracao_status === "CONCLUIDO" && (
+                <CorrecaoConclusao
+                  idInspecao={id}
+                  concluidaEm={inspecao.elaboracao_concluida_em ?? null}
+                  dataInspecao={inspecao.data_inspecao ?? null}
+                  supervisor={ehSupervisor(user)}
+                  podeSolicitar={!!user && user.perfil !== "Cliente"}
+                  emailUsuario={user?.email}
+                />
+              )}
             </div>
           </div>
           {podeElaborar && (
