@@ -11,6 +11,7 @@ import type { AlocadoSubtarefa } from "@/lib/gestao/subtarefa-colunas";
 import type { ResumoIa } from "@/lib/gestao/ia-resumo";
 import { comPadrao, type FiltrosGestao } from "@/lib/gestao/filtros";
 import type { SlaTarefa } from "@/lib/gestao/sla";
+import type { ItemLayout } from "@/lib/gestao/layout-tarefa";
 
 /** Slug de status. Os 4 defaults existem em todo quadro; quadros podem ter status customizados. */
 export type StatusTarefa = string;
@@ -506,6 +507,45 @@ export function useExcluirCampo() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["gestao-campos"] }),
     onError: (e) => toast.error(mensagemErro(e, "Não foi possível excluir o campo.")),
+  });
+}
+
+/** v405 (0.3.388): a tarefa padrão da lista (gestao_quadros.layout_tarefa; null = o padrão de sempre). */
+export function useLayoutTarefa(idQuadro: string | null | undefined) {
+  return useQuery({
+    queryKey: ["gestao-layout-tarefa", idQuadro],
+    enabled: !!idQuadro,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb.from("gestao_quadros").select("layout_tarefa").eq("id_quadro", idQuadro!).maybeSingle();
+      if (error) throw error;
+      return ((data as { layout_tarefa?: unknown } | null)?.layout_tarefa ?? null) as ItemLayout[] | null;
+    },
+  });
+}
+
+export function useSalvarLayoutTarefa() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { idQuadro: string; layout: ItemLayout[] | null }) => {
+      const sb = createSupabaseBrowserClient() as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: unknown }> };
+      const { error } = await sb.rpc("gestao_salvar_layout_tarefa", { p_id_quadro: p.idQuadro, p_layout: p.layout });
+      if (error) throw error;
+    },
+    // A tela muda na hora (caixinhas e setas); se o banco recusar, volta como estava.
+    onMutate: async (p) => {
+      const chave = ["gestao-layout-tarefa", p.idQuadro];
+      await qc.cancelQueries({ queryKey: chave });
+      const antes = qc.getQueryData(chave);
+      qc.setQueryData(chave, p.layout);
+      return { antes };
+    },
+    onSettled: (_d, _e, p) => qc.invalidateQueries({ queryKey: ["gestao-layout-tarefa", p.idQuadro] }),
+    onError: (e, p, ctx) => {
+      qc.setQueryData(["gestao-layout-tarefa", p.idQuadro], (ctx as { antes?: unknown } | undefined)?.antes ?? null);
+      toast.error(mensagemErro(e, "Não foi possível salvar os campos da tarefa."));
+    },
   });
 }
 

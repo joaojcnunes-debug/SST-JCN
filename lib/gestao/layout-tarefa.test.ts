@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  DIVISORIA, LAYOUT_PADRAO, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, resolverLayout,
+} from "./layout-tarefa";
+
+const campos = [{ id: "a", nome: "Tipo de cliente" }, { id: "b", nome: "Serviço à parte" }];
+
+test("sem layout gravado: o padrão de sempre, com os campos da lista no fim", () => {
+  const l = resolverLayout(null, campos);
+  assert.deepEqual(l.slice(0, LAYOUT_PADRAO.length).map((x) => x.k), LAYOUT_PADRAO.map((x) => x.k));
+  assert.deepEqual(l.slice(-2).map((x) => x.k), ["campo:a", "campo:b"]);
+  assert.equal(l.find((x) => x.k === "regiao")?.o, true);
+  assert.equal(paraGravar(l, campos), null);
+});
+
+test("layout gravado: tira campo excluído e repetido, completa o que falta e trava a Região", () => {
+  const l = resolverLayout(
+    [{ k: "campo:a" }, { k: "campo:zz" }, { k: "regiao", v: false }, { k: "campo:a" }, { k: "pontos", v: false, o: true }],
+    campos,
+  );
+  assert.deepEqual(l.slice(0, 3), [{ k: "campo:a" }, { k: "regiao", o: true }, { k: "pontos", v: false, o: true }]);
+  assert.ok(l.some((x) => x.k === "responsavel"));
+  assert.equal(l[l.length - 1].k, "campo:b");
+  assert.equal(l.filter((x) => x.k === "campo:a").length, 1);
+});
+
+test("inserir depois, mover e limpar divisórias", () => {
+  const base = resolverLayout(null, campos);
+  const l = inserirDepois(base, { k: "campo:a" }, "produtos");
+  const i = l.findIndex((x) => x.k === "produtos");
+  assert.equal(l[i + 1].k, "campo:a");
+  assert.equal(l.filter((x) => x.k === "campo:a").length, 1);
+  assert.equal(inserirDepois(base, { k: "campo:b" }, null).at(-1)?.k, "campo:b");
+  assert.deepEqual(mover(["x", "y", "z"], 0, 2), ["y", "z", "x"]);
+  assert.deepEqual(
+    limparDivisorias([{ k: DIVISORIA }, { k: "a" }, { k: DIVISORIA }, { k: DIVISORIA }, { k: "b" }, { k: DIVISORIA }]).map((x) => x.k),
+    ["a", DIVISORIA, "b"],
+  );
+});
+
+test("obrigatórios vazios: só os visíveis e que existem na janela", () => {
+  const l = [{ k: "campo:a", o: true }, { k: "pontos", o: true, v: false }, { k: "empresa", o: true }, { k: "etiquetas", o: true }];
+  const vazio = (k: string) => k !== "etiquetas";
+  assert.deepEqual(obrigatoriosVazios(l, campos, vazio), ["Tipo de cliente", "Empresa"]);
+  assert.deepEqual(obrigatoriosVazios(l, campos, vazio, (k) => k !== "empresa"), ["Tipo de cliente"]);
+});

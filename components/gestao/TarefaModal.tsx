@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { mensagemErro } from "@/lib/errors";
@@ -30,7 +30,7 @@ import {
   useAnexos, useExcluirAnexo,
   useResolverComentario, useMoverForcandoRequisito, ehErroRequisito, useSlaTarefas, useTempoTarefa, totalSegundos, formatarDuracao,
   type GestaoTempo,
-  useModelos, useResponsaveisSugeridos, useEquipeDaLista,
+  useModelos, useResponsaveisSugeridos, useEquipeDaLista, useLayoutTarefa,
   type GestaoTarefa, type StatusTarefa, type PrioridadeTarefa, type Subtarefa, type GestaoSubtarefa, type GestaoStatus, type GestaoCampo, type GestaoVinculado,
 } from "@/lib/hooks/useGestao";
 import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
@@ -48,6 +48,8 @@ import { linkTarefa } from "@/lib/gestao/link-tarefa";
 import ListaSuspensaMultipla from "@/components/gestao/ListaSuspensaMultipla";
 import { CAMPO_PRODUTOS_ID, REGIOES, comRegiao, opcoesComMarcados, regiaoDasEtiquetas } from "@/lib/gestao/regiao-produtos";
 import { avisoRoteamento } from "@/lib/gestao/aviso-roteamento";
+import { DIVISORIA, idDoCampo, limparDivisorias, obrigatoriosVazios, resolverLayout } from "@/lib/gestao/layout-tarefa";
+import CriarCampoTarefa from "@/components/gestao/CriarCampoTarefa";
 import { acoesDaRegra } from "@/lib/gestao/automacao-completa";
 import { situacaoResposta, situacaoResolucao, fmtPrazo, fmtMeta, type SituacaoSla } from "@/lib/gestao/sla";
 import { entrouNaColunaEm, formatarTempoLongo } from "@/lib/gestao/tempo-etapas";
@@ -204,6 +206,7 @@ export default function TarefaModal({
   inicial = null,
   novaSubDe = null,
   onVoltarAoOriginal,
+  podeConfigurar = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -224,6 +227,8 @@ export default function TarefaModal({
   /** Janela de subtarefa aberta de DENTRO da tarefa-mãe (11/11/2026): o nome da mãe no topo só fecha esta janela e a mãe,
    *  que está embaixo, volta. Sem isto (subtarefa aberta pelo cartão, Agenda, link…), o nome troca a janela para a mãe. */
   onVoltarAoOriginal?: () => void;
+  /** v405 (0.3.388): Gestor da lista — vê "+ Criar campo" no fim da coluna da direita. */
+  podeConfigurar?: boolean;
 }) {
   // 11/11/2026: "Subtarefa de <nome>" no topo é clicável e leva ao cartão original. Aberta sozinha, a janela passa a
   // mostrar a tarefa-mãe no lugar da subtarefa (mesmo quadro, mesmos status e campos). Fechar ou abrir outra volta ao normal.
@@ -406,6 +411,8 @@ export default function TarefaModal({
   const salvarRef = useRef<HTMLButtonElement>(null);
   const painelRef = useRef<HTMLElement>(null);
   const { data: quadros } = useQuadros();
+  // v405 (0.3.388): a tarefa padrão da lista (ordem, o que aparece e o que é obrigatório na coluna da direita).
+  const { data: layoutSalvo } = useLayoutTarefa(open ? (tarefa?.id_quadro ?? idQuadro) : null);
   const { data: timeline } = useTarefaHistorico(tarefa?.id_tarefa);
   const nComentarios = (timeline ?? []).filter((i) => i.kind === "comentario").length;
   // v353: desde quando a tarefa está na coluna atual (última mudança de status gravada pelo banco).
@@ -772,6 +779,14 @@ export default function TarefaModal({
       requestAnimationFrame(() => painelRef.current?.querySelector<HTMLElement>('[data-campo="regiao"] select')?.focus());
       return;
     }
+    // v405 (0.3.388): os campos que a tarefa padrão da lista marcou como obrigatórios (a Região já foi vista acima).
+    const faltam = obrigatoriosVazios(layout, camposGrade, linhaVazia, (k) => k !== "regiao" && linhaExiste(k));
+    if (faltam.length) {
+      toast.error(`Preencha: ${faltam.join(", ")}.`);
+      setAba("detalhes");
+      setPainelAberto(true);
+      return;
+    }
     if (horaInicio && horaFim && dataInicio && dataInicio === prazo && horaFim < horaInicio) {
       toast.error("A hora fim não pode ser antes da hora de início no mesmo dia.");
       return;
@@ -1071,6 +1086,31 @@ export default function TarefaModal({
   const camposOrigemGrade = ehSub ? camposOrigem : camposOrigem.filter((c) => c.id !== CAMPO_PRODUTOS_ID);
   const regiao = regiaoDasEtiquetas(etiquetas);
   const totalChecklist = tarefa ? checklist.length : rascunhoChecklist.length;
+  // v405 (0.3.388): a coluna da direita segue a tarefa padrão da lista. Linha escondida que tem valor continua à vista
+  // (esconder não some com o que já foi preenchido).
+  const layout = resolverLayout(layoutSalvo, camposGrade);
+  const obrigatorios = new Set(layout.filter((x) => x.o && x.v !== false).map((x) => x.k));
+  /** A janela de subtarefa não tem Região, Produtos, Empresa nem Recorrência. */
+  const linhaExiste = (k: string) => !ehSub || !["regiao", "produtos", "empresa", "recorrencia"].includes(k);
+  function linhaVazia(k: string): boolean {
+    const id = idDoCampo(k);
+    if (id) return campoVazio(valoresCampos[id]);
+    switch (k) {
+      case "responsavel": return responsaveisEmails.length === 0;
+      case "regiao": return !regiao;
+      case "produtos": return produtosMarcados.length === 0;
+      case "empresa": return !idEmpresa;
+      case "etiquetas": return !etiquetas.some((e) => !REGIOES.some((r) => r.tag === e)); // a etiqueta da Região não conta
+      case "inicio": return !dataInicio;
+      case "termino": return !prazo;
+      case "recorrencia": return !recTipo;
+      case "estimativa": return estH.trim() === "" && estM.trim() === "";
+      case "seguidores": return seguidoresEmails.length === 0;
+      case "checklist": return totalChecklist === 0;
+      case "pontos": return pontos.trim() === "";
+      default: return false;
+    }
+  }
   const feitosChecklist = tarefa ? checklist.filter((i) => i.feito).length : 0;
   const atrasada = !!prazo && prazo < isoLocal(new Date()) && statusMap.get(status)?.tipo !== "concluido";
   const estimadoAtual = (parseInt(estH || "0", 10) || 0) * 60 + (parseInt(estM || "0", 10) || 0);
@@ -1164,7 +1204,9 @@ export default function TarefaModal({
 
   /** Campo com valor (ou já aberto pelo "Adicionar") mostra a caixa; vazio mostra "Adicionar" — ou "—" para quem só lê. */
   function campoOuAdicionar(chave: string, cheio: boolean, rotulo: string, caixa: () => ReactNode) {
-    if (cheio || camposAbertos.has(chave)) return caixa();
+    // Obrigatório (tarefa padrão, v405): a caixa já aparece, sem o "Adicionar".
+    const obrig = !ro && obrigatorios.has(chave.startsWith("campo-") ? `campo:${chave.slice(6)}` : chave);
+    if (cheio || obrig || camposAbertos.has(chave)) return caixa();
     return ro ? <SemValor /> : <BotaoAdicionar rotulo={rotulo} onClick={() => abrirCampo(chave)} />;
   }
 
@@ -1192,11 +1234,310 @@ export default function TarefaModal({
         )}
         {ro
           ? emails.length === 0 && <SemValor />
-          : camposAbertos.has(chave)
+          : camposAbertos.has(chave) || obrigatorios.has(chave)
             ? busca
             : <BotaoAdicionar rotulo={rotulo} onClick={() => abrirCampo(chave)} />}
       </div>
     );
+  }
+
+  /** v405 (0.3.388): a linha `k` da coluna da direita (a ordem e o que aparece vêm da tarefa padrão da lista). */
+  function linhaDoPainel(k: string, visivel: boolean): ReactNode {
+    const id = idDoCampo(k);
+    if (id) {
+      const c = camposGrade.find((x) => x.id === id);
+      if (!c) return null;
+      return (
+        <LinhaCampo key={c.id} icone={List} rotulo={c.nome} campo={`campo-${c.id}`} obrigatorio={!ro && obrigatorios.has(`campo:${c.id}`)} largo={c.tipo === "multi"}>
+              {campoOuAdicionar(`campo-${c.id}`, c.tipo === "multi" || c.tipo === "checkbox" || !campoVazio(valoresCampos[c.id]), c.nome, () => (
+                <CampoInput campo={c} value={valoresCampos[c.id]} onChange={(v) => setValoresCampos((s) => ({ ...s, [c.id]: v }))} disabled={ro} />
+              ))}
+            </LinhaCampo>
+      );
+    }
+    switch (k) {
+      case "responsavel":
+        return (
+          <LinhaCampo icone={UserRound} rotulo={responsaveisEmails.length > 1 ? `Responsáveis (${responsaveisEmails.length})` : "Responsável"} campo="responsavel" obrigatorio={!ro && obrigatorios.has("responsavel")}>
+            {pessoas(
+              "responsavel",
+              "Responsável",
+              responsaveisEmails,
+              (em) => setResponsaveisEmails((s) => s.filter((x) => x !== em)),
+              <UsuarioCombobox
+                usuarios={usuariosDaLista.filter((u) => !responsaveisEmails.includes(u.email.toLowerCase()))}
+                value=""
+                onChange={(em) => {
+                  if (!em) return;
+                  const e = em.toLowerCase();
+                  setResponsaveisEmails((s) => [...new Set([...s, e])]);
+                  setSeguidoresEmails((s) => s.filter((x) => x.toLowerCase() !== e)); // responsável não é também seguidor
+                }}
+                placeholder={responsaveisEmails.length === 0 ? "Buscar responsável…" : "Adicionar responsável…"}
+                className={`${caixaPainel} w-full`}
+              />,
+              true,
+            )}
+            {pedeRespSug && respSugeridosDaLista.length > 0 && (
+              <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-gray-500">
+                <span>Costuma fazer tarefas parecidas:</span>
+                {respSugeridosDaLista.map((r) => (
+                  <button
+                    key={r.email}
+                    type="button"
+                    onClick={() => {
+                      const e = r.email.toLowerCase();
+                      setResponsaveisEmails((s) => [...new Set([...s, e])]);
+                      setSeguidoresEmails((s) => s.filter((x) => x.toLowerCase() !== e)); // responsável não é também seguidor
+                    }}
+                    title={`Responsável em ${r.tarefas} tarefa(s) parecida(s) deste quadro`}
+                    className="max-w-full truncate rounded-full border border-marca-primary/40 bg-white px-2 py-0.5 font-medium text-marca-primary hover:bg-marca-light"
+                  >
+                    {r.nome}
+                  </button>
+                ))}
+              </div>
+            )}
+          </LinhaCampo>
+        );
+      case "prioridade":
+        return (
+          <LinhaCampo icone={Flag} rotulo="Prioridade" campo="prioridade">
+            <div className="flex items-center gap-2">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: corPrioridade }} aria-hidden />
+              <select value={prioridade} disabled={ro} onChange={(e) => setPrioridade(e.target.value as PrioridadeTarefa)} aria-label="Prioridade" className={`${caixaPainel} w-full`}>
+                {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </div>
+          </LinhaCampo>
+        );
+      case "regiao":
+        return (
+          <LinhaCampo icone={MapPin} rotulo="Região" campo="regiao" obrigatorio={!ro}>
+                {ro && !regiao ? <SemValor /> : (
+                  <select
+                    value={regiao ?? ""}
+                    disabled={ro}
+                    required
+                    aria-required
+                    aria-invalid={!regiao}
+                    onChange={(e) => setEtiquetas((s) => comRegiao(s, e.target.value || null))}
+                    aria-label="Região (obrigatória)"
+                    className={`${caixaPainel} w-full ${!regiao ? "border-red-300 bg-red-50/40" : ""}`}
+                  >
+                    <option value="">Selecione…</option>
+                    {REGIOES.map((r) => <option key={r.tag} value={r.tag}>{r.label}</option>)}
+                  </select>
+                )}
+                {!ro && !regiao && <p className="mt-0.5 text-[11px] text-red-600">Obrigatória para salvar.</p>}
+              </LinhaCampo>
+        );
+      case "produtos":
+        return (
+          <LinhaCampo icone={Package} rotulo="Produtos" campo="produtos" obrigatorio={!ro && obrigatorios.has("produtos")}>
+                <ListaSuspensaMultipla
+                  opcoes={opcoesComMarcados(campoProdutos?.opcoes ?? catalogoProdutos, produtosMarcados)}
+                  valor={produtosMarcados}
+                  onChange={(v) => setValoresCampos((s) => ({ ...s, [CAMPO_PRODUTOS_ID]: v }))}
+                  disabled={ro}
+                />
+              </LinhaCampo>
+        );
+      case "empresa":
+        return (
+          <LinhaCampo icone={Building2} rotulo="Empresa" campo="empresa" obrigatorio={!ro && obrigatorios.has("empresa")}>
+                {ro ? (
+                  idEmpresa ? (
+                    <Link href={`/empresas/${idEmpresa}`} className="block truncate py-1.5 text-sm font-medium text-marca-primary hover:underline">
+                      {nomeEmpresaDe(idEmpresa) ?? idEmpresa}
+                    </Link>
+                  ) : <SemValor />
+                ) : campoOuAdicionar("empresa", !!idEmpresa, "Empresa", () => (
+                  <div className="flex items-center gap-1">
+                    <div className="min-w-0 flex-1">
+                      <EmpresaSelect value={idEmpresa} onChange={(v) => setIdEmpresa(v || null)} allowAll placeholder="Buscar empresa…" />
+                    </div>
+                    {idEmpresa && (
+                      <Link href={`/empresas/${idEmpresa}`} target="_blank" title="Abrir a ficha da empresa" aria-label="Abrir a ficha da empresa" className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-marca-primary">
+                        <ExternalLink className="size-4" />
+                      </Link>
+                    )}
+                  </div>
+                ))}
+                {!ro && !idEmpresa && sugestoesEmpresa.length > 0 && (
+                  <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-gray-500">
+                    <span>{sugestoesEmpresa.length > 1 ? "Sugeridas pelo título:" : sugestoesEmpresa[0].por === "cnpj" ? "Sugerida pelo CNPJ do título:" : "Sugerida pelo título:"}</span>
+                    {sugestoesEmpresa.map((s) => (
+                      <button
+                        key={s.id_empresa}
+                        type="button"
+                        onClick={() => { setIdEmpresa(s.id_empresa); abrirCampo("empresa"); }}
+                        title="Usar esta empresa (grava ao salvar)"
+                        className="max-w-full truncate rounded-full border border-marca-primary/40 bg-white px-2 py-0.5 font-medium text-marca-primary hover:bg-marca-light"
+                      >
+                        {s.nome}{s.municipio ? ` · ${s.municipio}` : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </LinhaCampo>
+        );
+      case "etiquetas":
+        return (
+          <LinhaCampo icone={Tag} rotulo="Etiquetas" campo="etiquetas" obrigatorio={!ro && obrigatorios.has("etiquetas")}>
+            {campoOuAdicionar("etiquetas", etiquetas.length > 0, "Etiquetas", () => (
+              <MultiChipInput value={etiquetas} onChange={setEtiquetas} sugestoes={etiquetasSugeridas} placeholder="Adicionar etiqueta…" ro={ro} />
+            ))}
+          </LinhaCampo>
+        );
+      case "inicio":
+        return (
+          <LinhaCampo icone={CalendarDays} rotulo="Início" campo="inicio" obrigatorio={!ro && obrigatorios.has("inicio")}>
+            {campoOuAdicionar("inicio", !!(dataInicio || horaInicio), "Início", () => (
+              <CampoData
+                data={dataInicio}
+                hora={horaInicio}
+                onChange={(d, h) => { setDataInicio(d); setHoraInicio(h); }}
+                max={prazo || undefined}
+                ro={ro}
+                rotulo="Início"
+                abrirAoMontar={!(dataInicio || horaInicio)}
+                caixaCls={caixaPainel}
+              />
+            ))}
+          </LinhaCampo>
+        );
+      case "termino":
+        return (
+          <LinhaCampo icone={CalendarCheck} rotulo="Término" campo="termino" obrigatorio={!ro && obrigatorios.has("termino")}>
+            {campoOuAdicionar("termino", !!(prazo || horaFim), "Término", () => (
+              <CampoData
+                data={prazo}
+                hora={horaFim}
+                onChange={(d, h) => { setPrazo(d); setHoraFim(h); }}
+                min={dataInicio || undefined}
+                ro={ro}
+                rotulo="Término"
+                atrasada={atrasada}
+                abrirAoMontar={!(prazo || horaFim)}
+                caixaCls={caixaPainel}
+              />
+            ))}
+          </LinhaCampo>
+        );
+      case "recorrencia":
+        return (
+          <LinhaCampo icone={Repeat} rotulo="Recorrência" campo="recorrencia">
+              {campoOuAdicionar("recorrencia", !!recTipo, "Recorrência", () => (
+                <div className="space-y-1.5">
+                  <select value={recTipo} disabled={ro} onChange={(e) => setRecTipo(e.target.value as "" | "diaria" | "semanal" | "mensal")} aria-label="Recorrência" className={`${caixaPainel} w-full`}>
+                    <option value="">Não repete</option>
+                    <option value="diaria">Diária</option>
+                    <option value="semanal">Semanal</option>
+                    <option value="mensal">Mensal</option>
+                  </select>
+                  {recTipo && (
+                    <span className="flex items-center gap-1.5 text-sm text-gray-600">a cada
+                      <input type="number" min="1" value={recInt} disabled={ro} onChange={(e) => setRecInt(parseInt(e.target.value || "1", 10))} aria-label="Intervalo da recorrência" className={`${caixaPainel} w-16`} />
+                      {recTipo === "diaria" ? "dia(s)" : recTipo === "semanal" ? "semana(s)" : "mês(es)"}
+                    </span>
+                  )}
+                  {recTipo && (
+                    <p className="text-[11px] text-gray-400">
+                      Uma nova tarefa é criada automaticamente a cada período (a partir do prazo), e a repetição passa para ela.
+                      Para parar, escolha &quot;Não repete&quot; na tarefa mais recente.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </LinhaCampo>
+        );
+      case "seguidores":
+        return (
+          <LinhaCampo icone={Users} rotulo="Seguidores" campo="seguidores" obrigatorio={!ro && obrigatorios.has("seguidores")}>
+            {pessoas(
+              "seguidores",
+              "Seguidor",
+              seguidoresEmails,
+              (em) => setSeguidoresEmails((s) => s.filter((x) => x !== em)),
+              <UsuarioCombobox
+                usuarios={usuariosFull.filter((u) => !responsaveisEmails.includes(u.email.toLowerCase()) && !seguidoresEmails.includes(u.email))}
+                value=""
+                onChange={(em) => { if (em) setSeguidoresEmails((s) => [...new Set([...s, em])]); }}
+                placeholder="Adicionar seguidor…"
+                className={`${caixaPainel} w-full`}
+              />,
+              false,
+            )}
+          </LinhaCampo>
+        );
+      case "checklist":
+        return (
+          <LinhaCampo icone={ListChecks} rotulo="Checklist" campo="checklist">
+            {totalChecklist > 0 ? (
+              <button type="button" onClick={() => setAba("checklist")} title="Abrir o checklist" className="flex w-full items-center gap-2 py-1.5 text-left text-sm text-gray-800 hover:text-marca-primary">
+                <span className="font-medium">{tarefa ? `${feitosChecklist}/${totalChecklist}` : `${totalChecklist} item(ns)`}</span>
+                {tarefa && (
+                  <span className="h-1.5 flex-1 rounded-full bg-gray-100" aria-hidden>
+                    <span className="block h-full rounded-full bg-marca-primary" style={{ width: `${Math.round((feitosChecklist / totalChecklist) * 100)}%` }} />
+                  </span>
+                )}
+              </button>
+            ) : ro ? <SemValor /> : <BotaoAdicionar rotulo="Checklist" onClick={() => setAba("checklist")} />}
+          </LinhaCampo>
+        );
+      case "pontos":
+        return (
+          <LinhaCampo icone={Gauge} rotulo="Pontos" campo="pontos" obrigatorio={!ro && obrigatorios.has("pontos")}>
+            {campoOuAdicionar("pontos", pontos.trim() !== "", "Pontos", () => (
+              <input type="number" min="0" value={pontos} disabled={ro} onChange={(e) => setPontos(e.target.value)} placeholder="—" aria-label="Pontos (esforço)" className={`${caixaPainel} w-24`} />
+            ))}
+          </LinhaCampo>
+        );
+      case "estimativa":
+        // Tempo gasto e Atendimento (só leitura) acompanham a Estimativa, mesmo com ela escondida.
+        return (
+          <>
+            {tarefa && (
+              <LinhaCampo icone={Clock} rotulo="Tempo gasto">
+              <div className="pt-1">
+                <RegistroTempo idTarefa={tarefa.id_tarefa} podeEditar={podeEditar} semRotulo />
+                {estimadoAtual > 0 && (
+                  <div className="mt-1 flex items-center gap-2 px-1" title="Tempo gasto × estimado">
+                    <span className="h-1.5 flex-1 rounded-full bg-gray-100" aria-hidden>
+                      <span className={`block h-full rounded-full ${passouEstimativa ? "bg-red-500" : "bg-marca-primary"}`} style={{ width: `${Math.min(100, pctEstimativa)}%` }} />
+                    </span>
+                    <span className={`shrink-0 text-[11px] ${passouEstimativa ? "font-semibold text-red-600" : "text-gray-500"}`}>
+                      {pctEstimativa}% de {formatarDuracao(estimadoAtual * 60)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </LinhaCampo>
+            )}
+            {(visivel || !linhaVazia("estimativa")) && (
+              <LinhaCampo icone={Hourglass} rotulo="Estimativa" campo="estimativa" obrigatorio={!ro && obrigatorios.has("estimativa")}>
+            {campoOuAdicionar("estimativa", estH.trim() !== "" || estM.trim() !== "", "Estimativa", () => (
+              <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                <input type="number" min="0" value={estH} disabled={ro} onChange={(e) => setEstH(e.target.value)} aria-label="Horas estimadas" className={`${caixaPainel} w-16`} /> h
+                <input type="number" min="0" max="59" value={estM} disabled={ro} onChange={(e) => setEstM(e.target.value)} aria-label="Minutos estimados" className={`${caixaPainel} w-16`} /> min
+              </div>
+            ))}
+          </LinhaCampo>
+            )}
+            {sla && (
+              <LinhaCampo icone={Timer} rotulo="Atendimento">
+              <div className="space-y-1 py-1 text-sm">
+                <LinhaSla rotulo="1ª resposta" meta={sla.meta_resposta} sit={situacaoResposta(sla)} />
+                <LinhaSla rotulo="Resolução" meta={sla.meta_resolucao} sit={situacaoResolucao(sla)} />
+              </div>
+            </LinhaCampo>
+            )}
+          </>
+        );
+      default:
+        return null;
+    }
   }
 
   // Tarefa nova só tem Subtarefas (o resto precisa do id salvo); a janela de uma subtarefa
@@ -1894,275 +2235,14 @@ export default function TarefaModal({
               <p className="mt-0.5 text-[11px] text-gray-500">Nesta coluna há {formatarTempoLongo(Date.now() - new Date(entrouEm).getTime())}</p>
             )}
           </LinhaCampo>
-          <LinhaCampo icone={UserRound} rotulo={responsaveisEmails.length > 1 ? `Responsáveis (${responsaveisEmails.length})` : "Responsável"} campo="responsavel">
-            {pessoas(
-              "responsavel",
-              "Responsável",
-              responsaveisEmails,
-              (em) => setResponsaveisEmails((s) => s.filter((x) => x !== em)),
-              <UsuarioCombobox
-                usuarios={usuariosDaLista.filter((u) => !responsaveisEmails.includes(u.email.toLowerCase()))}
-                value=""
-                onChange={(em) => {
-                  if (!em) return;
-                  const e = em.toLowerCase();
-                  setResponsaveisEmails((s) => [...new Set([...s, e])]);
-                  setSeguidoresEmails((s) => s.filter((x) => x.toLowerCase() !== e)); // responsável não é também seguidor
-                }}
-                placeholder={responsaveisEmails.length === 0 ? "Buscar responsável…" : "Adicionar responsável…"}
-                className={`${caixaPainel} w-full`}
-              />,
-              true,
-            )}
-            {pedeRespSug && respSugeridosDaLista.length > 0 && (
-              <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-gray-500">
-                <span>Costuma fazer tarefas parecidas:</span>
-                {respSugeridosDaLista.map((r) => (
-                  <button
-                    key={r.email}
-                    type="button"
-                    onClick={() => {
-                      const e = r.email.toLowerCase();
-                      setResponsaveisEmails((s) => [...new Set([...s, e])]);
-                      setSeguidoresEmails((s) => s.filter((x) => x.toLowerCase() !== e)); // responsável não é também seguidor
-                    }}
-                    title={`Responsável em ${r.tarefas} tarefa(s) parecida(s) deste quadro`}
-                    className="max-w-full truncate rounded-full border border-marca-primary/40 bg-white px-2 py-0.5 font-medium text-marca-primary hover:bg-marca-light"
-                  >
-                    {r.nome}
-                  </button>
-                ))}
-              </div>
-            )}
-          </LinhaCampo>
-          <LinhaCampo icone={Flag} rotulo="Prioridade" campo="prioridade">
-            <div className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: corPrioridade }} aria-hidden />
-              <select value={prioridade} disabled={ro} onChange={(e) => setPrioridade(e.target.value as PrioridadeTarefa)} aria-label="Prioridade" className={`${caixaPainel} w-full`}>
-                {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </div>
-          </LinhaCampo>
-          {!ehSub && (
-            <>
-              {/* Região e Produtos (0.3.269 = Painel 0.3.908), iguais ao formulário do Comercial, em todas as listas. A Região
-                  grava a etiqueta da unidade; Produtos grava o campo da lista Comercial. */}
-              {/* 0.3.291 (= Painel 0.3.984, 17/11/2026): Região obrigatória — sempre à vista, sem o "Adicionar". */}
-              <LinhaCampo icone={MapPin} rotulo="Região" campo="regiao" obrigatorio={!ro}>
-                {ro && !regiao ? <SemValor /> : (
-                  <select
-                    value={regiao ?? ""}
-                    disabled={ro}
-                    required
-                    aria-required
-                    aria-invalid={!regiao}
-                    onChange={(e) => setEtiquetas((s) => comRegiao(s, e.target.value || null))}
-                    aria-label="Região (obrigatória)"
-                    className={`${caixaPainel} w-full ${!regiao ? "border-red-300 bg-red-50/40" : ""}`}
-                  >
-                    <option value="">Selecione…</option>
-                    {REGIOES.map((r) => <option key={r.tag} value={r.tag}>{r.label}</option>)}
-                  </select>
-                )}
-                {!ro && !regiao && <p className="mt-0.5 text-[11px] text-red-600">Obrigatória para salvar.</p>}
-              </LinhaCampo>
-              <LinhaCampo icone={Package} rotulo="Produtos" campo="produtos">
-                <ListaSuspensaMultipla
-                  opcoes={opcoesComMarcados(campoProdutos?.opcoes ?? catalogoProdutos, produtosMarcados)}
-                  valor={produtosMarcados}
-                  onChange={(v) => setValoresCampos((s) => ({ ...s, [CAMPO_PRODUTOS_ID]: v }))}
-                  disabled={ro}
-                />
-              </LinhaCampo>
-              {/* v338 (Painel v354, item 11): empresa do cadastro. Sem empresa, a sugestão (CNPJ ou nome no título) só preenche
-                  quando a pessoa clica — e grava no Salvar, como os outros campos. A Agenda mostra a empresa de cada atividade. */}
-              <LinhaCampo icone={Building2} rotulo="Empresa" campo="empresa">
-                {ro ? (
-                  idEmpresa ? (
-                    <Link href={`/empresas/${idEmpresa}`} className="block truncate py-1.5 text-sm font-medium text-marca-primary hover:underline">
-                      {nomeEmpresaDe(idEmpresa) ?? idEmpresa}
-                    </Link>
-                  ) : <SemValor />
-                ) : campoOuAdicionar("empresa", !!idEmpresa, "Empresa", () => (
-                  <div className="flex items-center gap-1">
-                    <div className="min-w-0 flex-1">
-                      <EmpresaSelect value={idEmpresa} onChange={(v) => setIdEmpresa(v || null)} allowAll placeholder="Buscar empresa…" />
-                    </div>
-                    {idEmpresa && (
-                      <Link href={`/empresas/${idEmpresa}`} target="_blank" title="Abrir a ficha da empresa" aria-label="Abrir a ficha da empresa" className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-marca-primary">
-                        <ExternalLink className="size-4" />
-                      </Link>
-                    )}
-                  </div>
-                ))}
-                {!ro && !idEmpresa && sugestoesEmpresa.length > 0 && (
-                  <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-gray-500">
-                    <span>{sugestoesEmpresa.length > 1 ? "Sugeridas pelo título:" : sugestoesEmpresa[0].por === "cnpj" ? "Sugerida pelo CNPJ do título:" : "Sugerida pelo título:"}</span>
-                    {sugestoesEmpresa.map((s) => (
-                      <button
-                        key={s.id_empresa}
-                        type="button"
-                        onClick={() => { setIdEmpresa(s.id_empresa); abrirCampo("empresa"); }}
-                        title="Usar esta empresa (grava ao salvar)"
-                        className="max-w-full truncate rounded-full border border-marca-primary/40 bg-white px-2 py-0.5 font-medium text-marca-primary hover:bg-marca-light"
-                      >
-                        {s.nome}{s.municipio ? ` · ${s.municipio}` : ""}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </LinhaCampo>
-            </>
+          {/* v405 (0.3.388): os campos na ordem da tarefa padrão da lista (Configurar › Campos da tarefa). */}
+          {limparDivisorias(
+            layout.filter((it) => it.k === DIVISORIA || (linhaExiste(it.k) && (it.v !== false || it.k === "estimativa" || !linhaVazia(it.k)))),
+          ).map((it, i) =>
+            it.k === DIVISORIA
+              ? <hr key={`divisoria-${i}`} className="!my-3 border-gray-200" />
+              : <Fragment key={it.k}>{linhaDoPainel(it.k, it.v !== false)}</Fragment>,
           )}
-          <LinhaCampo icone={Tag} rotulo="Etiquetas" campo="etiquetas">
-            {campoOuAdicionar("etiquetas", etiquetas.length > 0, "Etiquetas", () => (
-              <MultiChipInput value={etiquetas} onChange={setEtiquetas} sugestoes={etiquetasSugeridas} placeholder="Adicionar etiqueta…" ro={ro} />
-            ))}
-          </LinhaCampo>
-        </div>
-
-        <hr className="my-3 border-gray-200" />
-
-        <div className="space-y-0.5">
-          <LinhaCampo icone={CalendarDays} rotulo="Início" campo="inicio">
-            {campoOuAdicionar("inicio", !!(dataInicio || horaInicio), "Início", () => (
-              <CampoData
-                data={dataInicio}
-                hora={horaInicio}
-                onChange={(d, h) => { setDataInicio(d); setHoraInicio(h); }}
-                max={prazo || undefined}
-                ro={ro}
-                rotulo="Início"
-                abrirAoMontar={!(dataInicio || horaInicio)}
-                caixaCls={caixaPainel}
-              />
-            ))}
-          </LinhaCampo>
-          <LinhaCampo icone={CalendarCheck} rotulo="Término" campo="termino">
-            {campoOuAdicionar("termino", !!(prazo || horaFim), "Término", () => (
-              <CampoData
-                data={prazo}
-                hora={horaFim}
-                onChange={(d, h) => { setPrazo(d); setHoraFim(h); }}
-                min={dataInicio || undefined}
-                ro={ro}
-                rotulo="Término"
-                atrasada={atrasada}
-                abrirAoMontar={!(prazo || horaFim)}
-                caixaCls={caixaPainel}
-              />
-            ))}
-          </LinhaCampo>
-          {!ehSub && (
-            <LinhaCampo icone={Repeat} rotulo="Recorrência" campo="recorrencia">
-              {campoOuAdicionar("recorrencia", !!recTipo, "Recorrência", () => (
-                <div className="space-y-1.5">
-                  <select value={recTipo} disabled={ro} onChange={(e) => setRecTipo(e.target.value as "" | "diaria" | "semanal" | "mensal")} aria-label="Recorrência" className={`${caixaPainel} w-full`}>
-                    <option value="">Não repete</option>
-                    <option value="diaria">Diária</option>
-                    <option value="semanal">Semanal</option>
-                    <option value="mensal">Mensal</option>
-                  </select>
-                  {recTipo && (
-                    <span className="flex items-center gap-1.5 text-sm text-gray-600">a cada
-                      <input type="number" min="1" value={recInt} disabled={ro} onChange={(e) => setRecInt(parseInt(e.target.value || "1", 10))} aria-label="Intervalo da recorrência" className={`${caixaPainel} w-16`} />
-                      {recTipo === "diaria" ? "dia(s)" : recTipo === "semanal" ? "semana(s)" : "mês(es)"}
-                    </span>
-                  )}
-                  {recTipo && (
-                    <p className="text-[11px] text-gray-400">
-                      Uma nova tarefa é criada automaticamente a cada período (a partir do prazo), e a repetição passa para ela.
-                      Para parar, escolha &quot;Não repete&quot; na tarefa mais recente.
-                    </p>
-                  )}
-                </div>
-              ))}
-            </LinhaCampo>
-          )}
-        </div>
-
-        <hr className="my-3 border-gray-200" />
-        <div className="space-y-0.5">
-          {tarefa && (
-            <LinhaCampo icone={Clock} rotulo="Tempo gasto">
-              <div className="pt-1">
-                <RegistroTempo idTarefa={tarefa.id_tarefa} podeEditar={podeEditar} semRotulo />
-                {estimadoAtual > 0 && (
-                  <div className="mt-1 flex items-center gap-2 px-1" title="Tempo gasto × estimado">
-                    <span className="h-1.5 flex-1 rounded-full bg-gray-100" aria-hidden>
-                      <span className={`block h-full rounded-full ${passouEstimativa ? "bg-red-500" : "bg-marca-primary"}`} style={{ width: `${Math.min(100, pctEstimativa)}%` }} />
-                    </span>
-                    <span className={`shrink-0 text-[11px] ${passouEstimativa ? "font-semibold text-red-600" : "text-gray-500"}`}>
-                      {pctEstimativa}% de {formatarDuracao(estimadoAtual * 60)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </LinhaCampo>
-          )}
-          <LinhaCampo icone={Hourglass} rotulo="Estimativa" campo="estimativa">
-            {campoOuAdicionar("estimativa", estH.trim() !== "" || estM.trim() !== "", "Estimativa", () => (
-              <div className="flex items-center gap-1.5 text-sm text-gray-600">
-                <input type="number" min="0" value={estH} disabled={ro} onChange={(e) => setEstH(e.target.value)} aria-label="Horas estimadas" className={`${caixaPainel} w-16`} /> h
-                <input type="number" min="0" max="59" value={estM} disabled={ro} onChange={(e) => setEstM(e.target.value)} aria-label="Minutos estimados" className={`${caixaPainel} w-16`} /> min
-              </div>
-            ))}
-          </LinhaCampo>
-          {sla && (
-            <LinhaCampo icone={Timer} rotulo="Atendimento">
-              <div className="space-y-1 py-1 text-sm">
-                <LinhaSla rotulo="1ª resposta" meta={sla.meta_resposta} sit={situacaoResposta(sla)} />
-                <LinhaSla rotulo="Resolução" meta={sla.meta_resolucao} sit={situacaoResolucao(sla)} />
-              </div>
-            </LinhaCampo>
-          )}
-        </div>
-
-        <hr className="my-3 border-gray-200" />
-
-        <div className="space-y-0.5">
-          <LinhaCampo icone={Users} rotulo="Seguidores" campo="seguidores">
-            {pessoas(
-              "seguidores",
-              "Seguidor",
-              seguidoresEmails,
-              (em) => setSeguidoresEmails((s) => s.filter((x) => x !== em)),
-              <UsuarioCombobox
-                usuarios={usuariosFull.filter((u) => !responsaveisEmails.includes(u.email.toLowerCase()) && !seguidoresEmails.includes(u.email))}
-                value=""
-                onChange={(em) => { if (em) setSeguidoresEmails((s) => [...new Set([...s, em])]); }}
-                placeholder="Adicionar seguidor…"
-                className={`${caixaPainel} w-full`}
-              />,
-              false,
-            )}
-          </LinhaCampo>
-          <LinhaCampo icone={ListChecks} rotulo="Checklist" campo="checklist">
-            {totalChecklist > 0 ? (
-              <button type="button" onClick={() => setAba("checklist")} title="Abrir o checklist" className="flex w-full items-center gap-2 py-1.5 text-left text-sm text-gray-800 hover:text-marca-primary">
-                <span className="font-medium">{tarefa ? `${feitosChecklist}/${totalChecklist}` : `${totalChecklist} item(ns)`}</span>
-                {tarefa && (
-                  <span className="h-1.5 flex-1 rounded-full bg-gray-100" aria-hidden>
-                    <span className="block h-full rounded-full bg-marca-primary" style={{ width: `${Math.round((feitosChecklist / totalChecklist) * 100)}%` }} />
-                  </span>
-                )}
-              </button>
-            ) : ro ? <SemValor /> : <BotaoAdicionar rotulo="Checklist" onClick={() => setAba("checklist")} />}
-          </LinhaCampo>
-          <LinhaCampo icone={Gauge} rotulo="Pontos" campo="pontos">
-            {campoOuAdicionar("pontos", pontos.trim() !== "", "Pontos", () => (
-              <input type="number" min="0" value={pontos} disabled={ro} onChange={(e) => setPontos(e.target.value)} placeholder="—" aria-label="Pontos (esforço)" className={`${caixaPainel} w-24`} />
-            ))}
-          </LinhaCampo>
-          {/* Campos personalizados do quadro. Múltipla escolha e caixa de seleção já são compactos e
-              aparecem direto; os demais vazios ficam como "Adicionar". */}
-          {camposGrade.map((c) => (
-            <LinhaCampo key={c.id} icone={List} rotulo={c.nome} campo={`campo-${c.id}`} largo={c.tipo === "multi"}>
-              {campoOuAdicionar(`campo-${c.id}`, c.tipo === "multi" || c.tipo === "checkbox" || !campoVazio(valoresCampos[c.id]), c.nome, () => (
-                <CampoInput campo={c} value={valoresCampos[c.id]} onChange={(v) => setValoresCampos((s) => ({ ...s, [c.id]: v }))} disabled={ro} />
-              ))}
-            </LinhaCampo>
-          ))}
           {/* Campos que vieram do cartão de origem (v325): só leitura, com o nome do quadro. */}
           {camposOrigemGrade.map((c) => (
             <LinhaCampo key={`origem:${c.id}`} icone={Link2} rotulo={`${c.nome} · ${c.quadro}`} largo={c.tipo === "multi"}>
@@ -2172,6 +2252,10 @@ export default function TarefaModal({
             </LinhaCampo>
           ))}
         </div>
+        {/* v405 (0.3.388): o Gestor da lista cria um campo aqui mesmo e escolhe onde ele entra. */}
+        {podeConfigurar && !ro && (
+          <CriarCampoTarefa idQuadro={tarefa?.id_quadro ?? idQuadro} campos={campos} layoutSalvo={layoutSalvo ?? null} camposGrade={camposGrade} />
+        )}
       </aside>
 
       {novaSubAberta && tarefa && (

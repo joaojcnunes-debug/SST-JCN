@@ -55,6 +55,8 @@ export interface ColaboradorCadastro {
   semProducaoDiaria: boolean;
   /** v257 — faz parte da gestão. Mesmo efeito no cálculo; muda só o rótulo. */
   gestao: boolean;
+  /** v405 — e-mail do usuário do sistema que é este colaborador; null = não é usuário (ex.: externo). */
+  emailUsuario?: string | null;
   alocacoes: Array<{ unidadeId: string; percentual: number }>;
 }
 

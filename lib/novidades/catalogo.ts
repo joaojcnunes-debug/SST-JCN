@@ -41,6 +41,30 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-campos-da-tarefa",
+    data: "2026-12-08",
+    tipo: "novidade",
+    titulo: "Gestão: a tarefa padrão de cada lista, e criar campo direto na tarefa",
+    texto:
+      "Em Configurar › Campos da tarefa, o gestor da lista monta a tarefa padrão: a ordem dos campos da coluna da direita " +
+      "(ex.: \"Tipo de cliente\" logo abaixo de Produtos), o que aparece e o que é obrigatório para salvar. Na própria tarefa, " +
+      "no fim da coluna da direita, \"+ Criar campo\" cria um campo e já escolhe onde ele entra.",
+    onde: "Gestão › lista › Configurar › Campos da tarefa; e na tarefa, coluna da direita",
+    impacto: "Só o gestor da lista configura. A Região continua sempre obrigatória. Nada muda nas tarefas que já existem.",
+    versoes: ["0.3.388"],
+  },
+  {
+    id: "dimensionamento-nome-do-usuario",
+    data: "2026-12-08",
+    tipo: "melhoria",
+    titulo: "Dimensionamento: o nome do colaborador vem dos usuários do sistema",
+    texto:
+      "Em Colaboradores, o Nome agora busca nos usuários do sistema e liga o colaborador ao usuário (quem já está cadastrado " +
+      "aparece como \"já cadastrado\"). Quem não é usuário, como um supervisor externo, continua com o nome digitado.",
+    onde: "Dimensionamento › Colaboradores › Novo/Editar colaborador",
+    versoes: ["0.3.388"],
+  },
+  {
     id: "documento-corrigir-data-conclusao",
     data: "2026-12-08",
     tipo: "novidade",
