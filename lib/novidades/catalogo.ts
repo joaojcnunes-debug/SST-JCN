@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-tarefa-padrao-espaco-pasta",
+    data: "2026-12-08",
+    tipo: "novidade",
+    titulo: "Gestão: tarefa padrão também no Espaço e na Pasta, e campos do Espaço",
+    texto:
+      "O Espaço e a Pasta agora têm a sua tarefa padrão (ordem dos campos, o que aparece e o que é obrigatório). Vale o mais " +
+      "próximo: a da lista, senão a da pasta, senão a do espaço. E um campo pode ser do espaço: aparece em todas as listas dele.",
+    onde: "Gestão › barra lateral › nome do Espaço ou da Pasta › ícone Campos da tarefa",
+    impacto: "Só gestor configura Espaço e Pasta. Nada muda até alguém configurar.",
+    versoes: ["0.3.390"],
+  },
+  {
     id: "gestao-subtarefa-criada-por",
     data: "2026-12-08",
     tipo: "correcao",

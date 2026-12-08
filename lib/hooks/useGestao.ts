@@ -11,7 +11,7 @@ import type { AlocadoSubtarefa } from "@/lib/gestao/subtarefa-colunas";
 import type { ResumoIa } from "@/lib/gestao/ia-resumo";
 import { comPadrao, type FiltrosGestao } from "@/lib/gestao/filtros";
 import type { SlaTarefa } from "@/lib/gestao/sla";
-import type { ItemLayout } from "@/lib/gestao/layout-tarefa";
+import { herancaLayout, type ItemLayout, type NivelLayout } from "@/lib/gestao/layout-tarefa";
 
 /** Slug de status. Os 4 defaults existem em todo quadro; quadros podem ter status customizados. */
 export type StatusTarefa = string;
@@ -92,7 +92,10 @@ export type TipoCampo = "texto" | "numero" | "data" | "selecao" | "multi" | "che
 
 export interface GestaoCampo {
   id: string;
-  id_quadro: string;
+  /** Lista dona do campo; null = campo do espaço (v407). */
+  id_quadro: string | null;
+  /** v407 (0.3.390): campo do espaço — aparece em todas as listas dele. */
+  id_espaco?: string | null;
   nome: string;
   tipo: TipoCampo;
   opcoes: string[];
@@ -449,18 +452,36 @@ export function useExcluirStatus() {
   });
 }
 
-/** Definições de campos personalizados de um quadro (ordenados). */
+/**
+ * Definições de campos personalizados de um quadro (ordenados). v407 (0.3.390): inclui os campos do ESPAÇO da lista
+ * (id_espaco), que aparecem em todas as listas dele — primeiro os do espaço, depois os da lista.
+ */
 export function useCamposQuadro(idQuadro: string | null | undefined) {
   return useQuery({
     queryKey: ["gestao-campos", idQuadro],
     enabled: !!idQuadro,
     queryFn: async () => {
       const sb = createSupabaseBrowserClient();
-      const { data, error } = await sb
-        .from("gestao_campos")
-        .select("*")
-        .eq("id_quadro", idQuadro!)
-        .order("ordem", { ascending: true });
+      const { data: q } = await sb.from("gestao_quadros").select("id_espaco").eq("id_quadro", idQuadro!).maybeSingle();
+      const idEspaco = (q as { id_espaco?: string | null } | null)?.id_espaco ?? null;
+      let consulta = sb.from("gestao_campos").select("*");
+      consulta = idEspaco ? consulta.or(`id_quadro.eq.${idQuadro},id_espaco.eq.${idEspaco}`) : consulta.eq("id_quadro", idQuadro!);
+      const { data, error } = await consulta.order("ordem", { ascending: true });
+      if (error) throw error;
+      const lista = (data ?? []) as unknown as GestaoCampo[];
+      return [...lista.filter((c) => c.id_espaco), ...lista.filter((c) => !c.id_espaco)];
+    },
+  });
+}
+
+/** v407 (0.3.390): os campos do espaço (para a tela Campos da tarefa do espaço/pasta). */
+export function useCamposEspaco(idEspaco: string | null | undefined) {
+  return useQuery({
+    queryKey: ["gestao-campos", "espaco", idEspaco],
+    enabled: !!idEspaco,
+    queryFn: async () => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb.from("gestao_campos").select("*").eq("id_espaco", idEspaco!).order("ordem", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as GestaoCampo[];
     },
@@ -470,12 +491,13 @@ export function useCamposQuadro(idQuadro: string | null | undefined) {
 export function useSalvarCampo() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (c: Partial<GestaoCampo> & { id_quadro: string }) => {
+    /** Novo campo: `id_quadro` (da lista) ou `id_espaco` (do espaço, v407). */
+    mutationFn: async (c: Partial<GestaoCampo>) => {
       const sb = createSupabaseBrowserClient();
       if (!c.id) {
         const id = crypto.randomUUID();
         const { error } = await sb.from("gestao_campos").insert({
-          id, id_quadro: c.id_quadro,
+          id, id_quadro: c.id_espaco ? null : c.id_quadro, id_espaco: c.id_espaco ?? null,
           nome: c.nome ?? "Novo campo", tipo: c.tipo ?? "texto",
           opcoes: c.opcoes ?? [], ordem: c.ordem ?? 0, visivel_cliente: c.visivel_cliente ?? false,
         } as never);
@@ -510,26 +532,76 @@ export function useExcluirCampo() {
   });
 }
 
-/** v405 (0.3.388): a tarefa padrão da lista (gestao_quadros.layout_tarefa; null = o padrão de sempre). */
+/** v407 (0.3.390): a tarefa padrão de um nível já com a herança resolvida (ver herancaLayout). */
+export type LayoutHerdado = ReturnType<typeof herancaLayout>;
+
+/**
+ * v405 (0.3.388): a tarefa padrão da lista. v407 (0.3.390): com a herança Espaço › Pasta › Lista — vale o da lista; sem
+ * o seu, o da pasta; sem o da pasta, o do espaço; sem nenhum, o padrão de sempre.
+ */
 export function useLayoutTarefa(idQuadro: string | null | undefined) {
   return useQuery({
     queryKey: ["gestao-layout-tarefa", idQuadro],
     enabled: !!idQuadro,
     staleTime: 60_000,
-    queryFn: async () => {
+    queryFn: async (): Promise<LayoutHerdado> => {
       const sb = createSupabaseBrowserClient();
-      const { data, error } = await sb.from("gestao_quadros").select("layout_tarefa").eq("id_quadro", idQuadro!).maybeSingle();
+      const { data, error } = await sb
+        .from("gestao_quadros")
+        .select("layout_tarefa, gestao_pastas(nome, layout_tarefa), gestao_espacos(nome, layout_tarefa)")
+        .eq("id_quadro", idQuadro!)
+        .maybeSingle();
       if (error) throw error;
-      return ((data as { layout_tarefa?: unknown } | null)?.layout_tarefa ?? null) as ItemLayout[] | null;
+      type Nivel = { nome?: string | null; layout_tarefa?: unknown } | null;
+      const d = data as { layout_tarefa?: unknown; gestao_pastas?: Nivel; gestao_espacos?: Nivel } | null;
+      return herancaLayout([
+        { tipo: "lista", layout: d?.layout_tarefa ?? null },
+        { tipo: "pasta", layout: d?.gestao_pastas?.layout_tarefa ?? null, nome: d?.gestao_pastas?.nome },
+        { tipo: "espaco", layout: d?.gestao_espacos?.layout_tarefa ?? null, nome: d?.gestao_espacos?.nome },
+      ]);
     },
   });
+}
+
+/** v407 (0.3.390): a tarefa padrão do espaço ou da pasta (a da pasta herda a do espaço). */
+export function useLayoutPadrao(tipo: "space" | "folder", id: string | null | undefined) {
+  return useQuery({
+    queryKey: ["gestao-layout-padrao", tipo, id],
+    enabled: !!id,
+    queryFn: async (): Promise<LayoutHerdado> => {
+      const sb = createSupabaseBrowserClient();
+      if (tipo === "space") {
+        const { data, error } = await sb.from("gestao_espacos").select("nome, layout_tarefa").eq("id", id!).maybeSingle();
+        if (error) throw error;
+        return herancaLayout([{ tipo: "espaco", layout: (data as { layout_tarefa?: unknown } | null)?.layout_tarefa ?? null }]);
+      }
+      const { data, error } = await sb.from("gestao_pastas").select("layout_tarefa, gestao_espacos(nome, layout_tarefa)").eq("id", id!).maybeSingle();
+      if (error) throw error;
+      const d = data as { layout_tarefa?: unknown; gestao_espacos?: { nome?: string | null; layout_tarefa?: unknown } | null } | null;
+      return herancaLayout([
+        { tipo: "pasta", layout: d?.layout_tarefa ?? null },
+        { tipo: "espaco", layout: d?.gestao_espacos?.layout_tarefa ?? null, nome: d?.gestao_espacos?.nome },
+      ]);
+    },
+  });
+}
+
+type RpcSemTipo = { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: unknown }> };
+
+/** Troca só o layout próprio do nível no cache, refazendo a herança (a tela muda na hora). */
+function comProprio(antes: LayoutHerdado | undefined, layout: ItemLayout[] | null, tipo: NivelLayout["tipo"]): LayoutHerdado {
+  const herdado = antes?.herdado ?? null;
+  return herancaLayout([
+    { tipo, layout },
+    { tipo: antes?.origemHerdada === "pasta" ? "pasta" : "espaco", layout: herdado, nome: antes?.nomeHerdado },
+  ]);
 }
 
 export function useSalvarLayoutTarefa() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (p: { idQuadro: string; layout: ItemLayout[] | null }) => {
-      const sb = createSupabaseBrowserClient() as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: unknown }> };
+      const sb = createSupabaseBrowserClient() as unknown as RpcSemTipo;
       const { error } = await sb.rpc("gestao_salvar_layout_tarefa", { p_id_quadro: p.idQuadro, p_layout: p.layout });
       if (error) throw error;
     },
@@ -537,13 +609,40 @@ export function useSalvarLayoutTarefa() {
     onMutate: async (p) => {
       const chave = ["gestao-layout-tarefa", p.idQuadro];
       await qc.cancelQueries({ queryKey: chave });
-      const antes = qc.getQueryData(chave);
-      qc.setQueryData(chave, p.layout);
+      const antes = qc.getQueryData<LayoutHerdado>(chave);
+      qc.setQueryData(chave, comProprio(antes, p.layout, "lista"));
       return { antes };
     },
     onSettled: (_d, _e, p) => qc.invalidateQueries({ queryKey: ["gestao-layout-tarefa", p.idQuadro] }),
     onError: (e, p, ctx) => {
-      qc.setQueryData(["gestao-layout-tarefa", p.idQuadro], (ctx as { antes?: unknown } | undefined)?.antes ?? null);
+      qc.setQueryData(["gestao-layout-tarefa", p.idQuadro], (ctx as { antes?: unknown } | undefined)?.antes);
+      toast.error(mensagemErro(e, "Não foi possível salvar os campos da tarefa."));
+    },
+  });
+}
+
+/** v407 (0.3.390): grava a tarefa padrão do espaço ou da pasta. As listas que herdam mudam junto. */
+export function useSalvarLayoutPadrao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { tipo: "space" | "folder"; id: string; layout: ItemLayout[] | null }) => {
+      const sb = createSupabaseBrowserClient() as unknown as RpcSemTipo;
+      const { error } = await sb.rpc("gestao_salvar_layout_padrao", { p_tipo: p.tipo, p_id: p.id, p_layout: p.layout });
+      if (error) throw error;
+    },
+    onMutate: async (p) => {
+      const chave = ["gestao-layout-padrao", p.tipo, p.id];
+      await qc.cancelQueries({ queryKey: chave });
+      const antes = qc.getQueryData<LayoutHerdado>(chave);
+      qc.setQueryData(chave, comProprio(antes, p.layout, p.tipo === "space" ? "espaco" : "pasta"));
+      return { antes };
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["gestao-layout-padrao"] });
+      qc.invalidateQueries({ queryKey: ["gestao-layout-tarefa"] });
+    },
+    onError: (e, p, ctx) => {
+      qc.setQueryData(["gestao-layout-padrao", p.tipo, p.id], (ctx as { antes?: unknown } | undefined)?.antes);
       toast.error(mensagemErro(e, "Não foi possível salvar os campos da tarefa."));
     },
   });

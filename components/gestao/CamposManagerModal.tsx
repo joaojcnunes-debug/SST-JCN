@@ -2,51 +2,83 @@
 
 import Dica from "@/components/ui/Dica";
 import { DICAS_GESTAO_LISTA } from "@/lib/dicas/gestao";
-import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw, Layers, Folder } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import MultiChipInput from "@/components/ui/MultiChipInput";
 import { confirmar } from "@/components/ui/confirm";
 import {
-  useSalvarCampo, useExcluirCampo, useLayoutTarefa, useSalvarLayoutTarefa, type GestaoCampo, type TipoCampo,
+  useSalvarCampo, useExcluirCampo, useLayoutTarefa, useSalvarLayoutTarefa, useLayoutPadrao, useSalvarLayoutPadrao,
+  useCamposEspaco, type GestaoCampo, type TipoCampo,
 } from "@/lib/hooks/useGestao";
 import { CAMPO_PRODUTOS_ID } from "@/lib/gestao/regiao-produtos";
 import {
-  DIVISORIA, FIXOS, TIPOS_CAMPO, TRAVADOS, idDoCampo, mover, paraGravar, resolverLayout, type ItemLayout,
+  DIVISORIA, FIXOS, TIPOS_CAMPO, TRAVADOS, idDoCampo, mover, paraGravar, resolverLayout, type ItemLayout, type OrigemLayout,
 } from "@/lib/gestao/layout-tarefa";
+
+/** v407: Campos da tarefa de um Espaço ou de uma Pasta (o padrão das listas dele/dela). */
+export interface NivelCampos {
+  tipo: "space" | "folder";
+  id: string;
+  /** O espaço (da própria pasta, ou o próprio espaço): os campos do espaço valem nos dois. */
+  idEspaco: string;
+  nome: string;
+}
+
+const NOME_ORIGEM: Record<OrigemLayout, string> = { lista: "desta lista", pasta: "da pasta", espaco: "do espaço", padrao: "de sempre" };
 
 /**
  * Campos da tarefa (v405, 0.3.388; antes "Campos personalizados"): a tarefa padrão da lista. Numa lista só, os campos
  * fixos e os personalizados, na ordem em que aparecem na coluna da direita da tarefa; em cada um, mostrar/esconder e
  * obrigatório. Os personalizados também se criam, renomeiam, mudam de tipo/opções e se excluem aqui.
+ *
+ * v407 (0.3.390): herança Espaço › Pasta › Lista. Com `nivel`, a tela é a do Espaço ou da Pasta (o padrão das listas
+ * que não têm o seu). Na lista, mostra de onde vem o padrão; mudar algo cria o padrão próprio da lista e "Voltar ao
+ * padrão" volta a seguir o de cima. Campos do espaço aparecem em todas as listas dele (e só se editam no espaço).
  */
 export default function CamposManagerModal({
   open,
   onClose,
   idQuadro,
-  campos,
+  campos: camposLista = [],
+  nivel,
   podeEditar,
   onProdutos,
 }: {
   open: boolean;
   onClose: () => void;
-  idQuadro: string;
-  campos: GestaoCampo[];
+  /** Lista (sem `nivel`). */
+  idQuadro?: string;
+  /** Campos da lista (já com os do espaço). */
+  campos?: GestaoCampo[];
+  /** v407: Espaço ou Pasta, no lugar da lista. */
+  nivel?: NivelCampos | null;
   podeEditar: boolean;
   /** 0.3.350: abre a tela Produtos (só para gestores; sem ela, o botão não aparece). */
   onProdutos?: () => void;
 }) {
   const salvar = useSalvarCampo();
   const excluir = useExcluirCampo();
-  const { data: layoutSalvo = null } = useLayoutTarefa(open ? idQuadro : null);
-  const salvarLayout = useSalvarLayoutTarefa();
+  const ehLista = !nivel;
+  const { data: daLista } = useLayoutTarefa(open && ehLista ? idQuadro : null);
+  const { data: doNivel } = useLayoutPadrao(nivel?.tipo ?? "space", open && nivel ? nivel.id : null);
+  const { data: camposDoEspaco = [] } = useCamposEspaco(open && nivel ? nivel.idEspaco : null);
+  const salvarLayoutLista = useSalvarLayoutTarefa();
+  const salvarLayoutNivel = useSalvarLayoutPadrao();
+  const heranca = ehLista ? daLista : doNivel;
+  const campos = ehLista ? camposLista : camposDoEspaco;
   // O Produtos da lista Comercial é a linha fixa "Produtos" (mantida na tela Produtos).
   const camposGrade = campos.filter((c) => c.id !== CAMPO_PRODUTOS_ID);
   const temCampoProdutos = campos.some((c) => c.id === CAMPO_PRODUTOS_ID);
-  const layout = resolverLayout(layoutSalvo, camposGrade);
-  const ocupado = salvarLayout.isPending;
+  const herdado = heranca?.herdado ?? null;
+  const layout = resolverLayout(heranca?.efetivo ?? null, camposGrade);
+  const ocupado = salvarLayoutLista.isPending || salvarLayoutNivel.isPending;
 
+  function gravarLayout(novo: ItemLayout[] | null) {
+    if (nivel) salvarLayoutNivel.mutate({ tipo: nivel.tipo, id: nivel.id, layout: novo });
+    else if (idQuadro) salvarLayoutLista.mutate({ idQuadro, layout: novo });
+  }
   function gravar(novo: ItemLayout[]) {
-    salvarLayout.mutate({ idQuadro, layout: paraGravar(novo, camposGrade) });
+    gravarLayout(paraGravar(novo, camposGrade, herdado));
   }
   const alterar = (i: number, patch: Partial<ItemLayout>) =>
     gravar(layout.map((x, j) => {
@@ -57,19 +89,43 @@ export default function CamposManagerModal({
       return n;
     }));
 
+  // Campo novo: na lista, é da lista; no espaço, do espaço. Na pasta não se cria campo (só se arruma o padrão).
+  const podeCriar = podeEditar && (ehLista ? !!idQuadro : nivel?.tipo === "space");
   function adicionarCampo() {
     const maxOrdem = campos.reduce((m, c) => Math.max(m, c.ordem), -1);
-    salvar.mutate({ id_quadro: idQuadro, nome: "Novo campo", tipo: "texto", ordem: maxOrdem + 1 });
+    if (nivel) salvar.mutate({ id_espaco: nivel.idEspaco, nome: "Novo campo", tipo: "texto", ordem: maxOrdem + 1 });
+    else if (idQuadro) salvar.mutate({ id_quadro: idQuadro, nome: "Novo campo", tipo: "texto", ordem: maxOrdem + 1 });
   }
+  /** O campo se edita aqui? Campo do espaço só na tela do espaço. */
+  const editavel = (c: GestaoCampo) => podeEditar && (ehLista ? !c.id_espaco : nivel?.tipo === "space");
+
+  const titulo = nivel ? `Campos da tarefa — ${nivel.tipo === "space" ? "Espaço" : "Pasta"} ${nivel.nome}` : "Campos da tarefa";
+  const origem = heranca?.origem ?? "padrao";
+  const voltarPara = heranca?.origemHerdada ?? "padrao";
 
   return (
-    <Modal open={open} onClose={onClose} title="Campos da tarefa" size="lg">
+    <Modal open={open} onClose={onClose} title={titulo} size="lg">
       <div className="space-y-3">
         <p className="text-xs text-gray-500">
-          A tarefa padrão desta lista: a ordem dos campos na coluna da direita da tarefa, o que aparece e o que é obrigatório
-          para salvar. Quadro e Status ficam sempre no topo; a Região é sempre obrigatória. Um campo escondido que já tem valor
-          numa tarefa continua aparecendo nela.
+          {nivel
+            ? `A tarefa padrão de todas as listas ${nivel.tipo === "space" ? "deste espaço" : "desta pasta"} que não têm a sua: a ordem dos campos na coluna da direita da tarefa, o que aparece e o que é obrigatório para salvar.`
+            : "A tarefa padrão desta lista: a ordem dos campos na coluna da direita da tarefa, o que aparece e o que é obrigatório para salvar."}{" "}
+          Quadro e Status ficam sempre no topo; a Região é sempre obrigatória. Um campo escondido que já tem valor numa tarefa
+          continua aparecendo nela.
         </p>
+        {/* v407: de onde vem o padrão que está valendo aqui. */}
+        {heranca && (
+          <div className={`flex items-start gap-2 rounded-md border px-2.5 py-2 text-[11px] ${origem === (ehLista ? "lista" : nivel?.tipo === "space" ? "espaco" : "pasta") ? "border-marca-primary/30 bg-marca-light/30 text-marca-primary" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+            {origem === "espaco" ? <Layers className="mt-0.5 size-3.5 shrink-0" /> : <Folder className="mt-0.5 size-3.5 shrink-0" />}
+            <span>
+              {heranca.proprio
+                ? <>Este é o padrão próprio {ehLista ? "desta lista" : nivel?.tipo === "space" ? "do espaço" : "da pasta"}.{heranca.herdado || !ehLista ? <> Sem ele, valeria o padrão {NOME_ORIGEM[voltarPara]}{heranca.nomeHerdado ? ` (${heranca.nomeHerdado})` : ""}.</> : null}</>
+                : origem === "padrao"
+                  ? <>Segue o padrão de sempre. {ehLista ? "O Espaço e a Pasta também podem ter um padrão (menu ao lado do nome, na barra lateral)." : "Mudar algo aqui cria o padrão."}</>
+                  : <>Segue o padrão {NOME_ORIGEM[origem]}{heranca.nomeHerdado ? ` (${heranca.nomeHerdado})` : ""}. Mudar algo aqui cria o padrão próprio {ehLista ? "desta lista" : "desta pasta"}; o de cima deixa de valer {ehLista ? "nela" : "nela e nas listas dela que não têm o seu"}.</>}
+            </span>
+          </div>
+        )}
         <div className="space-y-1.5">
           {layout.map((it, i) => {
             const chaveLinha = it.k === DIVISORIA ? `div-${i}` : it.k;
@@ -96,6 +152,8 @@ export default function CamposManagerModal({
             const travado = TRAVADOS.has(it.k);
             const obrigavel = !!c || !!fixo?.obrigavel;
             const visivel = it.v !== false;
+            const podeCampo = !!c && editavel(c);
+            const dono = c ? (c.id_espaco ? { id_espaco: c.id_espaco } : { id_quadro: c.id_quadro }) : {};
             return (
               <div key={chaveLinha} className={`rounded-lg border p-2.5 ${visivel ? "border-gray-200 bg-white" : "border-gray-200 bg-gray-50"}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -104,16 +162,21 @@ export default function CamposManagerModal({
                     <>
                       <input
                         defaultValue={c.nome}
-                        disabled={!podeEditar}
+                        disabled={!podeCampo}
                         aria-label="Nome do campo"
-                        onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== c.nome) salvar.mutate({ id: c.id, id_quadro: idQuadro, nome: v }); }}
+                        onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== c.nome) salvar.mutate({ id: c.id, ...dono, nome: v }); }}
                         className="min-w-0 flex-1 rounded-md border border-gray-200 px-2 py-1 text-sm focus:border-marca-primary focus:outline-none"
                       />
+                      {c.id_espaco && (
+                        <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-indigo-600" title={ehLista ? "Campo do espaço: aparece em todas as listas dele e se edita em Campos da tarefa do espaço" : "Campo do espaço: aparece em todas as listas dele"}>
+                          do espaço
+                        </span>
+                      )}
                       <select
                         value={c.tipo}
-                        disabled={!podeEditar}
+                        disabled={!podeCampo}
                         aria-label="Tipo do campo"
-                        onChange={(e) => salvar.mutate({ id: c.id, id_quadro: idQuadro, tipo: e.target.value as TipoCampo })}
+                        onChange={(e) => salvar.mutate({ id: c.id, ...dono, tipo: e.target.value as TipoCampo })}
                         className="shrink-0 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 focus:border-marca-primary focus:outline-none"
                       >
                         {TIPOS_CAMPO.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -133,14 +196,14 @@ export default function CamposManagerModal({
                     <input type="checkbox" checked={!!it.o} disabled={!podeEditar || travado || !obrigavel || !visivel || ocupado} onChange={(e) => alterar(i, { o: e.target.checked })} className="size-3.5 rounded border-gray-300 text-marca-primary" />
                     Obrigatório
                   </label>
-                  {podeEditar && c && (
-                    <button type="button" onClick={async () => { if (await confirmar({ title: `Excluir campo "${c.nome}"?`, description: "O valor desse campo nas tarefas deixa de aparecer." })) excluir.mutate(c.id); }} className="rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-600" title="Excluir campo" aria-label={`Excluir campo ${c.nome}`}><Trash2 className="size-4" /></button>
+                  {podeCampo && c && (
+                    <button type="button" onClick={async () => { if (await confirmar({ title: `Excluir campo "${c.nome}"?`, description: c.id_espaco ? "O campo sai de todas as listas do espaço; o valor dele nas tarefas deixa de aparecer." : "O valor desse campo nas tarefas deixa de aparecer." })) excluir.mutate(c.id); }} className="rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-600" title="Excluir campo" aria-label={`Excluir campo ${c.nome}`}><Trash2 className="size-4" /></button>
                   )}
                 </div>
                 {c && (c.tipo === "selecao" || c.tipo === "multi") && (
                   <div className="mt-2">
                     <label className="mb-1 block text-[11px] font-medium text-gray-500"><Dica texto={DICAS_GESTAO_LISTA.campo_opcoes}>Opções</Dica></label>
-                    <MultiChipInput value={c.opcoes} onChange={(v) => salvar.mutate({ id: c.id, id_quadro: idQuadro, opcoes: v })} placeholder="Adicionar opção…" ro={!podeEditar} />
+                    <MultiChipInput value={c.opcoes} onChange={(v) => salvar.mutate({ id: c.id, ...dono, opcoes: v })} placeholder="Adicionar opção…" ro={!podeCampo} />
                   </div>
                 )}
                 {/* 0.3.350: o Produtos é mantido na tela Produtos (formulários, cartões e automações juntos). */}
@@ -164,23 +227,31 @@ export default function CamposManagerModal({
         </div>
         {podeEditar && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={adicionarCampo} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-marca-primary ring-1 ring-dashed ring-marca-primary/40 hover:bg-marca-light/40">
-              <Plus className="size-4" /> Criar campo
-            </button>
+            {podeCriar && (
+              <button type="button" onClick={adicionarCampo} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-marca-primary ring-1 ring-dashed ring-marca-primary/40 hover:bg-marca-light/40">
+                <Plus className="size-4" /> {nivel ? "Criar campo do espaço" : "Criar campo"}
+              </button>
+            )}
             <button type="button" disabled={ocupado} onClick={() => gravar([...layout, { k: DIVISORIA }])} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50">
               <Minus className="size-4" /> Divisória
             </button>
-            {layoutSalvo && (
+            {heranca?.proprio && (
               <button
                 type="button"
                 disabled={ocupado}
-                onClick={async () => { if (await confirmar({ title: "Voltar ao padrão?", description: "A ordem e as marcações voltam ao padrão de sempre. Os campos personalizados continuam, no fim." })) salvarLayout.mutate({ idQuadro, layout: null }); }}
+                onClick={async () => {
+                  const para = voltarPara === "padrao" ? "o padrão de sempre" : `o padrão ${NOME_ORIGEM[voltarPara]}${heranca.nomeHerdado ? ` (${heranca.nomeHerdado})` : ""}`;
+                  if (await confirmar({ title: "Voltar ao padrão?", description: `A ordem e as marcações voltam para ${para}. Os campos personalizados continuam.`, confirmLabel: "Voltar", variant: "primary" })) gravarLayout(null);
+                }}
                 className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-500 hover:bg-gray-50"
               >
-                <RotateCcw className="size-4" /> Voltar ao padrão
+                <RotateCcw className="size-4" /> {voltarPara === "padrao" ? "Voltar ao padrão" : `Seguir o padrão ${NOME_ORIGEM[voltarPara]}`}
               </button>
             )}
           </div>
+        )}
+        {nivel?.tipo === "folder" && podeEditar && (
+          <p className="text-[11px] text-gray-400">Campos novos se criam no espaço (valem em todas as listas dele) ou na própria lista.</p>
         )}
       </div>
     </Modal>
