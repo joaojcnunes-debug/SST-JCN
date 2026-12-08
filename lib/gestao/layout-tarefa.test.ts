@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DIVISORIA, LAYOUT_PADRAO, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, resolverLayout,
+  DIVISORIA, LAYOUT_PADRAO, herancaLayout, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, resolverLayout,
 } from "./layout-tarefa";
 
 const campos = [{ id: "a", nome: "Tipo de cliente" }, { id: "b", nome: "Serviço à parte" }];
@@ -37,6 +37,36 @@ test("inserir depois, mover e limpar divisórias", () => {
     limparDivisorias([{ k: DIVISORIA }, { k: "a" }, { k: DIVISORIA }, { k: DIVISORIA }, { k: "b" }, { k: DIVISORIA }]).map((x) => x.k),
     ["a", DIVISORIA, "b"],
   );
+});
+
+test("herança Espaço › Pasta › Lista: vale o mais próximo; o herdado é o que Voltar ao padrão devolve", () => {
+  const esp = [{ k: "pontos", v: false }];
+  const pas = [{ k: "empresa", o: true }];
+  const lis = [{ k: "campo:a" }];
+  let h = herancaLayout([{ tipo: "lista", layout: null }, { tipo: "pasta", layout: null }, { tipo: "espaco", layout: esp, nome: "Geral" }]);
+  assert.equal(h.origem, "espaco");
+  assert.deepEqual(h.efetivo, esp);
+  assert.equal(h.proprio, null);
+  assert.equal(h.nomeHerdado, "Geral");
+  h = herancaLayout([{ tipo: "lista", layout: null }, { tipo: "pasta", layout: pas, nome: "P" }, { tipo: "espaco", layout: esp }]);
+  assert.equal(h.origem, "pasta");
+  assert.deepEqual(h.efetivo, pas);
+  h = herancaLayout([{ tipo: "lista", layout: lis }, { tipo: "pasta", layout: pas }, { tipo: "espaco", layout: esp }]);
+  assert.equal(h.origem, "lista");
+  assert.deepEqual(h.herdado, pas);
+  assert.equal(h.origemHerdada, "pasta");
+  h = herancaLayout([{ tipo: "lista", layout: [] }, { tipo: "espaco", layout: null }]);
+  assert.equal(h.origem, "padrao");
+  assert.equal(h.efetivo, null);
+});
+
+test("paraGravar: igual ao herdado vira null (continua seguindo o de cima)", () => {
+  const herdado = [{ k: "pontos", v: false }];
+  const igualAoHerdado = resolverLayout(herdado, campos);
+  assert.equal(paraGravar(igualAoHerdado, campos, herdado), null);
+  // igual ao padrão de sempre, mas o de cima é outro: grava (a lista quer o padrão de sempre)
+  const padrao = resolverLayout(null, campos);
+  assert.notEqual(paraGravar(padrao, campos, herdado), null);
 });
 
 test("obrigatórios vazios: só os visíveis e que existem na janela", () => {

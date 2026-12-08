@@ -21,6 +21,7 @@ export default function CriarCampoTarefa({
   campos,
   camposGrade,
   layoutSalvo,
+  herdado = null,
 }: {
   idQuadro: string;
   /** Todos os campos da lista (para a ordem). */
@@ -28,6 +29,8 @@ export default function CriarCampoTarefa({
   /** Os campos que aparecem na coluna (sem o Produtos, que tem linha própria). */
   camposGrade: GestaoCampo[];
   layoutSalvo: ItemLayout[] | null;
+  /** v407: o padrão que viria da Pasta/Espaço (igual a ele, a lista continua seguindo o de cima). */
+  herdado?: ItemLayout[] | null;
 }) {
   const salvarCampo = useSalvarCampo();
   const salvarLayout = useSalvarLayoutTarefa();
@@ -57,7 +60,7 @@ export default function CriarCampoTarefa({
       const ordem = campos.reduce((m, c) => Math.max(m, c.ordem), -1) + 1;
       const id = await salvarCampo.mutateAsync({ id_quadro: idQuadro, nome: nome.trim(), tipo, opcoes: comOpcoes ? opcoes : [], ordem });
       const novo = inserirDepois(layout, { k: chaveCampo(id) }, depoisDe || null);
-      await salvarLayout.mutateAsync({ idQuadro, layout: paraGravar(novo, [...camposGrade, { id }]) });
+      await salvarLayout.mutateAsync({ idQuadro, layout: paraGravar(novo, [...camposGrade, { id }], herdado) });
       toast.success(`Campo "${nome.trim()}" criado`);
       fechar();
     } catch {

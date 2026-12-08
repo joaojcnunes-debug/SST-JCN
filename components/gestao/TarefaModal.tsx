@@ -412,7 +412,9 @@ export default function TarefaModal({
   const painelRef = useRef<HTMLElement>(null);
   const { data: quadros } = useQuadros();
   // v405 (0.3.388): a tarefa padrão da lista (ordem, o que aparece e o que é obrigatório na coluna da direita).
-  const { data: layoutSalvo } = useLayoutTarefa(open ? (tarefa?.id_quadro ?? idQuadro) : null);
+  // v407 (0.3.390): com a herança Espaço › Pasta › Lista (efetivo = o da lista, ou o da pasta, ou o do espaço).
+  const { data: herancaDaLista } = useLayoutTarefa(open ? (tarefa?.id_quadro ?? idQuadro) : null);
+  const layoutSalvo = herancaDaLista?.efetivo ?? null;
   const { data: timeline } = useTarefaHistorico(tarefa?.id_tarefa);
   const nComentarios = (timeline ?? []).filter((i) => i.kind === "comentario").length;
   // v353: desde quando a tarefa está na coluna atual (última mudança de status gravada pelo banco).
@@ -2254,7 +2256,7 @@ export default function TarefaModal({
         </div>
         {/* v405 (0.3.388): o Gestor da lista cria um campo aqui mesmo e escolhe onde ele entra. */}
         {podeConfigurar && !ro && (
-          <CriarCampoTarefa idQuadro={tarefa?.id_quadro ?? idQuadro} campos={campos} layoutSalvo={layoutSalvo ?? null} camposGrade={camposGrade} />
+          <CriarCampoTarefa idQuadro={tarefa?.id_quadro ?? idQuadro} campos={campos} layoutSalvo={layoutSalvo} herdado={herancaDaLista?.herdado ?? null} camposGrade={camposGrade} />
         )}
       </aside>
 

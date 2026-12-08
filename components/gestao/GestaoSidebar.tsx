@@ -4,7 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useUserStore } from "@/lib/store";
-import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow, KeyRound, LifeBuoy } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow, KeyRound, LifeBuoy, Tags } from "lucide-react";
 import {
   useSalvarEspaco, useExcluirEspaco, useSalvarPasta, useExcluirPasta,
   useCriarQuadro, useRenomearQuadro, useExcluirQuadro, DIAS_LIXEIRA,
@@ -36,6 +36,7 @@ export default function GestaoSidebar({
   onCompartilhar,
   onPedirAcesso,
   pedidosPendentes = 0,
+  onCamposTarefa,
 }: {
   espacos: GestaoEspaco[];
   pastas: GestaoPasta[];
@@ -64,6 +65,8 @@ export default function GestaoSidebar({
   onPedirAcesso?: () => void;
   /** 0.3.355: pedidos de acesso esperando resposta (contador para o gestor). */
   pedidosPendentes?: number;
+  /** v407 (0.3.390): Campos da tarefa (tarefa padrão) do espaço ou da pasta (só gestor). */
+  onCamposTarefa?: (nivel: { tipo: "space" | "folder"; id: string; idEspaco: string; nome: string }) => void;
 }) {
   // 11/11: página Automações — só a função T.I.
   // JCN: além da função TI (do Painel), o perfil Admin também vê o atalho Automações.
@@ -218,6 +221,7 @@ export default function GestaoSidebar({
               {podeEditar && (
                 <AcoesBtn>
                   {onCompartilhar && <button type="button" title="Compartilhar o espaço (quem tem acesso)" onClick={(e) => { e.stopPropagation(); onCompartilhar("space", esp.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Share2 className="size-3.5" /></button>}
+                  {onCamposTarefa && <button type="button" title="Campos da tarefa do espaço (o padrão das listas dele)" aria-label={`Campos da tarefa do espaço ${esp.nome}`} onClick={(e) => { e.stopPropagation(); onCamposTarefa({ tipo: "space", id: esp.id, idEspaco: esp.id, nome: esp.nome }); }} className="rounded p-0.5 text-white/40 hover:text-white"><Tags className="size-3.5" /></button>}
                   <button type="button" title="Nova pasta" onClick={(e) => { e.stopPropagation(); salvarPasta.mutate({ id_espaco: esp.id, nome: "Nova pasta" }); }} className="rounded p-0.5 text-white/40 hover:text-white"><Plus className="size-3.5" /></button>
                   <button type="button" title="Renomear" onClick={(e) => { e.stopPropagation(); setEditando(`e:${esp.id}`); }} className="rounded p-0.5 text-white/40 hover:text-white"><Pencil className="size-3.5" /></button>
                   <button type="button" title="Excluir espaço" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ title: `Excluir espaço "${esp.nome}"?` })) excluirEspaco.mutate(esp.id); }} className="rounded p-0.5 text-white/30 hover:text-red-300"><Trash2 className="size-3.5" /></button>
@@ -251,6 +255,7 @@ export default function GestaoSidebar({
                         {podeEditar && (
                           <AcoesBtn>
                             {onCompartilhar && <button type="button" title="Compartilhar a pasta (quem tem acesso)" onClick={(e) => { e.stopPropagation(); onCompartilhar("folder", pa.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Share2 className="size-3.5" /></button>}
+                            {onCamposTarefa && <button type="button" title="Campos da tarefa da pasta (o padrão das listas dela)" aria-label={`Campos da tarefa da pasta ${pa.nome}`} onClick={(e) => { e.stopPropagation(); onCamposTarefa({ tipo: "folder", id: pa.id, idEspaco: esp.id, nome: pa.nome }); }} className="rounded p-0.5 text-white/40 hover:text-white"><Tags className="size-3.5" /></button>}
                             <button type="button" title="Nova lista" onClick={(e) => { e.stopPropagation(); novaLista(esp.id, pa.id); }} className="rounded p-0.5 text-white/40 hover:text-white"><Plus className="size-3.5" /></button>
                             <button type="button" title="Renomear" onClick={(e) => { e.stopPropagation(); setEditando(`p:${pa.id}`); }} className="rounded p-0.5 text-white/40 hover:text-white"><Pencil className="size-3.5" /></button>
                             <button type="button" title="Excluir pasta" onClick={async (e) => { e.stopPropagation(); if (await confirmar({ title: `Excluir pasta "${pa.nome}"?` })) excluirPasta.mutate(pa.id); }} className="rounded p-0.5 text-white/30 hover:text-red-300"><Trash2 className="size-3.5" /></button>

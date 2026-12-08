@@ -49,7 +49,7 @@ import { acoesDaRegra } from "@/lib/gestao/automacao-completa";
 import { CAMPO_PRODUTOS_ID } from "@/lib/gestao/regiao-produtos";
 import { ShieldCheck as IconeRequisito, Timer as IconePrazo } from "lucide-react";
 import StatusManagerModal from "@/components/gestao/StatusManagerModal";
-import CamposManagerModal from "@/components/gestao/CamposManagerModal";
+import CamposManagerModal, { type NivelCampos } from "@/components/gestao/CamposManagerModal";
 import AutomacoesManagerModal from "@/components/gestao/AutomacoesManagerModal";
 import TempoRelatorioModal from "@/components/gestao/TempoRelatorioModal";
 import EtiquetasManagerModal from "@/components/gestao/EtiquetasManagerModal";
@@ -214,6 +214,8 @@ export default function GestaoChabraPage() {
 
   const [managerOpen, setManagerOpen] = useState(false);
   const [camposOpen, setCamposOpen] = useState(false);
+  // v407 (0.3.390): Campos da tarefa do espaço ou da pasta (aberto pela barra lateral).
+  const [camposNivel, setCamposNivel] = useState<NivelCampos | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
   const [relatorioOpen, setRelatorioOpen] = useState(false);
@@ -840,7 +842,7 @@ export default function GestaoChabraPage() {
       </Link>
       <div className="flex-1 overflow-y-auto px-2 py-2">
         <p className="mb-1 px-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/30">Espaços</p>
-        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosAba(undefined); setMembrosOpen(true); aoNavegar(); } : undefined} onPedirAcesso={meuPapelGestao && !souGestor ? () => { setPedirAcesso({ idQuadro: null }); aoNavegar(); } : undefined} pedidosPendentes={pedidosPendentes} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
+        <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosAba(undefined); setMembrosOpen(true); aoNavegar(); } : undefined} onPedirAcesso={meuPapelGestao && !souGestor ? () => { setPedirAcesso({ idQuadro: null }); aoNavegar(); } : undefined} pedidosPendentes={pedidosPendentes} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCamposTarefa={souGestor ? (n) => { setCamposNivel(n); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
       </div>
       <div className="space-y-0.5 border-t border-white/[0.09] p-2">
         {user?.perfil === "Admin" && (
@@ -1469,6 +1471,9 @@ export default function GestaoChabraPage() {
           podeEditar={podeEditar}
           onProdutos={souGestor ? () => { setCamposOpen(false); setProdutosOpen(true); } : undefined}
         />
+      )}
+      {camposNivel && (
+        <CamposManagerModal open onClose={() => setCamposNivel(null)} nivel={camposNivel} podeEditar={souGestor} />
       )}
 
       {quadro && (

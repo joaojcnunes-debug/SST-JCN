@@ -127,10 +127,56 @@ export function mover<T>(lista: readonly T[], i: number, j: number): T[] {
   return out;
 }
 
-/** O que gravar: igual ao padrão (sem campos personalizados no meio) vira null, para seguir o padrão de sempre. */
-export function paraGravar(layout: readonly ItemLayout[], campos: readonly { id: string }[]): ItemLayout[] | null {
-  const igual = JSON.stringify(layout) === JSON.stringify(resolverLayout(null, campos));
+/**
+ * O que gravar: igual ao que já viria de cima (o herdado da Pasta/Espaço, ou o padrão de sempre) vira null, para
+ * continuar seguindo o de cima (v407: assim, mudar o Espaço depois ainda chega nesta lista).
+ */
+export function paraGravar(
+  layout: readonly ItemLayout[],
+  campos: readonly { id: string }[],
+  herdado: unknown = null,
+): ItemLayout[] | null {
+  const igual = JSON.stringify(layout) === JSON.stringify(resolverLayout(herdado, campos));
   return igual ? null : layout.map((x) => ({ ...x }));
+}
+
+/** v407 (0.3.390): de onde vem a tarefa padrão de uma lista ou pasta. */
+export type OrigemLayout = "lista" | "pasta" | "espaco" | "padrao";
+
+/** Um nível da herança: o layout gravado nele (null = não tem o seu) e o nome para a tela. */
+export interface NivelLayout {
+  tipo: "lista" | "pasta" | "espaco";
+  layout: unknown;
+  nome?: string | null;
+}
+
+const temLayout = (l: unknown) => Array.isArray(l) && l.length > 0;
+
+/**
+ * v407: herança Espaço › Pasta › Lista. Vale o layout do nível mais próximo que tem o seu (o inteiro, não mistura).
+ * `niveis` vai do mais próximo ao mais distante (ex.: [lista, pasta, espaço]). `herdado` é o que valeria sem o
+ * primeiro nível (o que "Voltar ao padrão" devolve) e `origemHerdada` de onde ele vem.
+ */
+export function herancaLayout(niveis: readonly NivelLayout[]): {
+  efetivo: ItemLayout[] | null;
+  origem: OrigemLayout;
+  proprio: ItemLayout[] | null;
+  herdado: ItemLayout[] | null;
+  origemHerdada: OrigemLayout;
+  nomeHerdado: string | null;
+} {
+  const [primeiro, ...resto] = niveis;
+  const proprio = primeiro && temLayout(primeiro.layout) ? (primeiro.layout as ItemLayout[]) : null;
+  const acima = resto.find((n) => temLayout(n.layout)) ?? null;
+  const herdado = acima ? (acima.layout as ItemLayout[]) : null;
+  return {
+    efetivo: proprio ?? herdado,
+    origem: proprio ? primeiro.tipo : acima ? acima.tipo : "padrao",
+    proprio,
+    herdado,
+    origemHerdada: acima ? acima.tipo : "padrao",
+    nomeHerdado: acima?.nome ?? null,
+  };
 }
 
 /**
