@@ -200,6 +200,7 @@ const BASE: TopicoAjuda[] = [
       { tipo: "p", texto: "**Criar campo**: aqui ou direto na tarefa, no fim da coluna da direita (\"+ Criar campo\"), onde você escolhe em que posição ele entra. Tipos: Texto, Número, Data, Seleção única, Seleção múltipla, Caixa de marcar, Moeda e Link. O campo **Produtos** é mantido na tela Produtos." },
       { tipo: "p", texto: "**Espaço e Pasta também têm tarefa padrão** (gestor): na barra lateral, passe o mouse no nome do Espaço ou da Pasta e clique no ícone de etiquetas (\"Campos da tarefa\"). Vale o mais próximo: a da **lista**; se a lista não tem a sua, a da **pasta**; se a pasta não tem, a do **espaço**; se nenhum tem, o padrão de sempre. A tela da lista mostra de onde vem o padrão. Mudar algo na lista cria o padrão próprio dela; **Seguir o padrão do espaço/da pasta** volta a seguir o de cima." },
       { tipo: "p", texto: "**Campo do espaço**: em Campos da tarefa do Espaço, \"Criar campo do espaço\" cria um campo que aparece em **todas as listas** do espaço (com a marca \"do espaço\"). Ele se renomeia, muda de tipo e se exclui só ali; em cada lista dá para mudar a posição, esconder ou deixar obrigatório." },
+      { tipo: "p", texto: "**Valor padrão**: em Campos da tarefa, embaixo de cada campo personalizado (e de Prioridade e Etiquetas), \"Valor padrão\" diz com o que a **Nova tarefa** já abre. Dá para trocar antes de salvar. Vale também para a tarefa criada por **formulário** quando ele não preenche aquele campo. Como o resto da tarefa padrão, passa do Espaço para a Pasta e para a Lista." },
       { tipo: "p", texto: "Configurar ▾ › **Etiquetas** (quem edita): catálogo com cor. Excluir tira do catálogo; as tarefas mantêm o nome, sem cor." },
     ],
   },
@@ -237,7 +238,8 @@ const BASE: TopicoAjuda[] = [
     grupo: CONFIG,
     titulo: "Modelos de tarefa",
     blocos: [
-      { tipo: "p", texto: "Configurar ▾ › **Modelos de tarefa** (Gestor da lista): guardam descrição, checklist, subtarefas, prioridade, etiquetas e prazo em dias. Use em **Usar modelo…** na tarefa ou em automações." },
+      { tipo: "p", texto: "Configurar ▾ › **Modelos de tarefa** (Gestor da lista): guardam descrição, checklist, subtarefas, os **campos da lista**, prioridade, etiquetas e prazo em dias. Use em **Usar modelo…** na tarefa ou em automações. O modelo mostra só os campos que a tarefa padrão da lista mostra." },
+      { tipo: "p", texto: "**Padrão desta lista**: marque no modelo e a **Nova tarefa** da lista já abre com ele aplicado (o que você escrever por cima fica). Só um modelo é o padrão por lista: marcar outro tira a marca do anterior. Ao criar um modelo, o editor já abre com essa opção." },
       { tipo: "dica", texto: "Se trocar o código do modelo depois, as automações que usam o código antigo param." },
     ],
   },

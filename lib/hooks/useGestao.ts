@@ -2678,6 +2678,10 @@ export interface GestaoSubtarefaModelo {
   prazo_uteis?: boolean;
   /** Aparece em "Usar modelo" na Nova tarefa (os das automações por produto, v350, nascem fora). */
   na_criacao?: boolean;
+  /** v408 (0.3.391): valores dos campos personalizados (pela id) que o modelo preenche. */
+  campos?: Record<string, unknown> | null;
+  /** v408 (0.3.391): modelo padrão da lista — a Nova tarefa já abre com ele (no máximo um por lista; o banco garante). */
+  padrao?: boolean;
 }
 
 export function useModelos(idQuadro: string | null | undefined) {
@@ -2699,8 +2703,9 @@ export function useSalvarModelo() {
     mutationFn: async (m: Partial<GestaoSubtarefaModelo> & { id_quadro: string }) => {
       const sb = createSupabaseBrowserClient();
       if (!m.id) {
+        const novoId = crypto.randomUUID();
         const { error } = await sb.from("gestao_subtarefa_modelos").insert({
-          id: crypto.randomUUID(),
+          id: novoId,
           id_quadro: m.id_quadro,
           slug: (m.slug ?? "").trim() || "modelo",
           titulo: (m.titulo ?? "").trim() || "Novo modelo",
@@ -2712,13 +2717,16 @@ export function useSalvarModelo() {
           prazo_dias: m.prazo_dias ?? null,
           prazo_uteis: m.prazo_uteis ?? false,
           na_criacao: m.na_criacao ?? true,
+          campos: m.campos ?? {},
+          padrao: m.padrao ?? false,
         } as never);
         if (error) throw error;
-        return;
+        return novoId;
       }
       const { id, ...patch } = m;
       const { error } = await sb.from("gestao_subtarefa_modelos").update(patch as never).eq("id", id);
       if (error) throw error;
+      return id;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["gestao-modelos"] }),
     onError: (e) => toast.error(mensagemErro(e, "Não foi possível salvar o modelo.")),

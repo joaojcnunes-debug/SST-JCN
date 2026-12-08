@@ -7,6 +7,7 @@
  *   { k: "campo:<uuid>", o: true }         campo personalizado da lista, obrigatório
  *   { k: "pontos", v: false }              escondido
  *   { k: "---" }                           divisória
+ *   { k: "prioridade", d: "Alta" }         valor padrão na Nova tarefa (v408, 0.3.391)
  * Quadro e Status ficam sempre no topo e não entram aqui. A Região é sempre visível e obrigatória (as automações e a
  * distribuição por unidade dependem dela). Tempo gasto e Atendimento (só leitura) acompanham a Estimativa.
  */
@@ -32,6 +33,11 @@ export interface ItemLayout {
   v?: boolean;
   /** true = obrigatório para salvar. */
   o?: boolean;
+  /**
+   * v408 (0.3.391): valor padrão na Nova tarefa — o que entra já preenchido. Campo personalizado: o valor como fica
+   * em gestao_tarefas.campos (texto, número, true, lista). Prioridade: o valor; Etiquetas: a lista.
+   */
+  d?: unknown;
 }
 
 export const FIXOS: { chave: string; rotulo: string; /** pode ser obrigatório */ obrigavel: boolean }[] = [
@@ -50,6 +56,17 @@ export const FIXOS: { chave: string; rotulo: string; /** pode ser obrigatório *
   { chave: "pontos", rotulo: "Pontos", obrigavel: true },
 ];
 const CHAVES_FIXAS = new Set(FIXOS.map((f) => f.chave));
+
+/** v408: os campos fixos que têm valor padrão (os personalizados têm todos). */
+export const FIXOS_COM_PADRAO = new Set(["prioridade", "etiquetas"]);
+
+/** Tem valor? Vazio = null, texto em branco ou lista vazia. */
+export function temValor(v: unknown): boolean {
+  if (v == null) return false;
+  if (typeof v === "string") return v.trim() !== "";
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
+}
 
 /** A Região não se esconde nem deixa de ser obrigatória. */
 export const TRAVADOS = new Set(["regiao"]);
@@ -92,7 +109,8 @@ export function resolverLayout(salvo: unknown, campos: readonly { id: string }[]
     if (id ? !ids.has(id) : !CHAVES_FIXAS.has(it.k)) continue;
     if (vistos.has(it.k)) continue;
     vistos.add(it.k);
-    out.push(TRAVADOS.has(it.k) ? { k: it.k, o: true } : { k: it.k, ...(it.v === false ? { v: false } : {}), ...(it.o ? { o: true } : {}) });
+    const d = (id || FIXOS_COM_PADRAO.has(it.k)) && temValor(it.d) ? { d: it.d } : {};
+    out.push(TRAVADOS.has(it.k) ? { k: it.k, o: true } : { k: it.k, ...(it.v === false ? { v: false } : {}), ...(it.o ? { o: true } : {}), ...d });
   }
   for (const f of FIXOS) if (!vistos.has(f.chave)) out.push(TRAVADOS.has(f.chave) ? { k: f.chave, o: true } : { k: f.chave });
   for (const c of campos) if (!vistos.has(chaveCampo(c.id))) out.push({ k: chaveCampo(c.id) });
@@ -177,6 +195,38 @@ export function herancaLayout(niveis: readonly NivelLayout[]): {
     origemHerdada: acima ? acima.tipo : "padrao",
     nomeHerdado: acima?.nome ?? null,
   };
+}
+
+/**
+ * v408 (0.3.391): os valores padrão da Nova tarefa (só dos campos que aparecem). `campos` = valores dos campos
+ * personalizados pela id.
+ */
+export function valoresPadrao(layout: readonly ItemLayout[]): {
+  prioridade: string | null;
+  etiquetas: string[];
+  campos: Record<string, unknown>;
+} {
+  const r = { prioridade: null as string | null, etiquetas: [] as string[], campos: {} as Record<string, unknown> };
+  for (const it of layout) {
+    if (it.v === false || !temValor(it.d)) continue;
+    const id = idDoCampo(it.k);
+    if (id) r.campos[id] = it.d;
+    else if (it.k === "prioridade" && typeof it.d === "string") r.prioridade = it.d;
+    else if (it.k === "etiquetas" && Array.isArray(it.d)) r.etiquetas = (it.d as unknown[]).map(String).filter((t) => t.trim());
+  }
+  return r;
+}
+
+/**
+ * Preenche com os padrões só o que está vazio (não apaga o que a pessoa já escreveu). Etiquetas: soma, sem repetir.
+ */
+export function preencherVazios(
+  valores: Record<string, unknown>,
+  padroes: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = { ...valores };
+  for (const [k, v] of Object.entries(padroes)) if (!temValor(out[k])) out[k] = v;
+  return out;
 }
 
 /**

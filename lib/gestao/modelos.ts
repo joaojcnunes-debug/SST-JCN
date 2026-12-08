@@ -13,6 +13,8 @@ export interface ModeloAplicavel {
   etiquetas?: string[];
   prazo_dias?: number | null;
   prazo_uteis?: boolean;
+  /** v408 (0.3.391): valores dos campos personalizados (pela id) que o modelo preenche. */
+  campos?: Record<string, unknown> | null;
 }
 
 export interface EstadoNovaTarefa<P extends string = string> {
@@ -23,7 +25,11 @@ export interface EstadoNovaTarefa<P extends string = string> {
   etiquetas: string[];
   checklist: string[];
   subtarefas: { texto: string; feito: boolean; responsavel_email: string | null }[];
+  /** v408: valores dos campos personalizados (o modelo só preenche os vazios). */
+  campos?: Record<string, unknown>;
 }
+
+const vazio = (v: unknown) => v == null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);
 
 /** Soma n dias úteis (segunda a sexta; feriado não entra) a uma data 'YYYY-MM-DD'. 0 = a própria data. */
 export function somarDiasUteis(iso: string, n: number): string {
@@ -50,6 +56,8 @@ export function aplicarModelo<P extends string>(e: EstadoNovaTarefa<P>, m: Model
   }
   const etiquetas = [...e.etiquetas];
   for (const t of m.etiquetas ?? []) if (t.trim() && !etiquetas.some((x) => mesmo(x, t))) etiquetas.push(t.trim());
+  const campos = { ...(e.campos ?? {}) };
+  for (const [k, v] of Object.entries(m.campos ?? {})) if (vazio(campos[k]) && !vazio(v)) campos[k] = v;
   const prazo = m.prazo_dias == null ? e.prazo : m.prazo_uteis ? somarDiasUteis(hoje, m.prazo_dias) : somarDias(hoje, m.prazo_dias);
   return {
     titulo: e.titulo.trim() ? e.titulo : m.titulo,
@@ -59,6 +67,7 @@ export function aplicarModelo<P extends string>(e: EstadoNovaTarefa<P>, m: Model
     etiquetas,
     checklist,
     subtarefas,
+    campos,
   };
 }
 
@@ -69,6 +78,8 @@ export function resumoModelo(m: ModeloAplicavel): string {
   const ns = (m.itens ?? []).filter((t) => t.texto?.trim()).length;
   if ((m.descricao ?? "").trim()) p.push("descrição");
   if (nc) p.push(`${nc} ${nc === 1 ? "item" : "itens"} no checklist`);
+  const nf = Object.values(m.campos ?? {}).filter((v) => !vazio(v)).length;
+  if (nf) p.push(`${nf} ${nf === 1 ? "campo" : "campos"}`);
   if (ns) p.push(`${ns} ${ns === 1 ? "subtarefa" : "subtarefas"}`);
   if (m.prazo_dias != null) p.push(m.prazo_dias === 0 ? "prazo hoje" : `prazo em ${m.prazo_dias} ${m.prazo_uteis ? (m.prazo_dias === 1 ? "dia útil" : "dias úteis") : m.prazo_dias === 1 ? "dia" : "dias"}`);
   return p.join(" · ") || "vazio";

@@ -41,6 +41,28 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-valor-padrao-modelo-padrao",
+    data: "2026-12-08",
+    tipo: "novidade",
+    titulo: "Gestão: valor padrão dos campos e modelo padrão da lista",
+    texto:
+      "Cada campo da tarefa padrão pode ter um valor padrão: a Nova tarefa (e a tarefa do formulário) já vem com ele. E um modelo " +
+      "de tarefa pode ser o padrão da lista: a Nova tarefa já abre com ele aplicado. Os modelos agora preenchem também os campos da lista.",
+    onde: "Gestão › Configurar › Campos da tarefa (Valor padrão) e Configurar › Modelos de tarefa (Padrão desta lista)",
+    impacto: "Só o gestor da lista configura. Nada muda até alguém marcar.",
+    versoes: ["0.3.391"],
+  },
+  {
+    id: "inicio-empresas-so-com-modulo",
+    data: "2026-12-08",
+    tipo: "correcao",
+    titulo: "Início: o card Empresas só aparece para quem usa algum módulo",
+    texto: "Quem só entra na Gestão Chabra agora vê só o card dela na tela inicial, sem o card Empresas.",
+    onde: "Tela inicial (escolha da área)",
+    impacto: "Admin e quem tem qualquer módulo marcado continuam vendo Empresas.",
+    versoes: ["0.3.391"],
+  },
+  {
     id: "gestao-tarefa-padrao-espaco-pasta",
     data: "2026-12-08",
     tipo: "novidade",
