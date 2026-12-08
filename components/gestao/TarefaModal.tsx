@@ -36,7 +36,7 @@ import {
 import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
 import AlocadosCompactos from "@/components/gestao/AlocadosCompactos";
 import { emailsDaLista, pessoasDaLista } from "@/lib/gestao/pessoas-da-lista";
-import { aplicarModelo } from "@/lib/gestao/modelos";
+import { aplicarModelo, type ModeloAplicavel } from "@/lib/gestao/modelos";
 import AprovacaoNaTarefa from "@/components/gestao/AprovacaoNaTarefa";
 import { nomesResponsaveis } from "@/lib/gestao/responsaveis";
 import CampoInput from "@/components/gestao/CampoInput";
@@ -133,7 +133,8 @@ const DICA_DA_LINHA: Record<string, keyof typeof DICAS_GESTAO_TAREFA> = {
   termino: "termino", recorrencia: "recorrencia", seguidores: "seguidores", pontos: "pontos",
 };
 
-function LinhaCampo({ icone: Icone, rotulo, campo, largo = false, obrigatorio = false, children }: {
+// 0.3.393: exportada para a janela do modelo de tarefa (ModeloTarefaJanela) ter a mesma coluna da direita.
+export function LinhaCampo({ icone: Icone, rotulo, campo, largo = false, obrigatorio = false, children }: {
   icone: LucideIcon;
   rotulo: string;
   /** Chave da linha: o "Adicionar" põe o cursor no primeiro campo dela. */
@@ -497,10 +498,30 @@ export default function TarefaModal({
     setRascunhoChecklist((c) => so({ checklist: c }).checklist);
     setSubtarefas((st) => so({ subtarefas: st }).subtarefas);
     setValoresCampos((v) => so({ campos: v }).campos ?? v);
+    aplicarValoresDoModelo(m, hoje);
     setModeloUsado(`${m.titulo} (padrão da lista)`);
   }
+  // 0.3.393 (v409): responsáveis, seguidores, empresa, estimativa e pontos do modelo — só nos vazios. Os responsáveis e
+  // seguidores ficam guardados também para o efeito dos vínculos (abaixo), que roda depois deste ao abrir a janela.
+  const pessoasDoModelo = useRef<{ responsaveis: string[]; seguidores: string[] } | null>(null);
+  function aplicarValoresDoModelo(m: ModeloAplicavel, hoje: string) {
+    const base = { titulo: "", descricao: "", prioridade: "Media" as PrioridadeTarefa, prazo: "", etiquetas: [] as string[], checklist: [] as string[], subtarefas: [] as Subtarefa[] };
+    const r = aplicarModelo(base, m, hoje);
+    if (r.responsaveis?.length || r.seguidores?.length) {
+      pessoasDoModelo.current = { responsaveis: r.responsaveis ?? [], seguidores: r.seguidores ?? [] };
+      setResponsaveisEmails((atual) => (atual.length ? atual : r.responsaveis ?? []));
+      setSeguidoresEmails((atual) => (atual.length ? atual : (r.seguidores ?? [])));
+    }
+    if (r.idEmpresa) setIdEmpresa((atual) => atual ?? r.idEmpresa ?? null);
+    if (r.estimativaMin) {
+      const min = r.estimativaMin;
+      setEstH((h) => (h.trim() === "" ? String(Math.floor(min / 60)) : h));
+      setEstM((mm) => (mm.trim() === "" ? String(min % 60) : mm));
+    }
+    if (r.pontos) setPontos((p) => (p.trim() ? p : r.pontos ?? ""));
+  }
   useEffect(() => {
-    if (!open || tarefa || ehSub) { padraoAplicado.current = false; return; }
+    if (!open || tarefa || ehSub) { padraoAplicado.current = false; pessoasDoModelo.current = null; return; }
     if (padraoAplicado.current || !herancaDaLista || !camposOk || !modelosOk) return;
     padraoAplicado.current = true;
     aplicarPadroes(true);
@@ -525,9 +546,16 @@ export default function TarefaModal({
     const chave = nova ? `__nova__#${novaNoMeuQuadro ? "meu" : ""}` : `${tarefa!.id_tarefa}#${assinatura}`;
     if (vincInitRef.current === chave) return;
     vincInitRef.current = chave;
+    // 0.3.393: na Nova tarefa, os responsáveis/seguidores do modelo padrão (se ele já foi aplicado) continuam.
+    const doModelo = nova ? pessoasDoModelo.current : null;
     if (novaNoMeuQuadro && userEmail) {
-      setResponsaveisEmails([userEmail.toLowerCase()]);
-      setSeguidoresEmails([]);
+      setResponsaveisEmails([...new Set([userEmail.toLowerCase(), ...(doModelo?.responsaveis ?? [])])]);
+      setSeguidoresEmails(doModelo?.seguidores ?? []);
+      return;
+    }
+    if (doModelo) {
+      setResponsaveisEmails(doModelo.responsaveis);
+      setSeguidoresEmails(doModelo.seguidores);
       return;
     }
     const resps = vinculados.filter((v) => v.tipo === "responsavel").map((v) => v.usuario_email);
@@ -1005,8 +1033,13 @@ export default function TarefaModal({
   function usarModelo(id: string) {
     const m = modelosNovaTarefa.find((x) => x.id === id);
     if (!m) return;
+    const est = (parseInt(estH || "0", 10) || 0) * 60 + (parseInt(estM || "0", 10) || 0);
     const r = aplicarModelo(
-      { titulo, descricao, prioridade, prazo, etiquetas, checklist: rascunhoChecklist, subtarefas },
+      {
+        titulo, descricao, prioridade, prazo, etiquetas, checklist: rascunhoChecklist, subtarefas,
+        // 0.3.393: também os campos personalizados e os fixos (responsáveis, seguidores, empresa, estimativa, pontos).
+        campos: valoresCampos, responsaveis: responsaveisEmails, seguidores: seguidoresEmails, idEmpresa, estimativaMin: est || null, pontos,
+      },
       m,
       isoLocal(new Date()),
     );
@@ -1017,6 +1050,12 @@ export default function TarefaModal({
     setEtiquetas(r.etiquetas);
     setRascunhoChecklist(r.checklist);
     setSubtarefas(r.subtarefas);
+    if (r.campos) setValoresCampos(r.campos);
+    setResponsaveisEmails(r.responsaveis ?? []);
+    setSeguidoresEmails(r.seguidores ?? []);
+    setIdEmpresa(r.idEmpresa ?? null);
+    if (!est && r.estimativaMin) { setEstH(String(Math.floor(r.estimativaMin / 60))); setEstM(String(r.estimativaMin % 60)); }
+    setPontos(r.pontos ?? "");
     setModeloUsado(m.titulo);
     toast.success(`Modelo "${m.titulo}" aplicado`);
   }

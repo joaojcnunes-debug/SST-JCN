@@ -15,6 +15,31 @@ export interface ModeloAplicavel {
   prazo_uteis?: boolean;
   /** v408 (0.3.391): valores dos campos personalizados (pela id) que o modelo preenche. */
   campos?: Record<string, unknown> | null;
+  /** v409 (0.3.393): os campos fixos da coluna da direita que o modelo preenche. */
+  valores?: ValoresModelo | null;
+}
+
+/** v409 (0.3.393): responsáveis e seguidores (e-mails), empresa, estimativa (minutos) e pontos. */
+export interface ValoresModelo {
+  responsaveis?: string[];
+  seguidores?: string[];
+  id_empresa?: string | null;
+  estimativa_min?: number | null;
+  pontos?: number | null;
+}
+
+/** Tira do objeto o que está vazio (lista vazia, null, 0 minutos) — o que vai para o banco. */
+export function limparValoresModelo(v: ValoresModelo): ValoresModelo {
+  const out: ValoresModelo = {};
+  const emails = (l?: string[]) => [...new Set((l ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const r = emails(v.responsaveis);
+  const s = emails(v.seguidores).filter((e) => !r.includes(e));
+  if (r.length) out.responsaveis = r;
+  if (s.length) out.seguidores = s;
+  if (v.id_empresa) out.id_empresa = v.id_empresa;
+  if (v.estimativa_min != null && v.estimativa_min > 0) out.estimativa_min = Math.round(v.estimativa_min);
+  if (v.pontos != null && Number.isFinite(v.pontos)) out.pontos = v.pontos;
+  return out;
 }
 
 export interface EstadoNovaTarefa<P extends string = string> {
@@ -27,6 +52,12 @@ export interface EstadoNovaTarefa<P extends string = string> {
   subtarefas: { texto: string; feito: boolean; responsavel_email: string | null }[];
   /** v408: valores dos campos personalizados (o modelo só preenche os vazios). */
   campos?: Record<string, unknown>;
+  /** v409: o modelo só preenche os vazios. */
+  responsaveis?: string[];
+  seguidores?: string[];
+  idEmpresa?: string | null;
+  estimativaMin?: number | null;
+  pontos?: string;
 }
 
 const vazio = (v: unknown) => v == null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && v.length === 0);
@@ -59,6 +90,10 @@ export function aplicarModelo<P extends string>(e: EstadoNovaTarefa<P>, m: Model
   const campos = { ...(e.campos ?? {}) };
   for (const [k, v] of Object.entries(m.campos ?? {})) if (vazio(campos[k]) && !vazio(v)) campos[k] = v;
   const prazo = m.prazo_dias == null ? e.prazo : m.prazo_uteis ? somarDiasUteis(hoje, m.prazo_dias) : somarDias(hoje, m.prazo_dias);
+  // v409: responsáveis/seguidores/empresa/estimativa/pontos — só se a tarefa ainda não tem.
+  const v = limparValoresModelo(m.valores ?? {});
+  const responsaveis = e.responsaveis?.length ? e.responsaveis : v.responsaveis ?? e.responsaveis ?? [];
+  const seguidores = e.seguidores?.length ? e.seguidores : (v.seguidores ?? e.seguidores ?? []).filter((x) => !responsaveis.includes(x));
   return {
     titulo: e.titulo.trim() ? e.titulo : m.titulo,
     descricao,
@@ -68,6 +103,11 @@ export function aplicarModelo<P extends string>(e: EstadoNovaTarefa<P>, m: Model
     checklist,
     subtarefas,
     campos,
+    responsaveis,
+    seguidores,
+    idEmpresa: e.idEmpresa || v.id_empresa || e.idEmpresa || null,
+    estimativaMin: e.estimativaMin != null && e.estimativaMin > 0 ? e.estimativaMin : v.estimativa_min ?? e.estimativaMin ?? null,
+    pontos: e.pontos?.trim() ? e.pontos : v.pontos != null ? String(v.pontos) : e.pontos ?? "",
   };
 }
 
@@ -81,6 +121,10 @@ export function resumoModelo(m: ModeloAplicavel): string {
   const nf = Object.values(m.campos ?? {}).filter((v) => !vazio(v)).length;
   if (nf) p.push(`${nf} ${nf === 1 ? "campo" : "campos"}`);
   if (ns) p.push(`${ns} ${ns === 1 ? "subtarefa" : "subtarefas"}`);
+  const vm = limparValoresModelo(m.valores ?? {});
+  const nr = vm.responsaveis?.length ?? 0;
+  if (nr) p.push(`${nr} ${nr === 1 ? "responsável" : "responsáveis"}`);
+  if (vm.id_empresa) p.push("empresa");
   if (m.prazo_dias != null) p.push(m.prazo_dias === 0 ? "prazo hoje" : `prazo em ${m.prazo_dias} ${m.prazo_uteis ? (m.prazo_dias === 1 ? "dia útil" : "dias úteis") : m.prazo_dias === 1 ? "dia" : "dias"}`);
   return p.join(" · ") || "vazio";
 }

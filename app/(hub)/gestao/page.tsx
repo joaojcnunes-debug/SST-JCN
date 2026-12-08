@@ -1539,6 +1539,7 @@ export default function GestaoChabraPage() {
           onClose={() => setModelosOpen(false)}
           idQuadro={quadro.id_quadro}
           podeEditar={podeEditar}
+          etiquetasSugeridas={etiquetasSugeridas}
         />
       )}
 

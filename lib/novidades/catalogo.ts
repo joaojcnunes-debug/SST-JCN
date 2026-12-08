@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-modelo-na-janela-da-tarefa",
+    data: "2026-12-08",
+    tipo: "melhoria",
+    titulo: "Gestão: o modelo de tarefa abre na mesma janela da tarefa",
+    texto:
+      "Em Configurar › Modelos de tarefa, o modelo agora é editado numa janela igual à da Nova tarefa, com todos os campos " +
+      "da coluna da direita na ordem da lista: responsáveis, seguidores, prioridade, região, produtos, empresa, etiquetas, " +
+      "término, estimativa, pontos e os campos da lista. Ao usar o modelo, a Nova tarefa recebe tudo isso (só no que estiver vazio).",
+    onde: "Gestão › Configurar › Modelos de tarefa",
+    impacto: "Novo modelo só é criado ao salvar (antes nascia um \"Novo modelo\" vazio).",
+    versoes: ["0.3.393"],
+  },
+  {
     id: "gestao-arrastar-campos-tarefa",
     data: "2026-12-08",
     tipo: "melhoria",

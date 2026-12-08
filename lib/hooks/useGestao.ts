@@ -2682,6 +2682,8 @@ export interface GestaoSubtarefaModelo {
   campos?: Record<string, unknown> | null;
   /** v408 (0.3.391): modelo padrão da lista — a Nova tarefa já abre com ele (no máximo um por lista; o banco garante). */
   padrao?: boolean;
+  /** v409 (0.3.393): responsáveis, seguidores, empresa, estimativa e pontos que o modelo preenche. */
+  valores?: import("@/lib/gestao/modelos").ValoresModelo | null;
 }
 
 export function useModelos(idQuadro: string | null | undefined) {
@@ -2719,6 +2721,7 @@ export function useSalvarModelo() {
           na_criacao: m.na_criacao ?? true,
           campos: m.campos ?? {},
           padrao: m.padrao ?? false,
+          valores: m.valores ?? {},
         } as never);
         if (error) throw error;
         return novoId;
