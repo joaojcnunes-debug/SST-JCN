@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-subtarefa-criada-por",
+    data: "2026-12-08",
+    tipo: "correcao",
+    titulo: "Gestão: a subtarefa não diz mais que quem só abriu foi quem criou",
+    texto:
+      "Ao abrir uma subtarefa pela primeira vez (por exemplo, só para mudar o status), ela passava a mostrar \"Criada por\" " +
+      "quem abriu, com a hora em que abriu. Agora mostra a data em que a subtarefa foi criada; quem abriu e o que mudou " +
+      "ficam no Histórico. As subtarefas que já estavam assim foram corrigidas.",
+    onde: "Gestão › tarefa › subtarefa (topo da janela)",
+    versoes: ["0.3.389"],
+  },
+  {
     id: "gestao-campos-da-tarefa",
     data: "2026-12-08",
     tipo: "novidade",

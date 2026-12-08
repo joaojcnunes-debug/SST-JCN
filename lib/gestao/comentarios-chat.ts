@@ -42,6 +42,8 @@ export function textoCriacao(p: { criadaPor: string | null; peloFormulario: bool
     case "importador": return "Tarefa trazida do Runrun para a Gestão.";
     case "recorrencia": return "Tarefa criada pela recorrência.";
     case "automacao": return "Tarefa criada por uma automação.";
+    // v406 (0.3.389): janela de subtarefa aberta depois de criada — quem abriu não é o criador.
+    case "subtarefa": return "Subtarefa criada na tarefa-mãe.";
     default: return "Tarefa criada.";
   }
 }
