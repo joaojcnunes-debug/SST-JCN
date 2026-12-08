@@ -41,6 +41,22 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "documento-corrigir-data-conclusao",
+    data: "2026-12-08",
+    tipo: "novidade",
+    titulo: "Documento (SGG): corrigir a data de conclusão, e o ADM pode pedir a correção",
+    texto:
+      "Quando o documento é concluído com a data errada, o supervisor corrige no card \"Documento (SGG)\" do relatório " +
+      "(Corrigir data), com justificativa. A data nova vale para a produção de quem concluiu e para todos os painéis " +
+      "(documentos por mês, horas por documento, Apresentação, Comercial); o tempo trabalhado não muda e a data de antes " +
+      "fica no histórico (selo \"data corrigida\"). Quem não é supervisor usa Solicitar correção da data: informa a data " +
+      "certa e o motivo, e o pedido aparece para o supervisor no card e num aviso no topo da lista de Inspeções, onde ele " +
+      "aplica ou recusa (com resposta).",
+    onde: "Inspeções › relatório da inspeção › card Documento (SGG)",
+    impacto: "Só supervisor (Admin ou nível Aprovação/Admin) corrige, aplica ou recusa. Quem pediu pode cancelar enquanto estiver pendente.",
+    versoes: ["0.3.387"],
+  },
+  {
     id: "brigada-incendio-salvar-pdf",
     data: "2026-12-07",
     tipo: "novidade",
