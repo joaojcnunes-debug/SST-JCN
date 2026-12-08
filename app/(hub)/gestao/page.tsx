@@ -1103,7 +1103,7 @@ export default function GestaoChabraPage() {
                       <button type="button" onClick={() => { setConfigOpen(false); setManagerOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><SlidersHorizontal className="size-4 text-gray-400" /> Status</button>
                     )}
                     {podeConfigurarAvancado && (
-                      <button type="button" onClick={() => { setConfigOpen(false); setCamposOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tags className="size-4 text-gray-400" /> Campos personalizados</button>
+                      <button type="button" onClick={() => { setConfigOpen(false); setCamposOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tags className="size-4 text-gray-400" /> Campos da tarefa</button>
                     )}
                     <button type="button" onClick={() => { setConfigOpen(false); setEtiquetasOpen(true); }} className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><Tag className="size-4 text-gray-400" /> Etiquetas</button>
                     {podeConfigurarAvancado && (
@@ -1442,6 +1442,7 @@ export default function GestaoChabraPage() {
           podeComentar={podeComentar}
           etiquetasSugeridas={etiquetasSugeridas}
           inicial={inicialNova}
+          podeConfigurar={podeEditar && podeConfigurarAvancado}
         />
       )}
 

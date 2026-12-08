@@ -193,9 +193,11 @@ const BASE: TopicoAjuda[] = [
   {
     id: "config-campos",
     grupo: CONFIG,
-    titulo: "Campos personalizados e etiquetas",
+    titulo: "Campos da tarefa (tarefa padrão) e etiquetas",
     blocos: [
-      { tipo: "p", texto: "Configurar ▾ › **Campos personalizados** (Gestor da lista): Texto, Número, Data, Seleção única, Seleção múltipla, Checkbox, Moeda e URL. O campo **Produtos** é mantido na tela Produtos." },
+      { tipo: "p", texto: "Configurar ▾ › **Campos da tarefa** (Gestor da lista): é a **tarefa padrão** da lista. Todos os campos da coluna da direita da tarefa, fixos e personalizados, na ordem em que aparecem. Use as setas para mudar a ordem (ex.: \"Tipo de cliente\" logo abaixo de Produtos), **Mostrar** para esconder o que a lista não usa e **Obrigatório** para exigir o campo ao salvar. **Divisória** separa grupos; **Voltar ao padrão** desfaz tudo." },
+      { tipo: "p", texto: "Quadro e Status ficam sempre no topo. A **Região** sempre aparece e é sempre obrigatória. Um campo escondido que já tem valor numa tarefa continua aparecendo nela." },
+      { tipo: "p", texto: "**Criar campo**: aqui ou direto na tarefa, no fim da coluna da direita (\"+ Criar campo\"), onde você escolhe em que posição ele entra. Tipos: Texto, Número, Data, Seleção única, Seleção múltipla, Caixa de marcar, Moeda e Link. O campo **Produtos** é mantido na tela Produtos." },
       { tipo: "p", texto: "Configurar ▾ › **Etiquetas** (quem edita): catálogo com cor. Excluir tira do catálogo; as tarefas mantêm o nome, sem cor." },
     ],
   },

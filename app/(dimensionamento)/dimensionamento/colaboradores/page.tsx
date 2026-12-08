@@ -1,8 +1,10 @@
 "use client";
 
 import { useDimPermissoes } from "@/lib/hooks/useDimPermissoes";
-import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2, TriangleAlert } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Pencil, Plus, Search, Trash2, TriangleAlert, UserCheck, UserRound } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useCadastroDimensionamento } from "@/lib/hooks/useDimensionamento";
 import { useMutacoesDimensionamento } from "@/lib/hooks/useDimensionamentoMutacoes";
 import Calculo from "@/lib/dimensionamento/calculo";
@@ -75,7 +77,7 @@ export default function ColaboradoresPage() {
               nome: "", funcaoId: cadastro.funcoes[0]?.id ?? null,
               inspecoesDia: 2, relatoriosDia: 2, empresasDia: 2,
               dataAdmissao: null, dataDesligamento: null, custoMensal: null,
-              semProducaoDiaria: false, gestao: false, alocacoes: [],
+              semProducaoDiaria: false, gestao: false, emailUsuario: null, alocacoes: [],
             })}
             className="flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800"
           >
@@ -119,6 +121,7 @@ export default function ColaboradoresPage() {
                     <td className="px-4 py-2 font-medium text-slate-900">
                       <span className="flex items-center gap-2">
                         {c.nome}
+                        {c.emailUsuario && <UserCheck className="size-3.5 text-teal-600" aria-label={`usuário do sistema: ${c.emailUsuario}`} />}
                         {alerta && <TriangleAlert className="size-4 text-amber-600" aria-label="produção diária zerada" />}
                         {fora && (
                           <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
@@ -188,8 +191,14 @@ export default function ColaboradoresPage() {
               }}
               className="max-h-[70vh] space-y-4 overflow-y-auto pr-1"
             >
+              {/* v405 (0.3.388): o nome vem dos usuários do sistema; quem não é usuário (ex.: externo) fica com o nome digitado. */}
               <Campo rotulo="Nome">
-                <input autoFocus value={editando.nome ?? ""} onChange={(e) => setEditando({ ...editando, nome: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <NomeColaborador
+                  nome={editando.nome ?? ""}
+                  email={editando.emailUsuario ?? null}
+                  emailsUsados={new Set(cadastro.colaboradores.filter((c) => c.id !== editando.id && c.emailUsuario).map((c) => c.emailUsuario!.toLowerCase()))}
+                  onChange={(nome, emailUsuario) => setEditando({ ...editando, nome, emailUsuario })}
+                />
               </Campo>
 
               <Campo rotulo="Função" ajuda={tipo === "nenhuma" ? "Esta função não produz — a pessoa fica fora das contas." : undefined}>
@@ -314,6 +323,100 @@ export default function ColaboradoresPage() {
           </Modal>
         );
       })()}
+    </div>
+  );
+}
+
+/** Usuários ativos do sistema (não Cliente), para o Nome do colaborador. */
+function useUsuariosDoSistema() {
+  return useQuery({
+    queryKey: ["dim-usuarios-do-sistema"],
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const sb = createSupabaseBrowserClient() as any;
+      const { data, error } = await sb
+        .from("usuarios")
+        .select("nome,email,cargo")
+        .eq("ativo_sistema", true)
+        .neq("perfil", "Cliente")
+        .order("nome", { ascending: true });
+      if (error) throw error;
+      return ((data ?? []) as { nome: string | null; email: string | null; cargo: string | null }[])
+        .filter((u) => u.nome && u.email)
+        .map((u) => ({ nome: u.nome!.trim(), email: u.email!.toLowerCase(), cargo: u.cargo }));
+    },
+  });
+}
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * v405 (0.3.388): Nome do colaborador. Busca nos usuários do sistema; escolher um liga o colaborador ao usuário
+ * (email_usuario). Digitar um nome que não está na lista vale para quem não é usuário (ex.: supervisor externo).
+ */
+function NomeColaborador({ nome, email, emailsUsados, onChange }: {
+  nome: string;
+  email: string | null;
+  emailsUsados: Set<string>;
+  onChange: (nome: string, email: string | null) => void;
+}) {
+  const { data: usuarios = [] } = useUsuariosDoSistema();
+  const [aberto, setAberto] = useState(false);
+  const idLista = useId();
+  const termo = semAcento(nome.trim());
+  const lista = usuarios.filter((u) => !termo || semAcento(u.nome).includes(termo) || u.email.includes(termo)).slice(0, 30);
+  const ligado = email ? usuarios.find((u) => u.email === email.toLowerCase()) : null;
+  return (
+    <div className="relative">
+      <input
+        autoFocus
+        value={nome}
+        onChange={(e) => { onChange(e.target.value, null); setAberto(true); }}
+        onFocus={() => setAberto(true)}
+        onBlur={() => setTimeout(() => setAberto(false), 150)}
+        placeholder="Buscar usuário do sistema…"
+        role="combobox"
+        aria-expanded={aberto}
+        aria-controls={idLista}
+        aria-label="Nome do colaborador"
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+      />
+      {aberto && lista.length > 0 && (
+        <ul id={idLista} role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
+          {lista.map((u) => {
+            const usado = emailsUsados.has(u.email);
+            return (
+              <li key={u.email}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={email === u.email}
+                  disabled={usado}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { onChange(u.nome, u.email); setAberto(false); }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-slate-800">{u.nome}</span>
+                    <span className="block truncate text-xs text-slate-500">{u.cargo ? `${u.cargo} · ` : ""}{u.email}</span>
+                  </span>
+                  {usado && <span className="shrink-0 text-[11px] text-slate-500">já cadastrado</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+        {ligado ? (
+          <><UserCheck className="size-3.5 text-teal-600" /> Usuário do sistema: {ligado.email}</>
+        ) : nome.trim() ? (
+          <><UserRound className="size-3.5" /> Não é usuário do sistema: fica com o nome digitado (ex.: externo).</>
+        ) : (
+          "Escolha na lista. Quem não é usuário do sistema pode ter o nome digitado."
+        )}
+      </p>
     </div>
   );
 }
