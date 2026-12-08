@@ -2,7 +2,10 @@
 
 import Dica from "@/components/ui/Dica";
 import { DICAS_GESTAO_LISTA } from "@/lib/dicas/gestao";
-import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw, Layers, Folder } from "lucide-react";
+import { useState } from "react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Package, Minus, RotateCcw, Layers, Folder, Wand2 } from "lucide-react";
+import ValorPadraoCampo from "@/components/gestao/ValorPadraoCampo";
+import { formatarCampoValor } from "@/components/gestao/CampoInput";
 import Modal from "@/components/ui/Modal";
 import MultiChipInput from "@/components/ui/MultiChipInput";
 import { confirmar } from "@/components/ui/confirm";
@@ -12,7 +15,7 @@ import {
 } from "@/lib/hooks/useGestao";
 import { CAMPO_PRODUTOS_ID } from "@/lib/gestao/regiao-produtos";
 import {
-  DIVISORIA, FIXOS, TIPOS_CAMPO, TRAVADOS, idDoCampo, mover, paraGravar, resolverLayout, type ItemLayout, type OrigemLayout,
+  DIVISORIA, FIXOS, FIXOS_COM_PADRAO, TIPOS_CAMPO, TRAVADOS, idDoCampo, temValor, mover, paraGravar, resolverLayout, type ItemLayout, type OrigemLayout,
 } from "@/lib/gestao/layout-tarefa";
 
 /** v407: Campos da tarefa de um Espaço ou de uma Pasta (o padrão das listas dele/dela). */
@@ -86,8 +89,11 @@ export default function CamposManagerModal({
       const n = { ...x, ...patch };
       if (n.v !== false) delete n.v;
       if (!n.o) delete n.o;
+      if (!temValor(n.d)) delete n.d;
       return n;
     }));
+  // v408 (0.3.391): a linha com o editor do valor padrão aberto.
+  const [padraoAberto, setPadraoAberto] = useState<string | null>(null);
 
   // Campo novo: na lista, é da lista; no espaço, do espaço. Na pasta não se cria campo (só se arruma o padrão).
   const podeCriar = podeEditar && (ehLista ? !!idQuadro : nivel?.tipo === "space");
@@ -154,6 +160,10 @@ export default function CamposManagerModal({
             const visivel = it.v !== false;
             const podeCampo = !!c && editavel(c);
             const dono = c ? (c.id_espaco ? { id_espaco: c.id_espaco } : { id_quadro: c.id_quadro }) : {};
+            const aceitaPadrao = visivel && (!!c || FIXOS_COM_PADRAO.has(it.k));
+            const resumoPadrao = !temValor(it.d)
+              ? null
+              : c ? formatarCampoValor(c, it.d) : Array.isArray(it.d) ? (it.d as string[]).join(", ") : it.k === "prioridade" && it.d === "Media" ? "Média" : String(it.d);
             return (
               <div key={chaveLinha} className={`rounded-lg border p-2.5 ${visivel ? "border-gray-200 bg-white" : "border-gray-200 bg-gray-50"}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -204,6 +214,31 @@ export default function CamposManagerModal({
                   <div className="mt-2">
                     <label className="mb-1 block text-[11px] font-medium text-gray-500"><Dica texto={DICAS_GESTAO_LISTA.campo_opcoes}>Opções</Dica></label>
                     <MultiChipInput value={c.opcoes} onChange={(v) => salvar.mutate({ id: c.id, ...dono, opcoes: v })} placeholder="Adicionar opção…" ro={!podeCampo} />
+                  </div>
+                )}
+                {/* v408 (0.3.391): o valor que a Nova tarefa já traz preenchido. */}
+                {aceitaPadrao && (podeEditar || resumoPadrao) && (
+                  <div className="mt-1.5">
+                    <button
+                      type="button"
+                      disabled={!podeEditar}
+                      onClick={() => setPadraoAberto((a) => (a === it.k ? null : it.k))}
+                      className={`inline-flex items-center gap-1 rounded px-1 text-[11px] ${resumoPadrao ? "font-medium text-marca-primary" : "text-gray-400 hover:text-gray-600"}`}
+                    >
+                      <Wand2 className="size-3" /> Valor padrão: {resumoPadrao ?? "nenhum"}
+                    </button>
+                    {padraoAberto === it.k && podeEditar && (
+                      <div className="mt-1 max-w-md">
+                        <ValorPadraoCampo
+                          campo={c}
+                          fixo={c ? undefined : (it.k as "prioridade" | "etiquetas")}
+                          value={it.d}
+                          disabled={ocupado}
+                          onCommit={(v) => alterar(i, { d: v })}
+                        />
+                        <p className="mt-1 text-[10px] text-gray-400">A Nova tarefa já abre com este valor (dá para trocar antes de salvar).</p>
+                      </div>
+                    )}
                   </div>
                 )}
                 {/* 0.3.350: o Produtos é mantido na tela Produtos (formulários, cartões e automações juntos). */}

@@ -42,6 +42,11 @@ describe("Modelo de tarefa", () => {
     assert.equal(somarDiasUteis("2026-11-13", 1), "2026-11-16");
     assert.equal(somarDiasUteis("2026-11-13", 0), "2026-11-13");
   });
+  test("campos personalizados (v408): preenche só os vazios", () => {
+    const r = aplicarModelo({ ...vazio, campos: { a: "meu", b: "" } }, { titulo: "x", campos: { a: "PJ", b: "Sim", c: ["1"] } }, "2026-11-13");
+    assert.deepEqual(r.campos, { a: "meu", b: "Sim", c: ["1"] });
+    assert.match(resumoModelo({ titulo: "x", campos: { a: "PJ", b: "" } }), /1 campo/);
+  });
   test("resumo", () => {
     assert.equal(resumoModelo(visita), "descrição · 2 itens no checklist · 1 subtarefa · prazo em 3 dias úteis");
     assert.equal(resumoModelo({ titulo: "x" }), "vazio");

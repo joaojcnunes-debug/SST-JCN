@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DIVISORIA, LAYOUT_PADRAO, herancaLayout, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, resolverLayout,
+  DIVISORIA, LAYOUT_PADRAO, herancaLayout, inserirDepois, limparDivisorias, mover, obrigatoriosVazios, paraGravar, preencherVazios, resolverLayout, valoresPadrao,
 } from "./layout-tarefa";
 
 const campos = [{ id: "a", nome: "Tipo de cliente" }, { id: "b", nome: "Serviço à parte" }];
@@ -74,4 +74,22 @@ test("obrigatórios vazios: só os visíveis e que existem na janela", () => {
   const vazio = (k: string) => k !== "etiquetas";
   assert.deepEqual(obrigatoriosVazios(l, campos, vazio), ["Tipo de cliente", "Empresa"]);
   assert.deepEqual(obrigatoriosVazios(l, campos, vazio, (k) => k !== "empresa"), ["Tipo de cliente"]);
+});
+
+test("valor padrão (v408): guarda só nos campos que aceitam e só os que aparecem viram padrão", () => {
+  const l = resolverLayout(
+    [{ k: "prioridade", d: "Alta" }, { k: "etiquetas", d: ["campo", ""] }, { k: "pontos", d: 5 }, { k: "campo:a", d: "PJ" }, { k: "campo:b", d: "x", v: false }, { k: "regiao", d: "RJ" }],
+    campos,
+  );
+  assert.equal(l.find((x) => x.k === "pontos")?.d, undefined);
+  assert.equal(l.find((x) => x.k === "regiao")?.d, undefined);
+  const p = valoresPadrao(l);
+  assert.equal(p.prioridade, "Alta");
+  assert.deepEqual(p.etiquetas, ["campo"]);
+  assert.deepEqual(p.campos, { a: "PJ" });
+  assert.deepEqual(valoresPadrao(resolverLayout([{ k: "campo:a", d: "" }], campos)).campos, {});
+});
+
+test("preencherVazios: não apaga o que já tem valor", () => {
+  assert.deepEqual(preencherVazios({ a: "meu", b: "", c: [] }, { a: "PJ", b: "x", c: ["y"], d: true }), { a: "meu", b: "x", c: ["y"], d: true });
 });

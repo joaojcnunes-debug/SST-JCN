@@ -30,7 +30,7 @@ import {
   useAnexos, useExcluirAnexo,
   useResolverComentario, useMoverForcandoRequisito, ehErroRequisito, useSlaTarefas, useTempoTarefa, totalSegundos, formatarDuracao,
   type GestaoTempo,
-  useModelos, useResponsaveisSugeridos, useEquipeDaLista, useLayoutTarefa,
+  useModelos, useResponsaveisSugeridos, useEquipeDaLista, useLayoutTarefa, useCamposQuadro,
   type GestaoTarefa, type StatusTarefa, type PrioridadeTarefa, type Subtarefa, type GestaoSubtarefa, type GestaoStatus, type GestaoCampo, type GestaoVinculado,
 } from "@/lib/hooks/useGestao";
 import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
@@ -48,7 +48,7 @@ import { linkTarefa } from "@/lib/gestao/link-tarefa";
 import ListaSuspensaMultipla from "@/components/gestao/ListaSuspensaMultipla";
 import { CAMPO_PRODUTOS_ID, REGIOES, comRegiao, opcoesComMarcados, regiaoDasEtiquetas } from "@/lib/gestao/regiao-produtos";
 import { avisoRoteamento } from "@/lib/gestao/aviso-roteamento";
-import { DIVISORIA, idDoCampo, limparDivisorias, obrigatoriosVazios, resolverLayout } from "@/lib/gestao/layout-tarefa";
+import { DIVISORIA, idDoCampo, limparDivisorias, obrigatoriosVazios, preencherVazios, resolverLayout, valoresPadrao } from "@/lib/gestao/layout-tarefa";
 import CriarCampoTarefa from "@/components/gestao/CriarCampoTarefa";
 import { acoesDaRegra } from "@/lib/gestao/automacao-completa";
 import { situacaoResposta, situacaoResolucao, fmtPrazo, fmtMeta, type SituacaoSla } from "@/lib/gestao/sla";
@@ -394,7 +394,10 @@ export default function TarefaModal({
   const meuEmail = useUserStore((s) => s.user?.email ?? null);
   const { data: slaDaTarefa } = useSlaTarefas(tarefa && !tarefa.id_tarefa_pai ? tarefa.id_quadro : null, tarefa ? [tarefa.id_tarefa] : null);
   const sla = tarefa ? slaDaTarefa?.get(tarefa.id_tarefa) ?? null : null;
-  const { data: modelosQuadro = [] } = useModelos(open && !tarefa && !ehSub ? idQuadro : null);
+  const { data: modelosQuadro = [], isSuccess: modelosOk } = useModelos(open && !tarefa && !ehSub ? idQuadro : null);
+  // v408 (0.3.391): o modelo padrão da lista (a Nova tarefa já abre com ele) e os campos, para os valores padrão.
+  const modeloPadrao = useMemo(() => modelosQuadro.find((m) => m.padrao) ?? null, [modelosQuadro]);
+  const { data: camposParaPadrao, isSuccess: camposOk } = useCamposQuadro(open && !tarefa && !ehSub ? idQuadro : null);
   const modelosNovaTarefa = useMemo(() => modelosQuadro.filter((m) => m.na_criacao), [modelosQuadro]);
   // v356 (item 15): sem responsável, sugere quem costuma fazer tarefas de título parecido neste quadro (histórico do
   // banco, sem IA externa). O título é lido 0,7 s depois de parar de digitar.
@@ -468,6 +471,40 @@ export default function TarefaModal({
     setValoresCampos((tarefa?.campos as Record<string, unknown>) ?? {});
     camposCarregados.current = (tarefa?.campos as Record<string, unknown>) ?? {};
   }, [open, tarefa, statusInicial, inicial]);
+
+  // v408 (0.3.391): Nova tarefa (não subtarefa) — os valores padrão da tarefa padrão e o modelo padrão da lista, uma
+  // vez por abertura, quando a tarefa padrão, os campos e os modelos chegarem. Só preenche o que está vazio (se a
+  // pessoa já começou a escrever, o que ela escreveu fica).
+  const padraoAplicado = useRef(false);
+  function aplicarPadroes(comValoresDoLayout: boolean) {
+    const hoje = isoLocal(new Date());
+    if (comValoresDoLayout && herancaDaLista) {
+      const p = valoresPadrao(resolverLayout(herancaDaLista.efetivo, (camposParaPadrao ?? []).filter((c) => c.id !== CAMPO_PRODUTOS_ID)));
+      if (p.prioridade) setPrioridade((atual) => (atual === "Media" ? (p.prioridade as PrioridadeTarefa) : atual));
+      if (p.etiquetas.length) setEtiquetas((atual) => [...atual, ...p.etiquetas.filter((t) => !atual.some((x) => x.toLowerCase() === t.toLowerCase()))]);
+      if (Object.keys(p.campos).length) setValoresCampos((atual) => preencherVazios(atual, p.campos));
+    }
+    const m = modeloPadrao;
+    if (!m) return;
+    const base = { titulo: "", descricao: "", prioridade: "Media" as PrioridadeTarefa, prazo: "", etiquetas: [] as string[], checklist: [] as string[], subtarefas: [] as Subtarefa[] };
+    const so = (patch: Partial<typeof base> & { campos?: Record<string, unknown> }) => aplicarModelo({ ...base, ...patch }, m, hoje);
+    setTitulo((t) => so({ titulo: t }).titulo);
+    setDescricao((d) => so({ descricao: d }).descricao);
+    if (m.prioridade) setPrioridade(m.prioridade);
+    if (m.prazo_dias != null) setPrazo((pz) => so({ prazo: pz }).prazo);
+    setEtiquetas((e) => so({ etiquetas: e }).etiquetas);
+    setRascunhoChecklist((c) => so({ checklist: c }).checklist);
+    setSubtarefas((st) => so({ subtarefas: st }).subtarefas);
+    setValoresCampos((v) => so({ campos: v }).campos ?? v);
+    setModeloUsado(`${m.titulo} (padrão da lista)`);
+  }
+  useEffect(() => {
+    if (!open || tarefa || ehSub) { padraoAplicado.current = false; return; }
+    if (padraoAplicado.current || !herancaDaLista || !camposOk || !modelosOk) return;
+    padraoAplicado.current = true;
+    aplicarPadroes(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tarefa, ehSub, herancaDaLista, camposOk, modelosOk]);
 
   // Pré-popula responsável + seguidores a partir dos vínculos existentes (v187/F1.2).
   // Guard: inicializa UMA vez por abertura de tarefa e re-sincroniza só quando a assinatura
@@ -942,6 +979,8 @@ export default function TarefaModal({
       setRascunhoChecklist([]);
       setImagensPendentes(new Map());
       setModeloUsado(null);
+      // v408: a próxima também nasce com o modelo padrão da lista (o resto do que ficou é mantido).
+      if (!ehSub) aplicarPadroes(false);
       setAba("detalhes");
       requestAnimationFrame(() => tituloRef.current?.focus());
       return;

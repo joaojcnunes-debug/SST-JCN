@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/client";
 import { comporTitulo, faltando, normalizarEtiquetaForm, perguntaVisivel, preencherComUsuario, type PreencherUsuario, type UsuarioForm } from "@/lib/gestao/formularios";
 import { chaveTicketAnexo, gerarTicketAnexo } from "@/lib/gestao/anexo-ticket";
+import { herancaLayout, idDoCampo, preencherVazios, resolverLayout, valoresPadrao } from "@/lib/gestao/layout-tarefa";
 
 export const dynamic = "force-dynamic";
 
@@ -201,7 +202,35 @@ export async function POST(req: NextRequest) {
   if (anexoPendente) partes.push("⚠️ Anexo pendente: o respondente indicou documentos; solicitar/anexar na tarefa.");
   const descricao = partes.join("\n\n") || null;
 
-  const prioridade = f.mostra_prioridade && body.prioridade ? body.prioridade : f.prioridade_padrao;
+  let prioridade = f.mostra_prioridade && body.prioridade ? body.prioridade : f.prioridade_padrao;
+
+  // v408 (0.3.391): a tarefa do formulário também segue a tarefa padrão da lista (herdada da Pasta/Espaço): os campos
+  // e as etiquetas com valor padrão entram quando o formulário não preencheu; a prioridade padrão da lista vale quando o
+  // formulário não pergunta e ficou na Média. O modelo padrão da lista NÃO entra aqui (só na Nova tarefa).
+  try {
+    const { data: q } = await sb
+      .from("gestao_quadros")
+      .select("layout_tarefa, gestao_pastas(layout_tarefa), gestao_espacos(layout_tarefa)")
+      .eq("id_quadro", f.id_quadro)
+      .maybeSingle();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const qq = q as any;
+    const efetivo = herancaLayout([
+      { tipo: "lista", layout: qq?.layout_tarefa ?? null },
+      { tipo: "pasta", layout: qq?.gestao_pastas?.layout_tarefa ?? null },
+      { tipo: "espaco", layout: qq?.gestao_espacos?.layout_tarefa ?? null },
+    ]).efetivo;
+    if (efetivo) {
+      // Os ids dos campos com padrão (resolverLayout só guarda o padrão de campo que existe).
+      const ids = efetivo.map((x) => idDoCampo(x.k)).filter((x): x is string => !!x);
+      const p = valoresPadrao(resolverLayout(efetivo, ids.map((id) => ({ id }))));
+      Object.assign(campos, preencherVazios(campos, p.campos));
+      for (const t of p.etiquetas) if (!etiquetas.some((x) => x.toLowerCase() === t.toLowerCase())) etiquetas.push(t);
+      if (p.prioridade && !(f.mostra_prioridade && body.prioridade) && (prioridade ?? "Media") === "Media") prioridade = p.prioridade;
+    }
+  } catch {
+    // Sem a tarefa padrão, a tarefa entra como antes.
+  }
   const prazo = prazoDeCampo ?? (f.mostra_prazo && body.prazo ? body.prazo : null);
   const now = new Date().toISOString();
 

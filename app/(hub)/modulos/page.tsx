@@ -396,7 +396,7 @@ function InicioContent() {
   // Tem o que mostrar se houver um card de categoria OU um dos cards diretos (Comercial, Gestão Gerencial,
   // Gestão, PDFs, Presença). Até a 0.3.250 só os de categoria contavam, e quem tinha só o Comercial
   // (ou só a Gestão) via "Sem módulos liberados" — o card dele nem chegava a aparecer.
-  // O card Empresa não conta: aparece para todo interno e não é um módulo liberado.
+  // O card Empresa não conta: não é um módulo liberado (e, desde a 0.3.391, só aparece junto de algum módulo).
   const temCards =
     cardsDisponiveis.length > 0 ||
     modulosPermitidos.has("comercial") ||
@@ -404,6 +404,9 @@ function InicioContent() {
     temGestaoChabra ||
     isAdmin ||
     vePresenca;
+  // 0.3.391: o card Empresas só aparece para quem usa algum módulo do sistema (ou é Admin). Quem só entra na Gestão
+  // (ex.: a conta só com a Gestão Chabra marcada) via Empresas junto, sem ter pedido.
+  const veEmpresas = isAdmin || cardsDisponiveis.length > 0 || modulosPermitidos.has("comercial") || modulosPermitidos.has("gestao_gerencial");
 
   // Clientes não usam o hub — redirecionados para o portal
   useEffect(() => {
@@ -581,10 +584,10 @@ function InicioContent() {
           /* ── Nível 1: seleção de categoria ── */
           (() => {
             const visibleCats = CATEGORIES.filter((c) => cardsDisponiveis.some((d) => d.categoria === c.id));
-            // +1 Empresa (todos internos) + Gestão Gerencial (quem tem o módulo)
+            // + Empresa (quem usa algum módulo, 0.3.391) + Gestão Gerencial (quem tem o módulo)
             // + PDFs (admin) + Gestão Chabra (quem está no roster) + Presença (admin ou gerência, v231).
             const totalCards =
-              visibleCats.length + 1 + (modulosPermitidos.has("gestao_gerencial") ? 1 : 0) + (modulosPermitidos.has("comercial") ? 1 : 0) + (isAdmin ? 1 : 0) + (vePresenca ? 1 : 0) + (temGestaoChabra ? 1 : 0);
+              visibleCats.length + (veEmpresas ? 1 : 0) + (modulosPermitidos.has("gestao_gerencial") ? 1 : 0) + (modulosPermitidos.has("comercial") ? 1 : 0) + (isAdmin ? 1 : 0) + (vePresenca ? 1 : 0) + (temGestaoChabra ? 1 : 0);
             return (
               <div
                 className={cn(
@@ -619,7 +622,7 @@ function InicioContent() {
                     />
                   );
                 })}
-                <EmpresaDirectCard />
+                {veEmpresas && <EmpresaDirectCard />}
                 {modulosPermitidos.has("comercial") && <ComercialDirectCard />}
                 {modulosPermitidos.has("gestao_gerencial") && <GestaoGerencialDirectCard />}
                 {isAdmin && <PdfDirectCard />}

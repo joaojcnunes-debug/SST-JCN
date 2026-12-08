@@ -3,14 +3,17 @@
 import Dica from "@/components/ui/Dica";
 import { DICAS_GESTAO_LISTA } from "@/lib/dicas/gestao";
 import { useState } from "react";
-import { Plus, Trash2, Pencil, Check, X, LayoutTemplate } from "lucide-react";
+import { Plus, Trash2, Pencil, Check, X, LayoutTemplate, Star } from "lucide-react";
 import toast from "react-hot-toast";
 import Modal from "@/components/ui/Modal";
 import {
-  PRIORIDADES, useModelos, useSalvarModelo, useExcluirModelo, useAutomacoes,
+  PRIORIDADES, useModelos, useSalvarModelo, useExcluirModelo, useAutomacoes, useCamposQuadro, useLayoutTarefa,
   type GestaoSubtarefaModelo, type ItemModelo, type PrioridadeTarefa,
 } from "@/lib/hooks/useGestao";
 import { resumoModelo } from "@/lib/gestao/modelos";
+import { idDoCampo, resolverLayout } from "@/lib/gestao/layout-tarefa";
+import { CAMPO_PRODUTOS_ID } from "@/lib/gestao/regiao-produtos";
+import ValorPadraoCampo from "@/components/gestao/ValorPadraoCampo";
 import { confirmar } from "@/components/ui/confirm";
 
 const inputCls = "w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-marca-primary focus:outline-none";
@@ -28,6 +31,9 @@ interface Draft {
   prazoDias: string;
   prazoUteis: boolean;
   naCriacao: boolean;
+  /** v408 (0.3.391) */
+  campos: Record<string, unknown>;
+  padrao: boolean;
 }
 
 function draftDe(m: GestaoSubtarefaModelo): Draft {
@@ -42,6 +48,8 @@ function draftDe(m: GestaoSubtarefaModelo): Draft {
     prazoDias: m.prazo_dias != null ? String(m.prazo_dias) : "",
     prazoUteis: m.prazo_uteis ?? false,
     naCriacao: m.na_criacao ?? false,
+    campos: { ...(m.campos ?? {}) },
+    padrao: m.padrao ?? false,
   };
 }
 
@@ -64,11 +72,34 @@ export default function ModelosManagerModal({
   const excluir = useExcluirModelo();
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // v408 (0.3.391): o modelo segue a tarefa padrão da lista — os campos personalizados que aparecem nela, na mesma
+  // ordem, e Prioridade/Etiquetas só se a lista mostra.
+  const { data: camposLista = [] } = useCamposQuadro(open ? idQuadro : null);
+  const { data: heranca } = useLayoutTarefa(open ? idQuadro : null);
+  const camposGrade = camposLista.filter((c) => c.id !== CAMPO_PRODUTOS_ID);
+  const layout = resolverLayout(heranca?.efetivo ?? null, camposGrade);
+  const aparece = (k: string) => layout.find((x) => x.k === k)?.v !== false;
+  const camposDoModelo = layout
+    .filter((x) => x.v !== false)
+    .map((x) => idDoCampo(x.k))
+    .map((id) => (id ? camposGrade.find((c) => c.id === id) : null))
+    .filter((c): c is NonNullable<typeof c> => !!c);
+  const temPadrao = modelos.find((m) => m.padrao);
 
   function novo() {
+    const slug = `modelo-${Date.now().toString(36)}`;
     salvar.mutate(
-      { id_quadro: idQuadro, slug: `modelo-${Date.now().toString(36)}`, titulo: "Novo modelo", itens: [], na_criacao: true },
-      { onSuccess: () => toast.success("Modelo criado. Clique no lápis para preencher.") },
+      { id_quadro: idQuadro, slug, titulo: "Novo modelo", itens: [], na_criacao: true },
+      {
+        // v408: o editor já abre no modelo novo (com "Padrão desta lista" à vista).
+        onSuccess: (id) => {
+          toast.success("Modelo criado. Preencha e salve.");
+          if (id) {
+            setEditId(id);
+            setDraft(draftDe({ id, id_quadro: idQuadro, slug, titulo: "Novo modelo", itens: [], created_at: "", na_criacao: true }));
+          }
+        },
+      },
     );
   }
 
@@ -118,7 +149,9 @@ export default function ModelosManagerModal({
         etiquetas: [...new Set(draft.etiquetas.split(",").map((t) => t.trim()).filter(Boolean))],
         prazo_dias: dias,
         prazo_uteis: draft.prazoUteis,
-        na_criacao: draft.naCriacao,
+        na_criacao: draft.naCriacao || draft.padrao,
+        campos: Object.fromEntries(Object.entries(draft.campos).filter(([, v]) => v !== undefined)),
+        padrao: draft.padrao,
       },
       { onSuccess: () => { toast.success("Modelo salvo"); setEditId(null); setDraft(null); } },
     );
@@ -133,8 +166,9 @@ export default function ModelosManagerModal({
     <Modal open={open} onClose={onClose} title="Modelos de tarefa" size="lg">
       <div className="space-y-3">
         <p className="text-xs text-gray-500">
-          Na Nova tarefa, <b>Usar modelo</b> preenche descrição, checklist, subtarefas, prioridade, etiquetas e prazo (o que
-          a pessoa já escreveu fica). As automações usam o identificador para criar só as subtarefas.
+          Na Nova tarefa, <b>Usar modelo</b> preenche descrição, checklist, subtarefas, campos, prioridade, etiquetas e prazo (o
+          que a pessoa já escreveu fica). O modelo marcado como <b>Padrão desta lista</b> já vem aplicado na Nova tarefa. As
+          automações usam o identificador para criar só as subtarefas.
         </p>
 
         {modelos.map((m) => (
@@ -145,6 +179,7 @@ export default function ModelosManagerModal({
                 <p className="truncate text-sm font-medium text-gray-800">{m.titulo}</p>
                 <p className="truncate text-xs text-gray-500">{resumoModelo(m)}</p>
               </div>
+              {m.padrao && <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700" title="A Nova tarefa desta lista já abre com este modelo"><Star className="size-3" /> Padrão da lista</span>}
               {m.na_criacao && <span className="shrink-0 rounded bg-marca-light px-1.5 py-0.5 text-[11px] font-medium text-marca-primary">Na Nova tarefa</span>}
               <span className="hidden shrink-0 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-500 sm:inline">{m.slug}</span>
               {podeEditar && (
@@ -169,8 +204,18 @@ export default function ModelosManagerModal({
                 </div>
 
                 <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input type="checkbox" checked={draft.naCriacao} onChange={(e) => up({ naCriacao: e.target.checked })} className="size-4 accent-marca-primary" />
+                  <input type="checkbox" checked={draft.naCriacao || draft.padrao} disabled={draft.padrao} onChange={(e) => up({ naCriacao: e.target.checked })} className="size-4 accent-marca-primary" />
                   Aparece em <b>Usar modelo</b> na Nova tarefa
+                </label>
+                {/* v408 (0.3.391): pedido de 08/12 — ao criar o modelo, poder torná-lo o padrão da lista. */}
+                <label className="flex items-start gap-2 text-sm text-gray-700">
+                  <input type="checkbox" checked={draft.padrao} onChange={(e) => up({ padrao: e.target.checked })} className="mt-0.5 size-4 accent-marca-primary" />
+                  <span>
+                    <b>Padrão desta lista</b>: a Nova tarefa já abre com este modelo aplicado
+                    {draft.padrao && temPadrao && temPadrao.id !== editId && (
+                      <span className="block text-xs text-amber-700">Hoje o padrão é &quot;{temPadrao.titulo}&quot;; ao salvar, este passa a ser o padrão no lugar dele.</span>
+                    )}
+                  </span>
                 </label>
 
                 <div>
@@ -209,18 +254,32 @@ export default function ModelosManagerModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {camposDoModelo.length > 0 && (
                   <div>
+                    <label className={rotuloCls}>Campos da lista</label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {camposDoModelo.map((c) => (
+                        <div key={c.id}>
+                          <span className="mb-0.5 block text-[11px] text-gray-500">{c.nome}</span>
+                          <ValorPadraoCampo campo={c} value={draft.campos[c.id]} onCommit={(v) => up({ campos: { ...draft.campos, [c.id]: v } })} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {aparece("prioridade") && <div>
                     <label className={rotuloCls}>Prioridade</label>
                     <select value={draft.prioridade} onChange={(e) => up({ prioridade: e.target.value as PrioridadeTarefa | "" })} className={inputCls}>
                       <option value="">Não muda</option>
                       {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                     </select>
-                  </div>
-                  <div className="sm:col-span-2">
+                  </div>}
+                  {aparece("etiquetas") && <div className="sm:col-span-2">
                     <label className={rotuloCls}>Etiquetas (separadas por vírgula)</label>
                     <input value={draft.etiquetas} onChange={(e) => up({ etiquetas: e.target.value })} placeholder="ex.: campo, visita" className={inputCls} />
-                  </div>
+                  </div>}
                 </div>
 
                 <div>
