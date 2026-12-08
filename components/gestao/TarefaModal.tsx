@@ -9,7 +9,7 @@ import {
   ImagePlus, ClipboardPaste,
   Columns3, ArrowRightLeft, UserRound, Flag, Tag, CalendarDays, CalendarCheck, Repeat, Clock, Users, Gauge, List, Link2,
   PanelRightClose, PanelRightOpen, MapPin, Package, ListChecks, Timer, Hourglass, Building2, ExternalLink, LayoutTemplate,
-  AlertCircle, ListFilter, type LucideIcon,
+  AlertCircle, ListFilter, GripVertical, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
@@ -30,7 +30,7 @@ import {
   useAnexos, useExcluirAnexo,
   useResolverComentario, useMoverForcandoRequisito, ehErroRequisito, useSlaTarefas, useTempoTarefa, totalSegundos, formatarDuracao,
   type GestaoTempo,
-  useModelos, useResponsaveisSugeridos, useEquipeDaLista, useLayoutTarefa, useCamposQuadro,
+  useModelos, useResponsaveisSugeridos, useEquipeDaLista, useLayoutTarefa, useCamposQuadro, useSalvarLayoutTarefa,
   type GestaoTarefa, type StatusTarefa, type PrioridadeTarefa, type Subtarefa, type GestaoSubtarefa, type GestaoStatus, type GestaoCampo, type GestaoVinculado,
 } from "@/lib/hooks/useGestao";
 import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
@@ -48,7 +48,7 @@ import { linkTarefa } from "@/lib/gestao/link-tarefa";
 import ListaSuspensaMultipla from "@/components/gestao/ListaSuspensaMultipla";
 import { CAMPO_PRODUTOS_ID, REGIOES, comRegiao, opcoesComMarcados, regiaoDasEtiquetas } from "@/lib/gestao/regiao-produtos";
 import { avisoRoteamento } from "@/lib/gestao/aviso-roteamento";
-import { DIVISORIA, idDoCampo, limparDivisorias, obrigatoriosVazios, preencherVazios, resolverLayout, valoresPadrao } from "@/lib/gestao/layout-tarefa";
+import { DIVISORIA, idDoCampo, limparDivisorias, moverPara, obrigatoriosVazios, paraGravar, preencherVazios, resolverLayout, valoresPadrao } from "@/lib/gestao/layout-tarefa";
 import CriarCampoTarefa from "@/components/gestao/CriarCampoTarefa";
 import { acoesDaRegra } from "@/lib/gestao/automacao-completa";
 import { situacaoResposta, situacaoResolucao, fmtPrazo, fmtMeta, type SituacaoSla } from "@/lib/gestao/sla";
@@ -418,6 +418,7 @@ export default function TarefaModal({
   // v407 (0.3.390): com a herança Espaço › Pasta › Lista (efetivo = o da lista, ou o da pasta, ou o do espaço).
   const { data: herancaDaLista } = useLayoutTarefa(open ? (tarefa?.id_quadro ?? idQuadro) : null);
   const layoutSalvo = herancaDaLista?.efetivo ?? null;
+  const salvarLayoutLista = useSalvarLayoutTarefa();
   const { data: timeline } = useTarefaHistorico(tarefa?.id_tarefa);
   const nComentarios = (timeline ?? []).filter((i) => i.kind === "comentario").length;
   // v353: desde quando a tarefa está na coluna atual (última mudança de status gravada pelo banco).
@@ -1131,6 +1132,19 @@ export default function TarefaModal({
   // (esconder não some com o que já foi preenchido).
   const layout = resolverLayout(layoutSalvo, camposGrade);
   const obrigatorios = new Set(layout.filter((x) => x.o && x.v !== false).map((x) => x.k));
+  // 0.3.392: o gestor da lista arrasta os campos da coluna; a nova ordem vira a tarefa padrão da lista (igual a
+  // Configurar › Campos da tarefa). Na janela de subtarefa não (a coluna dela é parcial).
+  const podeArrastar = podeConfigurar && !ro && !ehSub;
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [soltarEm, setSoltarEm] = useState<{ i: number; depois: boolean } | null>(null);
+  function soltarCampo(alvo: number, depois: boolean) {
+    const de = arrastando;
+    setArrastando(null);
+    setSoltarEm(null);
+    if (de == null || de === alvo) return;
+    const novo = moverPara(layout, de, alvo, depois);
+    salvarLayoutLista.mutate({ idQuadro: tarefa?.id_quadro ?? idQuadro, layout: paraGravar(novo, camposGrade, herancaDaLista?.herdado ?? null) });
+  }
   /** A janela de subtarefa não tem Região, Produtos, Empresa nem Recorrência. */
   const linhaExiste = (k: string) => !ehSub || !["regiao", "produtos", "empresa", "recorrencia"].includes(k);
   function linhaVazia(k: string): boolean {
@@ -2278,12 +2292,43 @@ export default function TarefaModal({
           </LinhaCampo>
           {/* v405 (0.3.388): os campos na ordem da tarefa padrão da lista (Configurar › Campos da tarefa). */}
           {limparDivisorias(
-            layout.filter((it) => it.k === DIVISORIA || (linhaExiste(it.k) && (it.v !== false || it.k === "estimativa" || !linhaVazia(it.k)))),
-          ).map((it, i) =>
-            it.k === DIVISORIA
-              ? <hr key={`divisoria-${i}`} className="!my-3 border-gray-200" />
-              : <Fragment key={it.k}>{linhaDoPainel(it.k, it.v !== false)}</Fragment>,
-          )}
+            layout
+              .map((it, idx) => ({ ...it, idx }))
+              .filter((it) => it.k === DIVISORIA || (linhaExiste(it.k) && (it.v !== false || it.k === "estimativa" || !linhaVazia(it.k)))),
+          ).map((it, i) => {
+            const conteudo = it.k === DIVISORIA
+              ? <hr className="!my-3 border-gray-200" />
+              : linhaDoPainel(it.k, it.v !== false);
+            if (!podeArrastar) return <Fragment key={it.k === DIVISORIA ? `divisoria-${i}` : it.k}>{conteudo}</Fragment>;
+            // 0.3.392: a alça aparece ao passar o mouse; a linha azul mostra onde o campo vai entrar.
+            const marca = soltarEm?.i === it.idx && arrastando !== it.idx ? (soltarEm.depois ? "border-b-2 border-b-marca-primary" : "border-t-2 border-t-marca-primary") : "border-y-2 border-y-transparent";
+            return (
+              <div
+                key={it.k === DIVISORIA ? `divisoria-${i}` : it.k}
+                className={`group/arrastar relative -ml-5 pl-5 ${marca} ${arrastando === it.idx ? "opacity-40" : ""}`}
+                onDragOver={(e) => {
+                  if (arrastando == null) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const depois = e.clientY > r.top + r.height / 2;
+                  if (soltarEm?.i !== it.idx || soltarEm.depois !== depois) setSoltarEm({ i: it.idx, depois });
+                }}
+                onDrop={(e) => { e.preventDefault(); soltarCampo(it.idx, soltarEm?.depois ?? false); }}
+              >
+                <span
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.k); setArrastando(it.idx); }}
+                  onDragEnd={() => { setArrastando(null); setSoltarEm(null); }}
+                  title={it.k === DIVISORIA ? "Arraste para mover a divisória" : "Arraste para mudar a ordem (vale para todas as tarefas desta lista)"}
+                  aria-label="Arrastar para mudar a ordem"
+                  className={`absolute left-0 ${it.k === DIVISORIA ? "top-1" : "top-2"} cursor-grab rounded p-0.5 text-gray-300 opacity-0 transition hover:bg-gray-100 hover:text-gray-500 focus:opacity-100 group-hover/arrastar:opacity-100 active:cursor-grabbing`}
+                >
+                  <GripVertical className="size-3.5" />
+                </span>
+                {conteudo}
+              </div>
+            );
+          })}
           {/* Campos que vieram do cartão de origem (v325): só leitura, com o nome do quadro. */}
           {camposOrigemGrade.map((c) => (
             <LinhaCampo key={`origem:${c.id}`} icone={Link2} rotulo={`${c.nome} · ${c.quadro}`} largo={c.tipo === "multi"}>

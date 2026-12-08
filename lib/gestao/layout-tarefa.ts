@@ -146,6 +146,20 @@ export function mover<T>(lista: readonly T[], i: number, j: number): T[] {
 }
 
 /**
+ * 0.3.392: arrastar um item da coluna (índices do layout inteiro, com os escondidos). `depois` = soltou na metade
+ * de baixo do alvo (entra depois dele); senão entra antes.
+ */
+export function moverPara<T>(lista: readonly T[], de: number, alvo: number, depois: boolean): T[] {
+  if (de < 0 || alvo < 0 || de >= lista.length || alvo >= lista.length || de === alvo) return [...lista];
+  const out = [...lista];
+  const [x] = out.splice(de, 1);
+  let j = alvo > de ? alvo - 1 : alvo;
+  if (depois) j += 1;
+  out.splice(j, 0, x);
+  return out;
+}
+
+/**
  * O que gravar: igual ao que já viria de cima (o herdado da Pasta/Espaço, ou o padrão de sempre) vira null, para
  * continuar seguindo o de cima (v407: assim, mudar o Espaço depois ainda chega nesta lista).
  */

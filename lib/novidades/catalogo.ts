@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-arrastar-campos-tarefa",
+    data: "2026-12-08",
+    tipo: "melhoria",
+    titulo: "Gestão: arraste os campos da tarefa para mudar a ordem",
+    texto:
+      "O gestor da lista agora muda a ordem dos campos da coluna da direita arrastando, direto na janela da tarefa (ou em " +
+      "Configurar › Campos da tarefa). A ordem vale para todas as tarefas da lista.",
+    onde: "Gestão › tarefa › coluna da direita (alça ao passar o mouse)",
+    impacto: "Só o gestor da lista vê a alça.",
+    versoes: ["0.3.392"],
+  },
+  {
     id: "gestao-valor-padrao-modelo-padrao",
     data: "2026-12-08",
     tipo: "novidade",
