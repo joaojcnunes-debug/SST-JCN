@@ -99,7 +99,7 @@ export const AJUDA_ACESSOS: TopicoAjuda[] = [
       { tipo: "lista", itens: [
         "**Aplicar perfil:** dá à pessoa um perfil de acesso pronto (veja Perfis). A Gestão sugere o perfil pelo cargo ou função dela.",
         "**Copiar acesso de…:** dá as mesmas equipes, papéis e unidades de outra pessoa.",
-        "**Tirar de administrador / Tornar administrador:** o administrador da Gestão vê todas as listas, então não dá para tirá-lo de uma lista nem mudar o nível dele. Tirando de administrador, ele continua na Gestão como membro comum e passa a valer o que as equipes e os acessos derem. O dono não muda por aqui.",
+        "**Tirar de administrador / Tornar administrador:** o administrador da Gestão vê todas as listas, então não dá para tirá-lo de uma lista nem mudar o nível dele. Tirando de administrador, ele continua na Gestão como membro comum e passa a valer o que as equipes e os acessos derem. Se houver mais de um **dono**, um dono pode usar **Tirar de dono** em outro (ele vira membro); a Gestão sempre fica com pelo menos um dono.",
         "**Tirar da Gestão:** mostra as equipes, os acessos e as **tarefas abertas** dela; você escolhe para quem passar as tarefas em que ela é responsável (ou deixa sem responsável). As concluídas ficam no nome dela. A conta do painel continua.",
       ] },
       { tipo: "dica", texto: "Aplicar perfil e copiar acesso mostram uma **prévia** (entra / muda / já está assim) e só acrescentam: a pessoa não sai de nenhuma equipe." },

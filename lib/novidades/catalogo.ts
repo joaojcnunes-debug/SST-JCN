@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-tirar-de-dono",
+    data: "2026-12-09",
+    tipo: "correcao",
+    titulo: "Gestão: tirar de dono quando há mais de um dono",
+    texto:
+      "Quem é dono da Gestão não mostrava o \"Tirar de administrador\". Agora, se houver mais de um dono, um dono vê " +
+      "\"Tirar de dono\" nos outros: a pessoa continua na Gestão como membro e você pode tirá-la de uma lista ou mudar o nível dela.",
+    onde: "Gestão › Membros e acessos › Por pessoa",
+    impacto: "Só um dono vê o botão. A Gestão sempre fica com pelo menos um dono. Fica no Histórico.",
+    versoes: ["0.3.396"],
+  },
+  {
     id: "gestao-tirar-tornar-administrador",
     data: "2026-12-09",
     tipo: "melhoria",
