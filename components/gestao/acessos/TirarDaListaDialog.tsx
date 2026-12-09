@@ -100,7 +100,7 @@ export default function TirarDaListaDialog({
 
         {ehGestor && (
           <p className="flex items-start gap-1.5 rounded-md bg-sky-50 px-2 py-1.5 text-xs text-sky-800">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" /> É administrador da Gestão: vê todas as listas e não sai de uma só. Para tirá-lo daqui ou mudar o nível dele, use &quot;Tirar de administrador&quot; em Por pessoa (ele continua na Gestão como membro); para tirá-lo de vez, &quot;Tirar da Gestão&quot;.
+            <ShieldCheck className="mt-0.5 size-3.5 shrink-0" /> É dono ou administrador da Gestão: vê todas as listas e não sai de uma só. Para tirá-lo daqui ou mudar o nível dele, use &quot;Tirar de administrador&quot; (ou &quot;Tirar de dono&quot;) em Por pessoa: ele continua na Gestão como membro. Para tirá-lo de vez, &quot;Tirar da Gestão&quot;.
           </p>
         )}
 

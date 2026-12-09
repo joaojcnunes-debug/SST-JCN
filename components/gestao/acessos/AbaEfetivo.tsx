@@ -110,24 +110,34 @@ export default function AbaEfetivo({
   // e os acessos derem. O dono não muda por aqui (a Gestão não fica sem dono). Mesma RPC logada (gestao_definir_membro).
   const meuEmail = useUserStore((s) => s.user?.email ?? null);
   const ativo = !!email && d.membrosAtivos.has(email.toLowerCase());
-  const podeTirarAdmin = papel === "admin";
+  // 0.3.396: há Gestões com VÁRIOS donos (no Painel, a semente da v116 fez dono todo perfil Admin). Um dono pode tirar
+  // outro dono (vira membro), desde que sobre pelo menos um dono ativo; o admin continua sem mexer em dono (a RPC barra).
+  const meuPapel = meuEmail ? d.papelPorEmail.get(meuEmail.toLowerCase()) : undefined;
+  const donos = [...d.papelPorEmail.values()].filter((p) => p === "owner").length;
+  const ehDono = papel === "owner";
+  const podeTirarAdmin = papel === "admin" || (ehDono && meuPapel === "owner" && donos > 1);
   const podeTornarAdmin = papel === "membro" && ativo;
+  const rotuloTirar = ehDono ? "Tirar de dono" : "Tirar de administrador";
 
   async function trocarAdmin(virar: "admin" | "membro") {
     const nome = d.nomePorEmail.get(email.toLowerCase()) ?? email;
     const eu = !!meuEmail && meuEmail.toLowerCase() === email.toLowerCase();
     if (virar === "membro") {
       const ok = await confirmar({
-        title: "Tirar de administrador",
-        description: `${nome} continua na Gestão, mas deixa de ver todas as listas: passa a ver só o que as equipes e os acessos dela derem, e você pode tirá-la de uma lista ou mudar o nível dela.${eu ? " Atenção: é você. Você perde a gestão de acessos." : ""}`,
-        confirmLabel: "Tirar de administrador",
+        title: rotuloTirar,
+        description: `${nome}${ehDono ? " é dono da Gestão e" : ""} continua na Gestão, mas como membro comum: deixa de ver todas as listas e passa a ver só o que as equipes e os acessos dela derem. Aí você pode tirá-la de uma lista ou mudar o nível dela.${eu ? " Atenção: é você. Você perde a gestão de acessos." : ""}`,
+        confirmLabel: rotuloTirar,
         variant: "danger",
       });
       if (!ok) return;
     }
-    const motivo = await pedirMotivo(virar === "admin" ? "Tornar administrador" : "Tirar de administrador", nome);
+    const motivo = await pedirMotivo(virar === "admin" ? "Tornar administrador" : rotuloTirar, nome);
     if (!motivo) return;
-    await executar([{ op: "membro", email, papel: virar, ativo: true }], motivo, virar === "admin" ? "Agora é administrador da Gestão" : "Deixou de ser administrador");
+    await executar(
+      [{ op: "membro", email, papel: virar, ativo: true }],
+      motivo,
+      virar === "admin" ? "Agora é administrador da Gestão" : ehDono ? "Deixou de ser dono" : "Deixou de ser administrador",
+    );
   }
 
   async function confirmarTirar(passos: Passo[], resumo: string) {
@@ -168,7 +178,7 @@ export default function AbaEfetivo({
             )}
             {podeTirarAdmin && (
               <button type="button" disabled={gravando} onClick={() => trocarAdmin("membro")} title="Continua na Gestão como membro comum" className="inline-flex items-center gap-1 rounded-md border border-amber-200 px-2.5 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50">
-                <ShieldOff className="size-4" /> Tirar de administrador
+                <ShieldOff className="size-4" /> {rotuloTirar}
               </button>
             )}
             {podeTornarAdmin && (
