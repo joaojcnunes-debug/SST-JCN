@@ -14,13 +14,15 @@ import { confirmar } from "@/components/ui/confirm";
  * continuam usando o identificador (criar_subtarefas_modelo) só para as subtarefas.
  */
 export default function ModelosManagerModal({
-  open, onClose, idQuadro, podeEditar, etiquetasSugeridas = [],
+  open, onClose, idQuadro, podeEditar, etiquetasSugeridas = [], podeConfigurar = false,
 }: {
   open: boolean;
   onClose: () => void;
   idQuadro: string;
   podeEditar: boolean;
   etiquetasSugeridas?: string[];
+  /** 0.3.394: Gestor da lista (arrastar e criar campo na janela do modelo). */
+  podeConfigurar?: boolean;
 }) {
   const { data: modelos = [] } = useModelos(idQuadro);
   const excluir = useExcluirModelo();
@@ -74,6 +76,7 @@ export default function ModelosManagerModal({
           modelo={aberto === "novo" ? null : aberto}
           modelos={modelos}
           etiquetasSugeridas={etiquetasSugeridas}
+          podeConfigurar={podeConfigurar}
         />
       )}
     </Modal>
