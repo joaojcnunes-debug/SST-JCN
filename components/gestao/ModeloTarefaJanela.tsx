@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import {
   Loader2, Plus, X, Columns3, UserRound, Users, Flag, MapPin, Package, Building2, Tag, CalendarCheck, Hourglass, Gauge,
-  ListChecks, List, PanelRightClose, PanelRightOpen, Star,
+  ListChecks, List, PanelRightClose, PanelRightOpen, Star, GripVertical,
 } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
@@ -13,16 +13,17 @@ import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
 import CampoInput from "@/components/gestao/CampoInput";
 import ListaSuspensaMultipla from "@/components/gestao/ListaSuspensaMultipla";
+import CriarCampoTarefa from "@/components/gestao/CriarCampoTarefa";
 import { LinhaCampo } from "@/components/gestao/TarefaModal";
 import { confirmar } from "@/components/ui/confirm";
 import { useUserStore } from "@/lib/store";
 import {
   PRIORIDADES, useAutomacoes, useCamposQuadro, useEquipeDaLista, useLayoutTarefa, useProdutosCatalogo, useQuadros, useSalvarModelo,
-  useUsuarios, type GestaoSubtarefaModelo, type ItemModelo, type PrioridadeTarefa,
+  useSalvarLayoutTarefa, useUsuarios, type GestaoSubtarefaModelo, type ItemModelo, type PrioridadeTarefa,
 } from "@/lib/hooks/useGestao";
 import { emailsDaLista, pessoasDaLista } from "@/lib/gestao/pessoas-da-lista";
 import { CAMPO_PRODUTOS_ID, REGIOES, comRegiao, opcoesComMarcados, regiaoDasEtiquetas } from "@/lib/gestao/regiao-produtos";
-import { DIVISORIA, idDoCampo, limparDivisorias, resolverLayout } from "@/lib/gestao/layout-tarefa";
+import { DIVISORIA, idDoCampo, limparDivisorias, moverPara, paraGravar, resolverLayout } from "@/lib/gestao/layout-tarefa";
 import { limparValoresModelo } from "@/lib/gestao/modelos";
 
 type Aba = "descricao" | "subtarefas" | "checklist";
@@ -41,7 +42,7 @@ const vazio = (v: unknown) => v == null || v === "" || v === false || (Array.isA
  * `modelo` null = modelo novo (só é criado ao salvar).
  */
 export default function ModeloTarefaJanela({
-  open, onClose, idQuadro, modelo, modelos, etiquetasSugeridas = [],
+  open, onClose, idQuadro, modelo, modelos, etiquetasSugeridas = [], podeConfigurar = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -50,6 +51,8 @@ export default function ModeloTarefaJanela({
   /** Os modelos da lista: para o aviso do padrão. */
   modelos: GestaoSubtarefaModelo[];
   etiquetasSugeridas?: string[];
+  /** 0.3.394: Gestor da lista — arrasta os campos e vê "+ Criar campo" (mudam a tarefa padrão da lista, como na tarefa). */
+  podeConfigurar?: boolean;
 }) {
   const salvar = useSalvarModelo();
   const { data: automacoes = [] } = useAutomacoes(open ? idQuadro : null);
@@ -67,6 +70,18 @@ export default function ModeloTarefaJanela({
   const nomeQuadro = quadros?.find((q) => q.id_quadro === idQuadro)?.nome ?? null;
   const camposGrade = camposLista.filter((c) => c.id !== CAMPO_PRODUTOS_ID);
   const layout = resolverLayout(heranca?.efetivo ?? null, camposGrade);
+  // 0.3.394 (pedido de 09/12): arrastar os campos e criar campo aqui mesmo, como na janela da tarefa. A ordem e o campo
+  // novo valem para a lista toda (é a tarefa padrão dela), não só para o modelo.
+  const salvarLayout = useSalvarLayoutTarefa();
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [soltarEm, setSoltarEm] = useState<{ i: number; depois: boolean } | null>(null);
+  function soltarCampo(alvo: number, depois: boolean) {
+    const de = arrastando;
+    setArrastando(null);
+    setSoltarEm(null);
+    if (de == null || de === alvo) return;
+    salvarLayout.mutate({ idQuadro, layout: paraGravar(moverPara(layout, de, alvo, depois), camposGrade, heranca?.herdado ?? null) });
+  }
 
   const [aba, setAba] = useState<Aba>("descricao");
   const [painelAberto, setPainelAberto] = useState(true);
@@ -439,12 +454,46 @@ export default function ModeloTarefaJanela({
               <p className="truncate py-1.5 text-sm font-medium text-gray-800" title={nomeQuadro}>{nomeQuadro}</p>
             </LinhaCampo>
           )}
-          {limparDivisorias(layout.filter((it) => it.k === DIVISORIA || (it.v !== false && !FORA_DO_MODELO.has(it.k)))).map((it, i) =>
-            it.k === DIVISORIA
-              ? <hr key={`divisoria-${i}`} className="!my-3 border-gray-200" />
-              : <Fragment key={it.k}>{linha(it.k)}</Fragment>,
-          )}
+          {limparDivisorias(
+            layout.map((it, idx) => ({ ...it, idx })).filter((it) => it.k === DIVISORIA || (it.v !== false && !FORA_DO_MODELO.has(it.k))),
+          ).map((it, i) => {
+            const chave = it.k === DIVISORIA ? `divisoria-${i}` : it.k;
+            const conteudo = it.k === DIVISORIA ? <hr className="!my-3 border-gray-200" /> : linha(it.k);
+            if (!podeConfigurar) return <Fragment key={chave}>{conteudo}</Fragment>;
+            // A alça aparece ao passar o mouse; a linha azul mostra onde o campo vai entrar.
+            const marca = soltarEm?.i === it.idx && arrastando !== it.idx ? (soltarEm.depois ? "border-b-2 border-b-marca-primary" : "border-t-2 border-t-marca-primary") : "border-y-2 border-y-transparent";
+            return (
+              <div
+                key={chave}
+                className={`group/arrastar relative -ml-5 pl-5 ${marca} ${arrastando === it.idx ? "opacity-40" : ""}`}
+                onDragOver={(e) => {
+                  if (arrastando == null) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const depois = e.clientY > r.top + r.height / 2;
+                  if (soltarEm?.i !== it.idx || soltarEm.depois !== depois) setSoltarEm({ i: it.idx, depois });
+                }}
+                onDrop={(e) => { e.preventDefault(); soltarCampo(it.idx, soltarEm?.depois ?? false); }}
+              >
+                <span
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.k); setArrastando(it.idx); }}
+                  onDragEnd={() => { setArrastando(null); setSoltarEm(null); }}
+                  title={it.k === DIVISORIA ? "Arraste para mover a divisória" : "Arraste para mudar a ordem (vale para a lista toda)"}
+                  aria-label="Arrastar para mudar a ordem"
+                  className={`absolute left-0 ${it.k === DIVISORIA ? "top-1" : "top-2"} cursor-grab rounded p-0.5 text-gray-300 opacity-0 transition hover:bg-gray-100 hover:text-gray-500 focus:opacity-100 group-hover/arrastar:opacity-100 active:cursor-grabbing`}
+                >
+                  <GripVertical className="size-3.5" />
+                </span>
+                {conteudo}
+              </div>
+            );
+          })}
         </div>
+        {/* 0.3.394: o Gestor da lista cria o campo aqui mesmo (entra na tarefa padrão da lista e já aparece no modelo). */}
+        {podeConfigurar && (
+          <CriarCampoTarefa idQuadro={idQuadro} campos={camposLista} camposGrade={camposGrade} layoutSalvo={heranca?.efetivo ?? null} herdado={heranca?.herdado ?? null} />
+        )}
       </aside>
     </Modal>
   );

@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-modelo-criar-arrastar-campo",
+    data: "2026-12-09",
+    tipo: "melhoria",
+    titulo: "Gestão: criar campo e arrastar os campos na janela do modelo",
+    texto:
+      "Na janela do modelo de tarefa, o gestor da lista agora arrasta os campos para mudar a ordem e cria campo novo no " +
+      "fim da coluna (\"+ Criar campo\"), igual à janela da tarefa. Vale para a lista toda.",
+    onde: "Gestão › Configurar › Modelos de tarefa › editar modelo",
+    impacto: "Só o gestor da lista vê a alça e o \"+ Criar campo\".",
+    versoes: ["0.3.394"],
+  },
+  {
     id: "gestao-modelo-na-janela-da-tarefa",
     data: "2026-12-08",
     tipo: "melhoria",

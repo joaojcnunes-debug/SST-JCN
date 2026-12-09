@@ -1540,6 +1540,7 @@ export default function GestaoChabraPage() {
           idQuadro={quadro.id_quadro}
           podeEditar={podeEditar}
           etiquetasSugeridas={etiquetasSugeridas}
+          podeConfigurar={podeEditar && podeConfigurarAvancado}
         />
       )}
 
