@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-tirar-tornar-administrador",
+    data: "2026-12-09",
+    tipo: "melhoria",
+    titulo: "Gestão: tirar ou tornar administrador sem tirar da Gestão",
+    texto:
+      "Em Membros e acessos › Por pessoa, os botões \"Tirar de administrador\" e \"Tornar administrador\" trocam o papel " +
+      "da pessoa. O administrador vê todas as listas; tirando o papel, ela continua na Gestão como membro e você pode tirá-la " +
+      "de uma lista ou mudar o nível dela.",
+    onde: "Gestão › Membros e acessos › Por pessoa",
+    impacto: "Só dono e administradores da Gestão veem os botões. O dono não muda por aqui. Fica no Histórico.",
+    versoes: ["0.3.395"],
+  },
+  {
     id: "gestao-modelo-criar-arrastar-campo",
     data: "2026-12-09",
     tipo: "melhoria",

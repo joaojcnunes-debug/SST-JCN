@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BadgeCheck, Copy, Loader2, MapPin, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { BadgeCheck, Copy, Loader2, MapPin, ShieldCheck, ShieldOff, Trash2, UserMinus, UserPlus } from "lucide-react";
 import AvatarPessoa from "@/components/gestao/AvatarPessoa";
+import { confirmar } from "@/components/ui/confirm";
+import { useUserStore } from "@/lib/store";
 import { useAcessosEfetivos } from "@/lib/hooks/useGestaoAcesso";
 import { chaveRecurso, descreverOrigem, origensComEfeito, type NoEspaco } from "@/lib/gestao/acessos";
 import { rotuloNivel, nivelVeTodas } from "@/lib/gestao/niveis";
@@ -103,6 +105,30 @@ export default function AbaEfetivo({
   const [tirandoDaGestao, setTirandoDaGestao] = useState<string | null>(null);
   const [montar, setMontar] = useState<"perfil" | "copiar" | null>(null);
   const podeMontar = !!email && d.perfilPorEmail.get(email.toLowerCase()) !== "Admin";
+  // 0.3.395 (pedido de 09/12): tirar/dar o papel de administrador da Gestão sem tirar a pessoa da Gestão. O administrador
+  // vê tudo e não dá para tirá-lo de uma lista nem mudar o nível dele; rebaixado a membro, passa a valer o que as equipes
+  // e os acessos derem. O dono não muda por aqui (a Gestão não fica sem dono). Mesma RPC logada (gestao_definir_membro).
+  const meuEmail = useUserStore((s) => s.user?.email ?? null);
+  const ativo = !!email && d.membrosAtivos.has(email.toLowerCase());
+  const podeTirarAdmin = papel === "admin";
+  const podeTornarAdmin = papel === "membro" && ativo;
+
+  async function trocarAdmin(virar: "admin" | "membro") {
+    const nome = d.nomePorEmail.get(email.toLowerCase()) ?? email;
+    const eu = !!meuEmail && meuEmail.toLowerCase() === email.toLowerCase();
+    if (virar === "membro") {
+      const ok = await confirmar({
+        title: "Tirar de administrador",
+        description: `${nome} continua na Gestão, mas deixa de ver todas as listas: passa a ver só o que as equipes e os acessos dela derem, e você pode tirá-la de uma lista ou mudar o nível dela.${eu ? " Atenção: é você. Você perde a gestão de acessos." : ""}`,
+        confirmLabel: "Tirar de administrador",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
+    const motivo = await pedirMotivo(virar === "admin" ? "Tornar administrador" : "Tirar de administrador", nome);
+    if (!motivo) return;
+    await executar([{ op: "membro", email, papel: virar, ativo: true }], motivo, virar === "admin" ? "Agora é administrador da Gestão" : "Deixou de ser administrador");
+  }
 
   async function confirmarTirar(passos: Passo[], resumo: string) {
     setTirar(null);
@@ -139,6 +165,16 @@ export default function AbaEfetivo({
                   <Copy className="size-4" /> Copiar acesso de…
                 </button>
               </>
+            )}
+            {podeTirarAdmin && (
+              <button type="button" disabled={gravando} onClick={() => trocarAdmin("membro")} title="Continua na Gestão como membro comum" className="inline-flex items-center gap-1 rounded-md border border-amber-200 px-2.5 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50">
+                <ShieldOff className="size-4" /> Tirar de administrador
+              </button>
+            )}
+            {podeTornarAdmin && (
+              <button type="button" disabled={gravando} onClick={() => trocarAdmin("admin")} title="Vê e gerencia todas as listas da Gestão" className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                <ShieldCheck className="size-4" /> Tornar administrador
+              </button>
             )}
             {podeTirarDaGestao && (
               <button type="button" disabled={gravando} onClick={() => setTirandoDaGestao(email)} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">
