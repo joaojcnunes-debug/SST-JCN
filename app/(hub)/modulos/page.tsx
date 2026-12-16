@@ -38,6 +38,7 @@ import {
   FileText,
   BarChart3,
   Flame,
+  Palmtree,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUserStore } from "@/lib/store";
@@ -271,6 +272,18 @@ const CARDS: HubCardCfg[] = [
     // ser tocado. Mesmo caminho de produtividade, epi e gestao_gerencial.
     skipStats: true,
     staticLabel: "Veículos · controle de saída",
+  },
+  // v410 (0.3.397): Férias e Escala — colaboradores por unidade e setor; o RH alimenta, o responsável do setor ajusta.
+  {
+    modulo: "ferias_rh",
+    href: "/ferias",
+    title: "Férias e Escala",
+    description: "Colaboradores por unidade e setor: períodos de férias, prazos e escala de horário, com o RH e os responsáveis",
+    icon: <Palmtree className="size-12" />,
+    accent: "#0F766E",
+    categoria: "interno",
+    skipStats: true,
+    staticLabel: "RH · por unidade e setor",
   },
   // A "Escala de Supervisores" saiu daqui em 2026-09-14: a porta dela é a
   // Gestão Gerencial (card na tela inicial + item do menu). Em 2026-09-23 o card

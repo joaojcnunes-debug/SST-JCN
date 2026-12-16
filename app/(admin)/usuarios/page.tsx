@@ -376,6 +376,8 @@ function UsuarioFormModal({ open, onClose, usuario }: UsuarioFormProps) {
     telas_bloqueadas: [] as string[],
     // 0.3.255 (do Painel 0.3.862, v334): mostra o Ver relatório na lista para quem só consulta.
     ve_relatorio_lista: false,
+    // 0.3.397 (v410): RH do Férias e Escala. Só Admin marca (gatilho no banco).
+    pode_rh: false,
     // Assinatura digital
     assinatura_url: null as string | null,
     mostrar_assinatura_imagem: true,
@@ -455,6 +457,7 @@ function UsuarioFormModal({ open, onClose, usuario }: UsuarioFormProps) {
             }),
         telas_bloqueadas: usuario?.telas_bloqueadas ?? [],
         ve_relatorio_lista: usuario?.ve_relatorio_lista ?? false,
+        pode_rh: usuario?.pode_rh ?? false,
         assinatura_url: usuario?.assinatura_url ?? null,
         mostrar_assinatura_imagem: usuario?.mostrar_assinatura_imagem ?? true,
         tipo_certificado: usuario?.tipo_certificado ?? null,
@@ -611,6 +614,8 @@ function UsuarioFormModal({ open, onClose, usuario }: UsuarioFormProps) {
             permissoes_modulos: permissoesParaGravar(form.modulos_permitidos, form.grade),
             telas_bloqueadas: telasParaGravar(form.modulos_permitidos, form.telas_bloqueadas),
             ve_relatorio_lista: form.ve_relatorio_lista,
+            // v410: só o Admin grava a marca de RH (o gatilho barra os outros).
+            ...(souAdminForm ? { pode_rh: form.pode_rh } : {}),
             assinatura_url: form.assinatura_url,
             mostrar_assinatura_imagem: form.mostrar_assinatura_imagem,
             tipo_certificado: form.tipo_certificado,
@@ -980,6 +985,25 @@ function UsuarioFormModal({ open, onClose, usuario }: UsuarioFormProps) {
           <p className="mt-1 text-[11px] text-gray-500">
             Para quem só consulta: não libera Editar nem Excluir, nem empresas que a pessoa não vê, e tira
             Assumir elaboração e Associar-me do relatório.
+          </p>
+        </Field>}
+
+        {/* 0.3.397 (v410): RH do Férias e Escala — só o Admin vê e marca. */}
+        {usuario && souAdminForm && form.perfil !== "Cliente" && <Field label="Férias e Escala">
+          <label className="mt-1 flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.pode_rh}
+              onChange={(e) => setForm({ ...form, pode_rh: e.target.checked })}
+              className="size-4 rounded border-gray-300 text-marca-primary focus:ring-marca-primary"
+            />
+            <span>
+              É do <strong>RH</strong>: vê e altera os colaboradores de todas as unidades
+            </span>
+          </label>
+          <p className="mt-1 text-[11px] text-gray-500">
+            Marque também o módulo &quot;Férias e Escala (RH)&quot; em Acesso aos módulos. Os responsáveis de setor
+            são escolhidos dentro do módulo, em Configuração.
           </p>
         </Field>}
 

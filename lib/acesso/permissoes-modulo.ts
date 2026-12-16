@@ -202,6 +202,7 @@ export const MODULO_DA_ROTA: Readonly<Record<string, ModuloPermitido | readonly 
   equipamentos: "equipamentos",
   escala: "escala_supervisores",
   frota: "frota",
+  ferias: "ferias_rh",
   "gestao-gerencial": "gestao_gerencial",
   "indicadores-seguranca": "indicadores_seguranca",
   apresentacao: "indicadores_seguranca",
