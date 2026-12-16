@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "ferias-escala-etapa2",
+    data: "2026-12-16",
+    tipo: "novidade",
+    titulo: "Férias e Escala: férias com prazos e importação da planilha",
+    texto:
+      "A tela Férias mostra, de cada pessoa, o período aquisitivo que pede atenção, quantos dias faltam programar, os prazos " +
+      "(ideal, gestor, máxima e o limite da CLT) com cor, e as férias marcadas. O RH e o responsável do setor lançam as férias " +
+      "em até 3 parcelas, com as regras da CLT. O RH importa a planilha de férias e ajusta os prazos em Configuração.",
+    onde: "Férias e Escala › Férias, Importar planilha e Configuração",
+    impacto: "Os períodos seguintes são criados sozinhos. A planilha da Segurança do Trabalho de Teresópolis já foi importada.",
+    versoes: ["0.3.398"],
+  },
+  {
     id: "ferias-escala-etapa1",
     data: "2026-12-16",
     tipo: "novidade",

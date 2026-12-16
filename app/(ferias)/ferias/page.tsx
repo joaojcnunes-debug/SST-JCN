@@ -52,7 +52,7 @@ export default function FeriasVisaoGeralPage() {
         </div>
         {souRh && (
           <Link href="/ferias/configuracao" className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
-            <Settings className="size-4" /> Setores e responsáveis
+            <Settings className="size-4" /> Configuração
           </Link>
         )}
       </div>
