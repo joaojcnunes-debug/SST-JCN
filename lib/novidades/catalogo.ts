@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aet-metodologia-etapa1",
+    data: "2026-12-16",
+    tipo: "melhoria",
+    titulo: "AET: o laudo ganhou Introdução, Objetivo e Metodologia",
+    texto:
+      "O laudo da AET (na tela e no PDF) agora começa com os capítulos de Introdução, Objetivo e Metodologia: as etapas da " +
+      "NR-17 (item 17.3.3), o levantamento em campo, as ferramentas usadas (lista da NR-17, OWAS, agentes ambientais, fatores " +
+      "psicossociais e ferramentas complementares), a classificação e o plano de ação, e os limites da avaliação. " +
+      "Os textos podem ser ajustados em AET › Texto Padrão. O CNPJ no texto passou a sair com pontuação.",
+    onde: "AET › Laudo / Imprimir e AET › Texto Padrão",
+    impacto: "Vale para todos os laudos AET, inclusive os já feitos, na próxima vez que o PDF for gerado.",
+    versoes: ["0.3.401"],
+  },
+  {
     id: "ferias-escala-etapa4",
     data: "2026-12-16",
     tipo: "novidade",
