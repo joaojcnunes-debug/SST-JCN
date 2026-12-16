@@ -66,7 +66,9 @@ export type ModuloPermitido =
   /** v397: tela Indicadores de Segurança do Trabalho (só leitura; para gerentes e diretores). */
   | "indicadores_seguranca"
   /** v402: cálculo da Brigada de Incêndio (NT 2-11 do CBMERJ). */
-  | "brigada_incendio";
+  | "brigada_incendio"
+  /** v410: Férias e Escala (RH) — colaboradores da Chabra por unidade e setor. */
+  | "ferias_rh";
 
 export const TODOS_MODULOS: ModuloPermitido[] = [
   "painel",
@@ -90,6 +92,7 @@ export const TODOS_MODULOS: ModuloPermitido[] = [
   "consolidacao_psicossocial",
   "indicadores_seguranca",
   "brigada_incendio",
+  "ferias_rh",
 ];
 
 /**
@@ -130,6 +133,7 @@ export const CATEGORIAS_MODULO: { label: string; modulos: ModuloPermitido[] }[] 
       "transferencias",
       "frota",
       "escala_supervisores",
+      "ferias_rh",
     ],
   },
 ];
@@ -156,6 +160,7 @@ export const ROTULO_MODULO: Record<ModuloPermitido, string> = {
   consolidacao_psicossocial: "Consolidação Psicossocial de Grupo",
   indicadores_seguranca: "Indicadores de Segurança do Trabalho (gestão)",
   brigada_incendio: "Brigada de Incêndio (NT 2-11 CBMERJ)",
+  ferias_rh: "Férias e Escala (RH)",
 };
 
 // ─── Investigação de Acidente de Trabalho ────────────────────────────────────
@@ -1217,6 +1222,8 @@ export interface Usuario {
   telas_bloqueadas?: string[] | null;
   /** Só consulta (v334, do Painel v332): Ver relatório na lista, sem Assumir nem Associar-me. Só muda a tela, não mexe na RLS. */
   ve_relatorio_lista?: boolean;
+  /** v410: RH do módulo Férias e Escala — vê e altera os colaboradores de todas as unidades. */
+  pode_rh?: boolean;
   /**
    * Capability de escrita de químicos desacoplada do perfil (F1.3-A / v189).
    * Serve a RLS (`pode_escrever_quimicos()`) e o front: um Visualizador com esta
@@ -1457,6 +1464,9 @@ export interface ColaboradorChabra {
   matricula: string | null;
   cargo: string | null;
   setor: string | null;
+  /** v410 (Férias e Escala): setor cadastrado da unidade e data de admissão. */
+  id_setor?: string | null;
+  data_admissao?: string | null;
   /** Opcional e só para aviso. Não é credencial: o roster existe justamente
    *  para quem NÃO tem login no painel. */
   email: string | null;

@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "ferias-escala-etapa1",
+    data: "2026-12-16",
+    tipo: "novidade",
+    titulo: "Férias e Escala: colaboradores por unidade e setor",
+    texto:
+      "Novo card \"Férias e Escala\" em JCN Sistema Interno. O RH cria os setores de cada unidade, escolhe os responsáveis " +
+      "de cada setor e cadastra a data de admissão dos colaboradores. O responsável vê e ajusta só as pessoas do setor dele.",
+    onde: "Módulos › JCN Sistema Interno › Férias e Escala",
+    impacto: "O RH (marcado em Usuários) e os administradores veem tudo. As férias e a escala chegam nas próximas etapas.",
+    versoes: ["0.3.397"],
+  },
+  {
     id: "gestao-tirar-de-dono",
     data: "2026-12-09",
     tipo: "correcao",

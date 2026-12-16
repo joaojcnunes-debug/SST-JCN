@@ -1246,6 +1246,10 @@ Catálogo EPI/EPC (CA e validade), estoque (movimentações, saldo `v_epi_saldo`
 
 `transferencias`: máquina do inventário NR-12 ou material por quantidade; status pendente/aceita/recusada/cancelada; só o destinatário (ou admin) aceita, com assinatura; recusa/cancelamento exigem motivo. `inventario_maquinas` (categorias Máquinas e Medição). PDF da lista em `/api/pdf/transferencias`.
 
+### 9.10 Férias e Escala (RH) (`/ferias`, `lib/ferias/*`, `lib/hooks/useFerias.ts`, módulo `ferias_rh`)
+
+**Etapa 1 (0.3.397, v410):** card em JCN Sistema Interno. Setores por unidade (`rh_setores`, nome único por unidade sem distinguir maiúsculas) e responsáveis por setor (`rh_setor_responsaveis`, por e-mail). `colaboradores_chabra` (o mesmo cadastro de Equipamentos) ganhou `id_setor` e `data_admissao`; o texto `setor` é gravado junto com o nome do setor. RH = Admin ou usuário com `usuarios.pode_rh` (só Admin muda; trigger `usuarios_trava_pode_rh`). Helpers `rh_eh_rh()`, `rh_tem_modulo()`, `rh_responsavel_de(id_setor)`. RLS: RH vê e grava tudo; o responsável (com o módulo) vê o seu setor e altera os colaboradores dele, mas não cria, não muda de setor nem mexe em setores/responsáveis. Telas: Visão geral (unidade › setores), Colaboradores (filtro unidade/setor, admissão, tempo de casa) e Setores e responsáveis (só RH). Próximas etapas: férias (períodos aquisitivos, prazos, 3 parcelas, importar planilha), escala 5x2, avisos/calendário/Excel.
+
 ---
 
 ## 10. Como recriar o sistema do zero (roteiro)
