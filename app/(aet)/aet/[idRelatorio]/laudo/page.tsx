@@ -1231,7 +1231,7 @@ function RichBlock({ html }: { html: string }) {
   const assinado = useHtmlImagensAssinadas(html);
   return (
     <div
-      className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_a]:text-gray-700 [&_a]:no-underline [&_p]:my-1"
+      className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_a]:text-gray-700 [&_a]:no-underline [&_p]:my-1 [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:text-[11px] [&_h3]:font-bold [&_h3]:text-sky-900 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5 [&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-gray-300 [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-gray-300 [&_th]:bg-sky-50 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:text-sky-900"
       dangerouslySetInnerHTML={{ __html: assinado }}
     />
   );
@@ -2062,7 +2062,7 @@ function PsicossocialSections({
                   </div>
                   {!htmlVazio(fp.observacao) && (
                     <div
-                      className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_a]:text-gray-700 [&_a]:no-underline [&_p]:my-1"
+                      className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_a]:text-gray-700 [&_a]:no-underline [&_p]:my-1 [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:text-[11px] [&_h3]:font-bold [&_h3]:text-sky-900 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5 [&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-gray-300 [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-gray-300 [&_th]:bg-sky-50 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:text-sky-900"
                       dangerouslySetInnerHTML={{ __html: textoParaHtml(fp.observacao) }}
                     />
                   )}

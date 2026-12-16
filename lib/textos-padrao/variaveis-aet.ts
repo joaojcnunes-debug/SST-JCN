@@ -4,6 +4,7 @@
 
 import type { VariavelDef } from "./variaveis";
 import { formatarDataBR } from "./formatters";
+import { formatCNPJ } from "@/lib/utils";
 import type { AetRelatorio } from "@/lib/supabase/types";
 
 export const VARIAVEIS_AET: VariavelDef[] = [
@@ -53,7 +54,8 @@ export function montarValoresAet(
 
   return {
     empresa_nome: rel.empresas?.nome_empresa ?? "",
-    cnpj: rel.empresas?.cnpj ?? "",
+    // 0.3.401: no texto do laudo o CNPJ sai com pontuação (antes saía só com números).
+    cnpj: rel.empresas?.cnpj ? formatCNPJ(rel.empresas.cnpj) : "",
     endereco_empresa: endereco,
     responsavel_tecnico: nome,
     titulo_profissional: titulo,
