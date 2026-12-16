@@ -39,6 +39,8 @@ const ROTULO_TIPO: Record<string, string> = {
   comercial: "Nova oportunidade no Comercial",
   // 0.3.372 (v392): pedido de aprovação de desconto (para os gestores de preço) e a decisão (para quem pediu).
   comercial_desconto: "Aprovação de desconto de orçamento",
+  // 0.3.400 (v413): prazos e lembretes de férias (RH e responsáveis do setor).
+  ferias: "Aviso de férias",
 };
 
 function esc(s: string | null | undefined): string {
@@ -62,12 +64,14 @@ export function linkDoAviso(appUrl: string, a: Pick<AvisoReservado, "tipo" | "id
   const base = appUrl.replace(/\/+$/, "");
   if (a.tipo === "comercial") return `${base}/comercial`;
   if (a.tipo === "comercial_desconto") return `${base}/comercial-orcamentos?situacao=aguardando_aprovacao`;
+  if (a.tipo === "ferias") return `${base}/ferias/ferias`;
   return linkTarefa(appUrl, a);
 }
 
 export function montarEmailAviso(a: AvisoReservado, appUrl: string): { assunto: string; html: string } {
   const comercial = a.tipo === "comercial" || a.tipo === "comercial_desconto";
-  const area = comercial ? "Comercial JCN Consultoria" : "Gestão JCN Consultoria";
+  const ferias = a.tipo === "ferias";
+  const area = comercial ? "Comercial JCN Consultoria" : ferias ? "Férias e Escala JCN Consultoria" : "Gestão JCN Consultoria";
   const assunto = `[${area}] ${a.titulo}`.slice(0, 200);
   const primeiro = (a.nome ?? "").trim().split(/\s+/)[0];
   const linhas: [string, string][] = [];
@@ -90,11 +94,11 @@ export function montarEmailAviso(a: AvisoReservado, appUrl: string): { assunto: 
         ${a.mensagem ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#374151;white-space:pre-line;">${esc(a.mensagem)}</p>` : ""}
         ${tabela ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px;font-size:14px;">${tabela}</table>` : ""}
         <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#0284c7;border-radius:8px;">
-          <a href="${esc(linkDoAviso(appUrl, a))}" style="display:inline-block;padding:11px 24px;font-weight:700;color:#ffffff;text-decoration:none;font-size:14px;">${a.tipo === "comercial_desconto" ? "Abrir os orçamentos →" : comercial ? "Abrir as Oportunidades →" : "Abrir no painel →"}</a>
+          <a href="${esc(linkDoAviso(appUrl, a))}" style="display:inline-block;padding:11px 24px;font-weight:700;color:#ffffff;text-decoration:none;font-size:14px;">${a.tipo === "comercial_desconto" ? "Abrir os orçamentos →" : comercial ? "Abrir as Oportunidades →" : ferias ? "Abrir as Férias →" : "Abrir no painel →"}</a>
         </td></tr></table>
       </td></tr>
       <tr><td style="padding:12px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;">
-        ${comercial ? "Você recebe este e-mail porque tem acesso ao módulo Comercial." : "Você recebe este e-mail porque é responsável, seguidor ou foi mencionado nesta tarefa."}<br>© JCN Consultoria · SST JCN
+        ${comercial ? "Você recebe este e-mail porque tem acesso ao módulo Comercial." : ferias ? "Você recebe este e-mail porque é do RH ou responsável pelo setor desta pessoa." : "Você recebe este e-mail porque é responsável, seguidor ou foi mencionado nesta tarefa."}<br>© JCN Consultoria · SST JCN
       </td></tr>
     </table>
   </td></tr></table>

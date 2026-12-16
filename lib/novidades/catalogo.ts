@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "ferias-escala-etapa4",
+    data: "2026-12-16",
+    tipo: "novidade",
+    titulo: "Férias e Escala: avisos, calendário do mês e Excel",
+    texto:
+      "O RH e o responsável do setor recebem aviso (no sino e por e-mail) quando um período passa do prazo ideal, do prazo do gestor " +
+      "ou da data máxima, 30 dias antes do limite da CLT e 7 dias antes de alguém sair de férias. Cada aviso vai uma vez só. " +
+      "A nova tela Calendário mostra o mês com quem está de férias em cada dia e quantos ao mesmo tempo. " +
+      "Férias e Escala ganharam o botão Exportar Excel, no formato da planilha do RH.",
+    onde: "Férias e Escala › Calendário, Férias e Escala",
+    impacto: "Os avisos saem todo dia de manhã. O Excel leva só o que está filtrado na tela.",
+    versoes: ["0.3.400"],
+  },
+  {
     id: "ferias-escala-etapa3",
     data: "2026-12-16",
     tipo: "novidade",
