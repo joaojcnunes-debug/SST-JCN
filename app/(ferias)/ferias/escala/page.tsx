@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Clock, Loader2, Search, UserRound } from "lucide-react";
+import { CheckCircle2, Clock, FileDown, Loader2, Search, UserRound } from "lucide-react";
 import EscalaColaboradorModal from "@/components/ferias/EscalaColaboradorModal";
 import { useUnidades } from "@/lib/hooks/useUnidades";
 import { useRhColaboradores, useRhEscalas, useRhSetores, useSouRh } from "@/lib/hooks/useFerias";
@@ -10,6 +10,7 @@ import { cargaDiaria, contar, escalaVigente, horaBr, horarioBr, type Escala } fr
 import { hojeIso } from "@/lib/ferias/regras";
 import { dataBr } from "@/lib/ferias/tipos";
 import { buscar } from "@/lib/busca/texto";
+import { baixarXlsx, montarXlsxEscala } from "@/lib/ferias/exportar-xlsx";
 import type { ColaboradorChabra } from "@/lib/supabase/types";
 
 /**
@@ -82,6 +83,18 @@ function Conteudo() {
   const livres = comEscala.filter((x) => x.e!.almoco_livre).length;
   const semEscala = linhas.length - comEscala.length;
 
+  // 0.3.400: exporta o que está na tela (filtros e busca valem), na ordem dos grupos por gestor.
+  function exportar() {
+    const wb = montarXlsxEscala(grupos.flatMap((g) => g.itens.map(({ c, e }) => ({
+      gestor: g.id ? g.nome : "",
+      colaborador: c.nome,
+      unidade: nomeUnidade.get(c.id_unidade) ?? "",
+      setor: c.id_setor ? nomeSetor.get(c.id_setor) ?? "" : "",
+      escala: e,
+    }))));
+    baixarXlsx(wb, `escala-${hoje}.xlsx`);
+  }
+
   function filtrar(chave: "unidade" | "setor", valor: string) {
     const p = new URLSearchParams(params.toString());
     if (valor) p.set(chave, valor); else p.delete(chave);
@@ -91,9 +104,15 @@ function Conteudo() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Clock className="size-5 text-marca-primary" /> Escala 5x2</h1>
-        <p className="text-sm text-gray-500">Segunda a sexta: o horário e o almoço que valem hoje, por gestor. Clique na pessoa para mudar a escala ou o gestor.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Clock className="size-5 text-marca-primary" /> Escala 5x2</h1>
+          <p className="text-sm text-gray-500">Segunda a sexta: o horário e o almoço que valem hoje, por gestor. Clique na pessoa para mudar a escala ou o gestor.</p>
+        </div>
+        <button type="button" onClick={exportar} disabled={filtradas.length === 0}
+          className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+          <FileDown className="size-4" /> Exportar Excel
+        </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white p-2">

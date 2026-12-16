@@ -125,7 +125,9 @@ export default function ModuleTopbar({ recolher = true, avisos = 0, onAvisos }: 
   const { data: papelGestao } = useMeuPapelGestao();
   // 0.3.338: quem tem o Comercial também vê o sino (os avisos de oportunidade nova, v374), mesmo sem papel na Gestão.
   const temComercial = !!user?.modulos_permitidos?.includes("comercial");
-  const notifGlobal = !onAvisos && (!!papelGestao || temComercial) && user?.perfil !== "Cliente";
+  // 0.3.400: quem tem Férias e Escala também recebe os avisos de férias no sino.
+  const temFerias = !!user?.modulos_permitidos?.includes("ferias_rh");
+  const notifGlobal = !onAvisos && (!!papelGestao || temComercial || temFerias) && user?.perfil !== "Cliente";
   const toggleSidebar = useSidebarMini((s) => s.toggle);
   const pathname = usePathname();
   const crumbs = buildCrumbs(pathname);

@@ -6,7 +6,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useNotificacoes, useMarcarLida, type GestaoNotificacao } from "@/lib/hooks/useGestao";
 
-const ICONE_TIPO: Record<string, string> = { atribuicao: "📌", seguidor: "👁", quadro: "🗂", comentario: "💬", mencao: "@", status: "🔄", prazo: "⏰", automacao: "⚡", etapa: "🔔", comentario_atribuido: "📝", prazo_atendimento: "⏱", comercial: "💼", comercial_desconto: "🏷" };
+const ICONE_TIPO: Record<string, string> = { atribuicao: "📌", seguidor: "👁", quadro: "🗂", comentario: "💬", mencao: "@", status: "🔄", prazo: "⏰", automacao: "⚡", etapa: "🔔", comentario_atribuido: "📝", prazo_atendimento: "⏱", comercial: "💼", comercial_desconto: "🏷", ferias: "🏖" };
 
 /** Link da Gestão que abre a lista e a tarefa da notificação (fora da Gestão: barra superior, Módulos, Início). */
 export function linkNotificacao(n: GestaoNotificacao): string {
@@ -14,6 +14,8 @@ export function linkNotificacao(n: GestaoNotificacao): string {
   if (n.tipo === "comercial") return "/comercial";
   // 0.3.372 (v392): o pedido e a decisão do desconto abrem os orçamentos aguardando aprovação.
   if (n.tipo === "comercial_desconto") return "/comercial-orcamentos?situacao=aguardando_aprovacao";
+  // 0.3.400 (v413): os avisos de férias abrem a tela Férias.
+  if (n.tipo === "ferias") return "/ferias/ferias";
   const qs = new URLSearchParams();
   if (n.id_quadro) qs.set("quadro", n.id_quadro);
   if (n.id_tarefa) qs.set("tarefa", n.id_tarefa);

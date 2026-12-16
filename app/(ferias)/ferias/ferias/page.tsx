@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, Loader2, Search } from "lucide-react";
+import { CalendarCheck, FileDown, Loader2, Search } from "lucide-react";
 import FeriasColaboradorModal from "@/components/ferias/FeriasColaboradorModal";
 import { useUnidades } from "@/lib/hooks/useUnidades";
 import { useFeriasConfig, useRhColaboradores, useRhParcelas, useRhPeriodos, useRhSetores, useSouRh } from "@/lib/hooks/useFerias";
@@ -12,6 +12,7 @@ import {
 } from "@/lib/ferias/regras";
 import { dataBr } from "@/lib/ferias/tipos";
 import { buscar } from "@/lib/busca/texto";
+import { baixarXlsx, montarXlsxFerias } from "@/lib/ferias/exportar-xlsx";
 import type { ColaboradorChabra } from "@/lib/supabase/types";
 
 /**
@@ -100,6 +101,20 @@ function Conteudo() {
     return m;
   }, [linhas, unidade, setor]);
 
+  // 0.3.400: exporta o que está na tela (filtros e busca valem), no formato da planilha do RH.
+  function exportar() {
+    const nomeColab = new Map(colabs.map((c) => [c.id_colaborador, c.nome]));
+    const wb = montarXlsxFerias(lista.map(({ c, foco }) => ({
+      gestor: c.id_gestor ? nomeColab.get(c.id_gestor) ?? "" : "",
+      colaborador: c.nome,
+      unidade: nomeUnidade.get(c.id_unidade) ?? "",
+      setor: c.id_setor ? nomeSetor.get(c.id_setor) ?? "" : "",
+      admissao: c.data_admissao ?? null,
+      foco,
+    })));
+    baixarXlsx(wb, `ferias-${hoje}.xlsx`);
+  }
+
   function filtrar(chave: "unidade" | "setor" | "situacao", valor: string) {
     const p = new URLSearchParams(params.toString());
     if (valor) p.set(chave, valor); else p.delete(chave);
@@ -109,11 +124,17 @@ function Conteudo() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><CalendarCheck className="size-5 text-marca-primary" /> Férias</h1>
-        <p className="text-sm text-gray-500">
-          O período que pede atenção de cada pessoa, os prazos e as férias marcadas. Clique na linha para lançar ou alterar.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><CalendarCheck className="size-5 text-marca-primary" /> Férias</h1>
+          <p className="text-sm text-gray-500">
+            O período que pede atenção de cada pessoa, os prazos e as férias marcadas. Clique na linha para lançar ou alterar.
+          </p>
+        </div>
+        <button type="button" onClick={exportar} disabled={lista.length === 0}
+          className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+          <FileDown className="size-4" /> Exportar Excel
+        </button>
       </div>
 
       <div className="flex flex-wrap gap-1.5">

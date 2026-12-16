@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { CalendarCheck, Clock, FileSpreadsheet, LayoutGrid, Loader2, Settings, Users } from "lucide-react";
+import { CalendarCheck, CalendarDays, Clock, FileSpreadsheet, LayoutGrid, Loader2, Settings, Users } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -22,6 +22,7 @@ export default function FeriasLayout({ children }: { children: ReactNode }) {
       items: [
         { href: "/ferias", label: "Visão geral", icon: LayoutGrid },
         { href: "/ferias/ferias", label: "Férias", icon: CalendarCheck },
+        { href: "/ferias/calendario", label: "Calendário", icon: CalendarDays },
         { href: "/ferias/escala", label: "Escala", icon: Clock },
         { href: "/ferias/colaboradores", label: "Colaboradores", icon: Users },
         ...(souRh

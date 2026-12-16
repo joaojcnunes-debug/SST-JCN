@@ -73,3 +73,14 @@ test("0.3.372: o aviso do desconto (pedido e decisão) leva aos orçamentos agua
   assert.ok(html.includes("Abrir os orçamentos"));
   assert.ok(html.includes("Aprovação de desconto de orçamento"));
 });
+
+test("0.3.400: o aviso de férias leva à tela Férias e explica por que a pessoa recebe", () => {
+  const a = { id: "3", destinatario: "rh@x.com", nome: "Alessandra", tipo: "ferias", titulo: "Férias: Fulano passou do prazo ideal",
+    id_tarefa: null, id_quadro: null, tarefa_titulo: null, quadro_nome: null, prazo: null, mensagem: "Período 01/01/2025 a 31/12/2025: faltam programar 30 dia(s)." } as AvisoReservado;
+  assert.equal(linkDoAviso("https://sst-jcn.vercel.app/", a), "https://sst-jcn.vercel.app/ferias/ferias");
+  const { assunto, html } = montarEmailAviso(a, "https://sst-jcn.vercel.app");
+  assert.equal(assunto, "[Férias e Escala JCN Consultoria] Férias: Fulano passou do prazo ideal");
+  assert.ok(html.includes("Abrir as Férias"));
+  assert.ok(html.includes("Aviso de férias"));
+  assert.ok(html.includes("responsável pelo setor"));
+});
