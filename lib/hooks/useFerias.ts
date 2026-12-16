@@ -9,6 +9,7 @@ import type { ColaboradorChabra } from "@/lib/supabase/types";
 import type { RhResponsavel, RhSetor } from "@/lib/ferias/tipos";
 import { CONFIG_PADRAO, type FeriasConfig, type Parcela, type Periodo } from "@/lib/ferias/regras";
 import type { PessoaImport } from "@/lib/ferias/importar-planilha";
+import type { Escala, EscalaImport } from "@/lib/ferias/escala";
 
 /**
  * Férias e Escala (0.3.397, banco v410), Etapa 1: setores por unidade, responsáveis e colaboradores.
@@ -126,6 +127,8 @@ export type ColaboradorRhInput = {
   cargo?: string | null;
   email?: string | null;
   data_admissao?: string | null;
+  /** v412: gestor direto (outro colaborador). */
+  id_gestor?: string | null;
   ativo?: boolean;
 };
 
@@ -307,5 +310,116 @@ export function useImportarFerias() {
     },
     onSuccess: () => invalidar(),
     onError: (e: Error) => toast.error(mensagemErro(e, "Não foi possível importar a planilha.")),
+  });
+}
+
+// ─── Etapa 3 (0.3.399, v412): escala 5x2 ─────────────────────────────────────────────────────────────
+
+const KEY_ESC = ["rh-escalas"] as const;
+
+/** Escalas que a pessoa alcança (RLS: RH tudo; responsável o seu setor), todas as datas. */
+export function useRhEscalas() {
+  return useQuery({
+    queryKey: KEY_ESC,
+    staleTime: STALE,
+    queryFn: async (): Promise<Escala[]> => {
+      const sb = createSupabaseBrowserClient();
+      const { data, error } = await sb
+        .from("rh_escalas")
+        .select("id_escala, id_colaborador, vale_desde, tipo, entrada, saida, almoco, almoco_livre, combinado, observacao")
+        .order("vale_desde", { ascending: false });
+      if (error) throw error;
+      // O banco devolve time como "07:36:00": a tela usa "07:36".
+      return ((data ?? []) as unknown as Escala[]).map((e) => ({
+        ...e, entrada: e.entrada.slice(0, 5), saida: e.saida.slice(0, 5), almoco: e.almoco ? e.almoco.slice(0, 5) : null,
+      }));
+    },
+  });
+}
+
+export type EscalaInput = {
+  id_escala?: string;
+  id_colaborador: string;
+  vale_desde: string;
+  entrada: string;
+  saida: string;
+  almoco: string | null;
+  almoco_livre: boolean;
+  combinado: boolean;
+  observacao: string | null;
+};
+
+export function useSalvarEscala() {
+  const qc = useQueryClient();
+  const email = useUserStore((s) => s.user?.email ?? null);
+  return useMutation({
+    mutationFn: async (e: EscalaInput) => {
+      const sb = createSupabaseBrowserClient();
+      const linha = {
+        id_colaborador: e.id_colaborador, vale_desde: e.vale_desde, entrada: e.entrada, saida: e.saida,
+        almoco: e.almoco_livre ? null : e.almoco, almoco_livre: e.almoco_livre, combinado: e.combinado, observacao: e.observacao,
+      };
+      const { error } = e.id_escala
+        ? await sb.from("rh_escalas").update({ ...linha, atualizado_por: email, atualizado_em: new Date().toISOString() } as never).eq("id_escala", e.id_escala)
+        : await sb.from("rh_escalas").insert({ ...linha, criado_por: email } as never);
+      if (error) {
+        if (error.code === "23505") throw new Error("Esta pessoa já tem uma escala começando nessa data.");
+        if (error.code === "23514") throw new Error("Confira os horários: a saída depois da entrada e o almoço dentro do horário.");
+        throw error;
+      }
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: KEY_ESC }); toast.success("Escala salva."); },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Não foi possível salvar a escala.")),
+  });
+}
+
+export function useExcluirEscala() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id_escala: string) => {
+      const sb = createSupabaseBrowserClient();
+      const { error } = await sb.from("rh_escalas").delete().eq("id_escala", id_escala);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: KEY_ESC }); toast.success("Escala apagada."); },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Não foi possível apagar a escala.")),
+  });
+}
+
+/** Grava a aba de escala da planilha (só RH). `gestores`: texto da planilha → nome completo escolhido na prévia. */
+export function useImportarEscala() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id_unidade: string; id_setor: string; vale_desde: string; pessoas: EscalaImport[]; gestores: Record<string, string> }) => {
+      const sb = createSupabaseBrowserClient();
+      const linhas = p.pessoas.map((x) => ({
+        nome: x.nome, gestor: x.gestorTexto ? p.gestores[x.gestorTexto] || null : null,
+        entrada: x.entrada, saida: x.saida, almoco: x.almoco, almoco_livre: x.almoco_livre, combinado: x.combinado,
+      }));
+      const { data, error } = await sb.rpc("rh_importar_escala" as never, {
+        p_id_unidade: p.id_unidade, p_id_setor: p.id_setor, p_vale_desde: p.vale_desde, p_linhas: linhas,
+      } as never);
+      if (error) throw error;
+      return data as unknown as { novos: number; escalas: number; gestores: number };
+    },
+    onSuccess: () => { for (const k of [KEY_ESC, KEY_COLAB, KEY_COLAB_EQUIP, KEY_PER]) qc.invalidateQueries({ queryKey: k }); },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Não foi possível importar a escala.")),
+  });
+}
+
+/** Troca só o gestor de um colaborador (RH, ou responsável do setor dele). */
+export function useSalvarGestor() {
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: async (p: { id_colaborador: string; id_gestor: string | null }) => {
+      const sb = createSupabaseBrowserClient();
+      const { error } = await sb
+        .from("colaboradores_chabra")
+        .update({ id_gestor: p.id_gestor, updated_at: new Date().toISOString() } as never)
+        .eq("id_colaborador", p.id_colaborador);
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidar(); toast.success("Gestor salvo."); },
+    onError: (e: Error) => toast.error(mensagemErro(e, "Não foi possível salvar o gestor.")),
   });
 }
