@@ -19,31 +19,13 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { TabelaSkeleton } from "@/components/ui/PageSkeletons";
 import { cn } from "@/lib/utils";
 import type { AetRelatorio, ClassificacaoRiscoAET } from "@/lib/supabase/types";
+import { COR_NIVEL, ORDEM_NIVEIS, PONTO_NIVEL, nivelMaximo } from "@/lib/aet/nivel-risco";
 import { TABELA_GRADE } from "@/components/ui/tabela-grade";
 
-const CLASS_ORDER: ClassificacaoRiscoAET[] = [
-  "Trivial",
-  "De Atenção",
-  "Moderado",
-  "Alto",
-  "Crítico",
-];
-
-const RISK_COLOR: Record<ClassificacaoRiscoAET, string> = {
-  Trivial: "bg-gray-100 text-gray-700 border-gray-200",
-  "De Atenção": "bg-blue-100 text-blue-700 border-blue-200",
-  Moderado: "bg-yellow-100 text-yellow-700 border-yellow-200",
-  Alto: "bg-orange-100 text-orange-700 border-orange-200",
-  Crítico: "bg-red-100 text-red-700 border-red-200",
-};
-
-const RISK_DOT: Record<ClassificacaoRiscoAET, string> = {
-  Trivial: "bg-gray-400",
-  "De Atenção": "bg-blue-500",
-  Moderado: "bg-yellow-500",
-  Alto: "bg-orange-500",
-  Crítico: "bg-red-500",
-};
+// 0.3.402: ordem, cores e o maior nível vêm de lib/aet/nivel-risco.ts (escala da matriz AIHA + a antiga).
+const CLASS_ORDER = ORDEM_NIVEIS;
+const RISK_COLOR = COR_NIVEL;
+const RISK_DOT = PONTO_NIVEL;
 
 const STATUS_LABEL: Record<string, string> = {
   RASCUNHO: "Rascunho",
@@ -56,11 +38,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 function classificacaoMax(rel: AetRelatorio): ClassificacaoRiscoAET | null {
-  const all = rel.setores.flatMap((s) => s.riscos.map((r) => r.classificacao_risco));
-  return all.reduce<ClassificacaoRiscoAET | null>(
-    (max, c) => (!max || CLASS_ORDER.indexOf(c) > CLASS_ORDER.indexOf(max) ? c : max),
-    null,
-  );
+  return nivelMaximo(rel.setores.flatMap((s) => s.riscos.map((r) => r.classificacao_risco)));
 }
 
 export default function AetListPage() {

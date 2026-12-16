@@ -41,6 +41,22 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aet-matriz-etapa2",
+    data: "2026-12-16",
+    tipo: "melhoria",
+    titulo: "AET: nível do risco pela matriz Probabilidade × Severidade",
+    texto:
+      "Na AET, cada risco agora recebe a Probabilidade e a Severidade, e o nível sai sozinho da matriz de risco do sistema " +
+      "(a mesma da AEP): Trivial, Baixo, Moderado, Alto ou Muito Alto. O laudo (tela e PDF) ganhou o capítulo Matriz de " +
+      "Risco, com os critérios, a matriz colorida e o que cada nível exige, e as tabelas de riscos mostram P e S. Nos " +
+      "fatores psicossociais, a zona vermelha passou a ser \"Muito Alto\".",
+    onde: "AET › Preencher laudo › Setores (riscos) e AET › Laudo / Imprimir",
+    impacto:
+      "Laudos antigos continuam com o nível que foi escolhido à mão (De Atenção, Crítico...) até você escolher a " +
+      "Probabilidade e a Severidade de cada risco.",
+    versoes: ["0.3.402"],
+  },
+  {
     id: "aet-metodologia-etapa1",
     data: "2026-12-16",
     tipo: "melhoria",

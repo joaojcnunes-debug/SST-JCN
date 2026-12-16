@@ -2744,11 +2744,18 @@ export interface AepTextoPadraoCapitulo {
 
 export type StatusAET = "RASCUNHO" | "CONCLUIDO";
 
+/**
+ * 0.3.402: a AET (e a AEP, que usa o mesmo tipo) ganhou "Baixo" e "Muito Alto" — a escala da matriz AIHA. Laudos
+ * novos da AET só usam Trivial / Baixo / Moderado / Alto / Muito Alto (calculados pela matriz, lib/aet/nivel-risco.ts);
+ * "De Atenção" e "Crítico" ficam para os laudos antigos e para a AEP.
+ */
 export type ClassificacaoRiscoAET =
   | "Trivial"
+  | "Baixo"
   | "De Atenção"
   | "Moderado"
   | "Alto"
+  | "Muito Alto"
   | "Crítico";
 
 export type TipoRiscoAET =
@@ -2771,7 +2778,12 @@ export interface AetRisco {
   tecnica_metodologia: string;
   epi_ca: string;
   epi_eficaz: string;
+  /** 0.3.402: nível calculado pela matriz (Probabilidade × Severidade); em laudo antigo, o escolhido à mão. */
   classificacao_risco: ClassificacaoRiscoAET;
+  /** 0.3.402: uma das probabilidades da matriz ativa (ex.: "Exposição moderada"). Vazio em laudo antigo. */
+  probabilidade?: string | null;
+  /** 0.3.402: uma das severidades da matriz ativa (ex.: "Severos"). Vazio em laudo antigo. */
+  severidade?: string | null;
 }
 
 export interface AetOwasSelectCampo {

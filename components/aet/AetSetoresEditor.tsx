@@ -59,6 +59,8 @@ import StorageImg from "@/components/ui/StorageImg";
 import HtmlConteudoAssinado from "@/components/ui/HtmlConteudoAssinado";
 import { htmlParaTexto, htmlVazio, textoParaHtml } from "@/lib/texto-rico";
 import { cn } from "@/lib/utils";
+import { useMatrizAtiva } from "@/lib/hooks/useV3";
+import { COR_NIVEL, NIVEIS_AET, ehNivelAntigo, nivelDoRisco, nivelMaximo, pontuacao, pxsPadrao, temPxS } from "@/lib/aet/nivel-risco";
 import type {
   AetSetor,
   AetRisco,
@@ -78,14 +80,6 @@ import type {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const TIPOS_RISCO: TipoRiscoAET[] = ["Acidentes", "Ergonômico", "Físico", "Químico", "Biológico"];
-const CLASSIFICACOES: ClassificacaoRiscoAET[] = ["Trivial", "De Atenção", "Moderado", "Alto", "Crítico"];
-const CLASS_COLOR: Record<ClassificacaoRiscoAET, string> = {
-  Trivial: "bg-green-100 text-green-800",
-  "De Atenção": "bg-yellow-100 text-yellow-800",
-  Moderado: "bg-orange-100 text-orange-800",
-  Alto: "bg-red-100 text-red-800",
-  Crítico: "bg-red-200 text-red-900",
-};
 
 const SLUGS_PADRAO = new Set([
   "levantamento_acima_limite", "trabalho_predominante", "pausas_descanso",
@@ -108,7 +102,7 @@ const ZONA_LABEL: Record<ZonaPsi, string> = {
   verde: "Verde — Satisfatório",
   amarela: "Amarela — Atenção",
   laranja: "Laranja — Elevado",
-  vermelha: "Vermelha — Crítico",
+  vermelha: "Vermelha — Muito Alto",
 };
 
 const ZONA_CLASS: Record<ZonaPsi, string> = {
@@ -181,6 +175,8 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
   const { data: rel, isLoading } = useAetRelatorio(idRelatorio);
   const salvar = useSalvarAet();
   const canEdit = useCanEdit();
+  // 0.3.402: o nível de cada risco sai da matriz ativa (Probabilidade × Severidade), a mesma da AEP.
+  const { data: matriz = null } = useMatrizAtiva();
 
   // OWAS / Checklist config
   const { data: owasConfig = [] } = useAetOwasConfig();
@@ -413,7 +409,9 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
       tecnica_metodologia: "Qualitativa",
       epi_ca: "N/A",
       epi_eficaz: "N/A",
-      classificacao_risco: "Moderado",
+      // 0.3.402: começa no meio da matriz (Moderado, o padrão de antes) e o técnico ajusta P e S.
+      ...pxsPadrao(matriz),
+      classificacao_risco: nivelDoRisco(pxsPadrao(matriz), matriz) ?? "Moderado",
     };
     updateSetor(setorId, {
       riscos: [...(setores.find((s) => s.id === setorId)?.riscos ?? []), risco],
@@ -432,6 +430,13 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
     updateSetor(setorId, {
       riscos: setor.riscos.map((r) => (r.id === riscoId ? { ...r, ...patch } : r)),
     });
+  }
+
+  /** 0.3.402: muda Probabilidade ou Severidade e grava o nível que a matriz dá (o que lista, painel e PDF leem). */
+  function mudarPxS(setorId: string, risco: AetRisco, patch: { probabilidade?: string; severidade?: string }) {
+    const novo = { ...risco, ...patch };
+    const nivel = temPxS(novo, matriz) ? nivelDoRisco(novo, matriz) : null;
+    updateRisco(setorId, risco.id, nivel ? { ...patch, classificacao_risco: nivel } : patch);
   }
 
   function toggleOwas(setorId: string, field: keyof AetOwas, value: number) {
@@ -587,16 +592,11 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
       const sb = createSupabaseBrowserClient();
 
       const setoresCtx = setores.map((s) => {
-        const classMax = s.riscos
-          .map((r) => r.classificacao_risco)
-          .reduce<ClassificacaoRiscoAET | null>(
-            (max, c) => !max || CLASSIFICACOES.indexOf(c) > CLASSIFICACOES.indexOf(max) ? c : max,
-            null
-          );
+        const classMax = nivelMaximo(s.riscos.map((r) => nivelDoRisco(r, matriz)));
         return {
           nome: s.nome_setor || "Setor",
           cargos: s.cargos.map((c) => c.nome).filter(Boolean),
-          riscos: s.riscos.map((r) => ({ tipo: r.tipo, risco: r.risco, classificacao: r.classificacao_risco })),
+          riscos: s.riscos.map((r) => ({ tipo: r.tipo, risco: r.risco, classificacao: nivelDoRisco(r, matriz) ?? r.classificacao_risco })),
           classificacao_max: classMax,
         };
       });
@@ -1066,7 +1066,9 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                             <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_tecnica}>Técnica</Dica></th>
                             <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_ca}>EPI CA</Dica></th>
                             <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_eficaz}>EPI Eficaz</Dica></th>
-                            <th className="px-3 py-2 text-center font-medium"><Dica texto={DICAS_AET_SETOR.risco_classificacao}>Classificação</Dica></th>
+                            {matriz && <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_probabilidade}>Probabilidade</Dica></th>}
+                            {matriz && <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_severidade}>Severidade</Dica></th>}
+                            <th className="px-3 py-2 text-center font-medium"><Dica texto={DICAS_AET_SETOR.risco_classificacao}>Nível</Dica></th>
                             {canEdit && <th className="px-3 py-2" />}
                           </tr>
                         </thead>
@@ -1105,12 +1107,52 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                                   onChange={(e) => updateRisco(setor.id, risco.id, { epi_eficaz: e.target.value })}
                                   className="w-24 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
+                              {matriz && (
+                                <td className="px-3 py-1.5">
+                                  <select value={risco.probabilidade ?? ""} disabled={!canEdit} aria-label="Probabilidade"
+                                    onChange={(e) => mudarPxS(setor.id, risco, { probabilidade: e.target.value })}
+                                    className="w-36 rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
+                                    <option value="" disabled>Escolha…</option>
+                                    {matriz.probabilidades.map((p, i) => <option key={p} value={p}>{p} ({matriz.pesos_prob?.[i] ?? i})</option>)}
+                                  </select>
+                                </td>
+                              )}
+                              {matriz && (
+                                <td className="px-3 py-1.5">
+                                  <select value={risco.severidade ?? ""} disabled={!canEdit} aria-label="Severidade"
+                                    onChange={(e) => mudarPxS(setor.id, risco, { severidade: e.target.value })}
+                                    className="w-32 rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
+                                    <option value="" disabled>Escolha…</option>
+                                    {matriz.severidades.map((s, i) => <option key={s} value={s}>{s} ({matriz.pesos_sev?.[i] ?? i})</option>)}
+                                  </select>
+                                </td>
+                              )}
                               <td className="px-3 py-1.5 text-center">
-                                <select value={risco.classificacao_risco} disabled={!canEdit}
-                                  onChange={(e) => updateRisco(setor.id, risco.id, { classificacao_risco: e.target.value as ClassificacaoRiscoAET })}
-                                  className={cn("rounded border px-1.5 py-1 text-xs font-medium", CLASS_COLOR[risco.classificacao_risco])}>
-                                  {CLASSIFICACOES.map((c) => <option key={c}>{c}</option>)}
-                                </select>
+                                {matriz ? (() => {
+                                  const nivel = nivelDoRisco(risco, matriz);
+                                  const pts = pontuacao(risco, matriz);
+                                  return (
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      {nivel ? (
+                                        <span className={cn("whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-medium", COR_NIVEL[nivel])}>
+                                          {nivel}{pts !== null ? ` (${pts})` : ""}
+                                        </span>
+                                      ) : <span className="text-gray-400">—</span>}
+                                      {!temPxS(risco, matriz) && (
+                                        <span className="text-[10px] leading-tight text-amber-700">
+                                          {ehNivelAntigo(risco.classificacao_risco) || nivel ? "Laudo antigo: escolha P e S" : "Escolha P e S"}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })() : (
+                                  // Sem matriz ativa no sistema: escolhe o nível à mão, já na escala nova.
+                                  <select value={risco.classificacao_risco} disabled={!canEdit}
+                                    onChange={(e) => updateRisco(setor.id, risco.id, { classificacao_risco: e.target.value as ClassificacaoRiscoAET })}
+                                    className={cn("rounded border px-1.5 py-1 text-xs font-medium", COR_NIVEL[risco.classificacao_risco])}>
+                                    {(ehNivelAntigo(risco.classificacao_risco) ? [risco.classificacao_risco, ...NIVEIS_AET] : NIVEIS_AET).map((c) => <option key={c}>{c}</option>)}
+                                  </select>
+                                )}
                               </td>
                               {canEdit && (
                                 <td className="px-3 py-1.5">

@@ -22,6 +22,9 @@ import {
   zonaFromMedia,
 } from "@/lib/aet/consolidar-psi";
 import { ROTULO_ACOES_GERAIS, agruparAcoesPorSetor } from "@/lib/aet/acoes";
+import { COR_NIVEL_PDF, NIVEL_DA_ZONA, ehNivelAntigo } from "@/lib/aet/nivel-risco";
+import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
+import type { MatrizRisco } from "@/lib/supabase/types";
 import { formatarPrazoAcao } from "@/lib/acoes/prazo";
 import { htmlVazio, textoParaHtml } from "@/lib/texto-rico";
 import type { AetAcao, Empresa } from "@/lib/supabase/types";
@@ -36,6 +39,9 @@ interface AetRiscoLike {
   tecnica_metodologia?: string | null;
   epi_ca?: string | null;
   epi_eficaz?: string | null;
+  /** 0.3.402: Probabilidade e Severidade da matriz (riscos de laudo antigo não têm). */
+  probabilidade?: string | null;
+  severidade?: string | null;
   classificacao_risco?: string | null;
 }
 interface AetCargoLike { nome?: string | null; descricao?: string | null }
@@ -125,13 +131,10 @@ function CheckSelect({ label, value }: { label: string; value: string }) {
   );
 }
 
-const CLASS_COLOR_HEX: Record<string, { bg: string; cor: string }> = {
-  "Trivial": { bg: "#dcfce7", cor: "#166534" },
-  "De Atenção": { bg: "#fef9c3", cor: "#854d0e" },
-  "Moderado": { bg: "#ffedd5", cor: "#9a3412" },
-  "Alto": { bg: "#fee2e2", cor: "#991b1b" },
-  "Crítico": { bg: "#fecaca", cor: "#7f1d1d" },
-};
+// 0.3.402: cores da escala nova (Baixo, Muito Alto) + a antiga, de lib/aet/nivel-risco.ts.
+const CLASS_COLOR_HEX: Record<string, { bg: string; cor: string }> = Object.fromEntries(
+  Object.entries(COR_NIVEL_PDF).map(([n, c]) => [n, { bg: c.fundo, cor: c.texto }]),
+);
 
 export interface AetTemplateProps {
   relatorio: {
@@ -151,6 +154,8 @@ export interface AetTemplateProps {
   qpsMeta: AetQpsMetaLike | null;
   /** Plano de Ação 5W2H (aet_acoes, v207). Vazio → o capítulo não imprime. */
   acoes?: AetAcao[];
+  /** Matriz de risco ativa (0.3.402) — capítulo fixo `aet_matriz_risco`. */
+  matriz?: MatrizRisco | null;
   valoresVars: Record<string, string>;
   signatarios: Signatario[];
   folhaEmpresa: { razaoSocial: string; cnpj: string } | null;
@@ -341,7 +346,7 @@ function SectionTitulo({ titulo }: { titulo: string }) {
 function SetorRiscosBlock({ setor, idx }: { setor: AetSetorLike; idx: number }) {
   const cargos = normalizarCargos(setor.cargos);
   const riscos = setor.riscos ?? [];
-  const COLS = ["Tipo", "Agente / Risco", "Intensidade / Conc.", "Técnica / Metodologia", "EPI (CA)", "EPI Eficaz", "Classificação"];
+  const COLS = ["Tipo", "Agente / Risco", "Intensidade / Conc.", "Técnica / Metodologia", "EPI (CA)", "EPI Eficaz", "Probabilidade", "Severidade", "Nível de risco"];
   return (
     <div className="aet-setor-bloco">
       {/* A barra escura do setor e a ficha de identificação viajam juntas: é o
@@ -382,6 +387,8 @@ function SetorRiscosBlock({ setor, idx }: { setor: AetSetorLike; idx: number }) 
                   <td>{r.tecnica_metodologia}</td>
                   <td>{r.epi_ca}</td>
                   <td>{r.epi_eficaz}</td>
+                  <td>{r.probabilidade || "—"}</td>
+                  <td>{r.severidade || "—"}</td>
                   <td className="aet-class" style={{ background: cls.bg, color: cls.cor }}>{r.classificacao_risco}</td>
                 </tr>
               );
@@ -549,12 +556,9 @@ export interface AetQpsMetaLike {
 const ZONA_BG: Record<string, string> = { verde: "#E8F5E9", amarela: "#FFF9C4", laranja: "#FFE0B2", vermelha: "#FFEBEE" };
 const ZONA_FG: Record<string, string> = { verde: "#1B5E20", amarela: "#F57F17", laranja: "#E65100", vermelha: "#C62828" };
 
+// 0.3.402: zona → nível da escala da matriz (vermelha = "Muito Alto"), igual à tela (lib/aet/nivel-risco.ts).
 function nivelPgrFromZona(zona: ZonaPsi | null | undefined): string {
-  if (zona === "vermelha") return "Crítico";
-  if (zona === "laranja") return "Alto";
-  if (zona === "amarela") return "Moderado";
-  if (zona === "verde") return "Trivial";
-  return "—";
+  return zona ? NIVEL_DA_ZONA[zona] : "—";
 }
 /** Média do fator no setor — a conta mora em lib/aet/consolidar-psi.ts, um lugar
  *  só para as quatro telas (preenchimento, psicossocial, prévia e PDF). */
@@ -685,6 +689,7 @@ export default function AetTemplate({
   fatoresPsi,
   qpsMeta,
   acoes = [],
+  matriz = null,
   valoresVars,
   signatarios,
   folhaEmpresa,
@@ -708,6 +713,7 @@ export default function AetTemplate({
     if (c.tipo !== "fixo") return true;
     switch (c.slug_fixo) {
       case "identificacao_empresa": return true;
+      case "aet_matriz_risco": return true;
       case "aet_agentes_ambientais": return temSetores;
       case "aet_analise_ergonomica": return temSetores;
       case "aet_psicossocial": return fatoresPsi.some((f) => f.avaliado);
@@ -1044,6 +1050,21 @@ export default function AetTemplate({
         break;
       case "sumario":
         conteudoFixo = <SecaoSumario titulos={sumarioTitulos} />;
+        break;
+      case "aet_matriz_risco":
+        // 0.3.402: o MESMO componente da tela do laudo (tela = PDF).
+        conteudoFixo = (
+          <>
+            <SectionTitulo titulo={numLabel(numPorSlug["aet_matriz_risco"], tituloPorSlug["aet_matriz_risco"] || "Matriz de Risco")} />
+            {intro && (
+              <p style={{ marginBottom: 10, fontSize: 11, color: "#374151", borderLeft: "2px solid #cbd5e1", paddingLeft: 12 }}>{intro}</p>
+            )}
+            <MatrizRiscoAet
+              matriz={matriz}
+              temNivelAntigo={rel.setores.some((s) => (s.riscos ?? []).some((r) => ehNivelAntigo(r.classificacao_risco)))}
+            />
+          </>
+        );
         break;
       case "aet_agentes_ambientais":
         conteudoFixo = temSetores ? secaoSetores("aet_agentes_ambientais", "Agentes Ambientais para as Áreas Operacionais", intro, false) : null;

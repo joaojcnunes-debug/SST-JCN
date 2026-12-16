@@ -464,7 +464,7 @@ function AbaSemaforo() {
       </div>
 
       <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-xs text-blue-800">
-        <strong>Mapeamento Nível PGR ↔ Prazo:</strong> Crítico → 30 dias · Alto → 90 dias · Moderado → 180 dias · Trivial → Monitoramento
+        <strong>Mapeamento Nível PGR ↔ Prazo:</strong> Muito Alto → 30 dias · Alto → 90 dias · Moderado → 180 dias · Trivial → Monitoramento
       </div>
     </div>
   );

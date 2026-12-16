@@ -217,6 +217,7 @@ export const MODULO_CONFIGS: Record<ModuloTextoPadrao, ModuloConfig> = {
     posicoesDisponiveis: ["inicio", "fim"],
     ordenacaoUnificada: true,
     fixos: [
+      { titulo: "Matriz de Risco", slug_fixo: "aet_matriz_risco", descricao: "Critérios de probabilidade e severidade, matriz P × S e faixas de nível — montado da matriz ativa (0.3.402).", ordem_base: 400, aceitaIntro: true },
       { titulo: "Agentes Ambientais por Setor", slug_fixo: "aet_agentes_ambientais", descricao: "Riscos ambientais por setor — gerado automaticamente.", ordem_base: 1090, aceitaIntro: true },
       { titulo: "Análise Ergonômica do Trabalho", slug_fixo: "aet_analise_ergonomica", descricao: "Análise por setor (OWAS, biomecânica) — gerado automaticamente.", ordem_base: 1100, aceitaIntro: true },
       { titulo: "Fatores Psicossociais (QPS)", slug_fixo: "aet_psicossocial", descricao: "Resultados do QPS Nordic — gerado automaticamente.", ordem_base: 2000, aceitaIntro: true },

@@ -30,6 +30,8 @@ import {
   useAetOwasSelects,
 } from "@/lib/hooks/useAet";
 import { algumaVisivel, perguntaOculta } from "@/lib/aet/checklist";
+import { NIVEIS_AET } from "@/lib/aet/nivel-risco";
+import { useMatrizAtiva } from "@/lib/hooks/useV3";
 import type {
   Aet13FatorConfig,
   Aet13FatorPergunta,
@@ -38,6 +40,7 @@ import type {
   AetOwasCategoria,
   AetOwasSelectCampo,
   ClassificacaoRiscoAET,
+  MatrizRisco,
   TipoRiscoAET,
 } from "@/lib/supabase/types";
 
@@ -57,7 +60,13 @@ import type {
 // que oferecer as mesmas opções que a tela.
 
 const TIPOS_RISCO: TipoRiscoAET[] = ["Acidentes", "Ergonômico", "Físico", "Químico", "Biológico"];
-const CLASSIFICACOES: ClassificacaoRiscoAET[] = ["Trivial", "De Atenção", "Moderado", "Alto", "Crítico"];
+// 0.3.402: em campo marca-se a Probabilidade e a Severidade; o nível sai da matriz ao digitar no sistema.
+const CLASSIFICACOES: ClassificacaoRiscoAET[] = NIVEIS_AET;
+
+function opcoesMatriz(rotulos: string[] | undefined, pesos: number[] | null | undefined): string {
+  if (!rotulos?.length) return "";
+  return rotulos.map((r, i) => `${pesos?.[i] ?? i} ${r}`).join(" · ");
+}
 
 const FORMAS_COLETA = [
   "Presencial — papel",
@@ -322,6 +331,7 @@ function BlocoSetor({
   fatores,
   perguntasPsi,
   semaforo,
+  matriz,
 }: {
   indice: number;
   total: number;
@@ -331,6 +341,7 @@ function BlocoSetor({
   fatores: Aet13FatorConfig[];
   perguntasPsi: Aet13FatorPergunta[];
   semaforo: Aet13FatorSemaforo[];
+  matriz: MatrizRisco | null;
 }) {
   return (
     <FbSetor indice={indice} total={total}>
@@ -370,16 +381,24 @@ function BlocoSetor({
               <th>Risco</th>
               <th style={{ width: "11%" }}>Intensidade / Concentração</th>
               <th style={{ width: "12%" }}>Técnica / Metodologia</th>
-              <th style={{ width: "9%" }}>EPI CA</th>
-              <th style={{ width: "10%" }}>EPI eficaz</th>
-              <th style={{ width: "14%" }}>
-                Classificação
+              <th style={{ width: "8%" }}>EPI CA</th>
+              <th style={{ width: "8%" }}>EPI eficaz</th>
+              <th style={{ width: "11%" }}>
+                Probabilidade
+                <span className="fb-th-opcoes">{opcoesMatriz(matriz?.probabilidades, matriz?.pesos_prob)}</span>
+              </th>
+              <th style={{ width: "11%" }}>
+                Severidade
+                <span className="fb-th-opcoes">{opcoesMatriz(matriz?.severidades, matriz?.pesos_sev)}</span>
+              </th>
+              <th style={{ width: "9%" }}>
+                Nível
                 <span className="fb-th-opcoes">{CLASSIFICACOES.join(" · ")}</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            <FbLinhasVazias n={6} colunas={7} altura={26} />
+            <FbLinhasVazias n={6} colunas={9} altura={26} />
           </tbody>
         </FbTabela>
       </FbSecao>
@@ -452,6 +471,7 @@ export default function AetFormularioBrancoPage() {
   const { data: fatoresData } = useAet13FatoresConfig();
   const { data: perguntasPsiData } = useAet13FatoresPerguntas();
   const { data: semaforoData } = useAet13FatoresSemaforo();
+  const { data: matriz = null } = useMatrizAtiva();
 
   const checklist = checklistData ?? CHECKLIST_PERGUNTAS_PADRAO;
   const selects = selectsData ?? OWAS_SELECTS_PADRAO;
@@ -526,6 +546,7 @@ export default function AetFormularioBrancoPage() {
           fatores={fatores}
           perguntasPsi={perguntasPsi}
           semaforo={semaforo}
+          matriz={matriz}
         />
       ))}
 
