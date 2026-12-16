@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { LayoutGrid, Loader2, Settings, Users } from "lucide-react";
+import { CalendarCheck, FileSpreadsheet, LayoutGrid, Loader2, Settings, Users } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -9,7 +9,7 @@ import { useRequireModule } from "@/lib/hooks/useRequireModule";
 import { useSouRh } from "@/lib/hooks/useFerias";
 import { useUserStore } from "@/lib/store";
 
-// Férias e Escala (0.3.397, banco v410), gated pelo módulo "ferias_rh". Etapa 1: setores, responsáveis e colaboradores.
+// Férias e Escala (0.3.397, banco v410), gated pelo módulo "ferias_rh". Etapa 1: setores, responsáveis e colaboradores; Etapa 2 (0.3.398, v411): férias, prazos e importação.
 export default function FeriasLayout({ children }: { children: ReactNode }) {
   useAuth();
   useRequireModule("ferias_rh");
@@ -21,8 +21,14 @@ export default function FeriasLayout({ children }: { children: ReactNode }) {
       label: "Férias e Escala",
       items: [
         { href: "/ferias", label: "Visão geral", icon: LayoutGrid },
+        { href: "/ferias/ferias", label: "Férias", icon: CalendarCheck },
         { href: "/ferias/colaboradores", label: "Colaboradores", icon: Users },
-        ...(souRh ? [{ href: "/ferias/configuracao", label: "Setores e responsáveis", icon: Settings }] : []),
+        ...(souRh
+          ? [
+              { href: "/ferias/importar", label: "Importar planilha", icon: FileSpreadsheet },
+              { href: "/ferias/configuracao", label: "Configuração", icon: Settings },
+            ]
+          : []),
       ],
     },
   ];

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, Loader2, MapPin, Pencil, Plus, Settings, UserPlus, X } from "lucide-react";
 import SelectBusca from "@/components/ui/SelectBusca";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useUnidades } from "@/lib/hooks/useUnidades";
-import { useAlterarResponsavel, useRhColaboradores, useRhResponsaveis, useRhSetores, useSalvarSetor, useSouRh } from "@/lib/hooks/useFerias";
+import { useAlterarResponsavel, useFeriasConfig, useRhColaboradores, useRhResponsaveis, useRhSetores, useSalvarFeriasConfig, useSalvarSetor, useSouRh } from "@/lib/hooks/useFerias";
+import { CONFIG_PADRAO, type FeriasConfig } from "@/lib/ferias/regras";
 import type { RhSetor } from "@/lib/ferias/tipos";
 
 type UsuarioResp = { email: string; nome: string; perfil: string; modulos_permitidos: string[] | null };
@@ -48,12 +49,13 @@ export default function FeriasConfiguracaoPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Settings className="size-5 text-marca-primary" /> Setores e responsáveis</h1>
+        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Settings className="size-5 text-marca-primary" /> Configuração</h1>
         <p className="text-sm text-gray-500">
           Cada unidade tem os seus setores. O responsável de um setor vê e altera os colaboradores dele; para isso ele
           também precisa do módulo &quot;Férias e Escala (RH)&quot; na tela de Usuários.
         </p>
       </div>
+      <PrazosBloco />
       {unidades.map((u) => (
         <UnidadeBloco key={u.id_unidade} idUnidade={u.id_unidade} nome={u.nome} setores={setores.filter((s) => s.id_unidade === u.id_unidade)} />
       ))}
@@ -170,5 +172,37 @@ function SetorLinha({ setor }: { setor: RhSetor }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Prazos das férias (v411), em dias depois do fim do período aquisitivo. Padrão da planilha: 59 / 242 / 318. */
+function PrazosBloco() {
+  const { data: cfg } = useFeriasConfig();
+  const salvar = useSalvarFeriasConfig();
+  const [f, setF] = useState<FeriasConfig>(CONFIG_PADRAO);
+  useEffect(() => { if (cfg) setF(cfg); }, [cfg]);
+  const ok = f.dias_ideal <= f.dias_gestor && f.dias_gestor <= f.dias_maxima && f.dias_maxima <= 400 && f.dias_ideal >= 0;
+  const mudou = !!cfg && (cfg.dias_ideal !== f.dias_ideal || cfg.dias_gestor !== f.dias_gestor || cfg.dias_maxima !== f.dias_maxima);
+  const campo = (k: keyof FeriasConfig, rotulo: string) => (
+    <label className="text-xs text-gray-600">
+      {rotulo}
+      <input type="number" min={0} max={400} value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} className="mt-0.5 block w-24 rounded-md border border-gray-300 px-2 py-1 text-sm" />
+    </label>
+  );
+  return (
+    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <h2 className="font-semibold text-gray-800">Prazos das férias</h2>
+      <p className="mb-3 text-xs text-gray-500">
+        Em dias, contados do fim do período aquisitivo. A planilha usava 59 (ideal), 242 (gestor, uns 8 meses) e 318 (máxima,
+        uns 10 meses e meio). O limite da CLT, 12 meses, não muda: depois dele as férias são pagas em dobro.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        {campo("dias_ideal", "Ideal")}
+        {campo("dias_gestor", "Gestor")}
+        {campo("dias_maxima", "Máxima")}
+        <button type="button" disabled={!ok || !mudou || salvar.isPending} onClick={() => salvar.mutate(f)} className="rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">Salvar prazos</button>
+        {!ok && <span className="text-xs text-red-700">Ideal ≤ gestor ≤ máxima (até 400 dias).</span>}
+      </div>
+    </section>
   );
 }
