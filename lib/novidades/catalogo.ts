@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "ferias-escala-etapa3",
+    data: "2026-12-16",
+    tipo: "novidade",
+    titulo: "Férias e Escala: escala 5x2 com horário, almoço e gestor",
+    texto:
+      "A nova tela Escala mostra, de cada pessoa, o horário de segunda a sexta, a saída para almoço (ou sem horário fixo), " +
+      "se foi combinado com o colaborador e o gestor, agrupado por gestor. No topo, quantos entram em cada horário e quantos " +
+      "saem para almoço em cada horário. Para mudar a escala, informe a partir de quando ela vale: a anterior fica no histórico.",
+    onde: "Férias e Escala › Escala e Importar planilha",
+    impacto: "A tela Importar planilha também lê a aba de escala. A escala da Segurança do Trabalho de Teresópolis já foi importada.",
+    versoes: ["0.3.399"],
+  },
+  {
     id: "ferias-escala-etapa2",
     data: "2026-12-16",
     tipo: "novidade",

@@ -1467,6 +1467,8 @@ export interface ColaboradorChabra {
   /** v410 (Férias e Escala): setor cadastrado da unidade e data de admissão. */
   id_setor?: string | null;
   data_admissao?: string | null;
+  /** v412 (Férias e Escala): gestor direto (outro colaborador). */
+  id_gestor?: string | null;
   /** Opcional e só para aviso. Não é credencial: o roster existe justamente
    *  para quem NÃO tem login no painel. */
   email: string | null;

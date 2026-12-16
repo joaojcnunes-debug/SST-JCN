@@ -23,7 +23,7 @@ export default function FeriasColaboradoresPage() {
   );
 }
 
-const vazio: ColaboradorRhInput = { id_unidade: "", id_setor: null, nome: "", cpf: "", matricula: "", cargo: "", email: "", data_admissao: "", ativo: true };
+const vazio: ColaboradorRhInput = { id_unidade: "", id_setor: null, nome: "", cpf: "", matricula: "", cargo: "", email: "", data_admissao: "", id_gestor: null, ativo: true };
 
 function Conteudo() {
   const router = useRouter();
@@ -157,6 +157,7 @@ function ColaboradorForm({
 }: { alvo: ColaboradorChabra | "novo"; souRh: boolean; unidadePadrao: string; setorPadrao: string; onClose: () => void }) {
   const { data: unidades = [] } = useUnidades();
   const { data: setores = [] } = useRhSetores();
+  const { data: colabs = [] } = useRhColaboradores();
   const salvar = useSalvarColaboradorRh();
   const novo = alvo === "novo";
   const [f, setF] = useState<ColaboradorRhInput>(vazio);
@@ -165,7 +166,7 @@ function ColaboradorForm({
     if (alvo === "novo") setF({ ...vazio, id_unidade: unidadePadrao, id_setor: setorPadrao || null });
     else setF({
       id_unidade: alvo.id_unidade, id_setor: alvo.id_setor ?? null, nome: alvo.nome, cpf: alvo.cpf ?? "", matricula: alvo.matricula ?? "",
-      cargo: alvo.cargo ?? "", email: alvo.email ?? "", data_admissao: alvo.data_admissao ?? "", ativo: alvo.ativo,
+      cargo: alvo.cargo ?? "", email: alvo.email ?? "", data_admissao: alvo.data_admissao ?? "", id_gestor: alvo.id_gestor ?? null, ativo: alvo.ativo,
     });
   }, [alvo, unidadePadrao, setorPadrao]);
 
@@ -180,7 +181,7 @@ function ColaboradorForm({
       id_colaborador: novo ? undefined : (alvo as ColaboradorChabra).id_colaborador,
       dados: {
         ...f, cpf: limpo(f.cpf), matricula: limpo(f.matricula), cargo: limpo(f.cargo), email: limpo(f.email)?.toLowerCase() ?? null,
-        data_admissao: limpo(f.data_admissao),
+        data_admissao: limpo(f.data_admissao), id_gestor: f.id_gestor || null,
       },
       nomeSetor,
     });
@@ -229,6 +230,15 @@ function ColaboradorForm({
         <label className="space-y-1">
           <span className="text-xs font-medium text-gray-600">Data de admissão</span>
           <input type="date" value={f.data_admissao ?? ""} onChange={(e) => setF({ ...f, data_admissao: e.target.value })} className={campo} />
+        </label>
+        <label className="space-y-1 sm:col-span-2">
+          <span className="text-xs font-medium text-gray-600">Gestor</span>
+          <select value={f.id_gestor ?? ""} onChange={(e) => setF({ ...f, id_gestor: e.target.value || null })} className={campo}>
+            <option value="">Sem gestor</option>
+            {colabs
+              .filter((c) => c.ativo && c.id_unidade === f.id_unidade && (novo || c.id_colaborador !== (alvo as ColaboradorChabra).id_colaborador))
+              .map((c) => <option key={c.id_colaborador} value={c.id_colaborador}>{c.nome}</option>)}
+          </select>
         </label>
         <label className="space-y-1">
           <span className="text-xs font-medium text-gray-600">Matrícula</span>
