@@ -44,6 +44,9 @@ export interface SetorDoLaudo {
     tipo?: string | null;
     risco?: string | null;
     classificacao_risco?: string | null;
+    /** AET 0.3.402: Probabilidade e Severidade da matriz (riscos novos; laudos antigos não têm). */
+    probabilidade?: string | null;
+    severidade?: string | null;
     medida_preventiva?: string | null;
     intensidade_concentracao?: string | null;
     tecnica_metodologia?: string | null;
@@ -150,9 +153,11 @@ export interface ItemDoLaudo {
 /** Classificação da AEP/AET → nível da inspeção (escala de 5 dos dois lados). */
 export const NIVEL_DA_CLASSIFICACAO: Record<string, NivelRisco> = {
   Trivial: "Trivial",
+  Baixo: "Baixo",
   "De Atenção": "Baixo",
   Moderado: "Moderado",
   Alto: "Alto",
+  "Muito Alto": "Muito Alto",
   Crítico: "Muito Alto",
 };
 
@@ -243,8 +248,9 @@ export function riscosDoLaudo(
           tipo_risco: tipoDaInspecao(r.tipo),
           agente,
           nivel_risco: NIVEL_DA_CLASSIFICACAO[r.classificacao_risco ?? ""] ?? null,
-          probabilidade: null,
-          severidade: null,
+          // AET 0.3.402: P e S da matriz (mesma matriz da inspeção); laudo antigo segue sem.
+          probabilidade: vazio(r.probabilidade),
+          severidade: vazio(r.severidade),
           // 0.3.348: em lista (JSON), como o editor de risco grava as medidas.
           medidas_recomendadas: medida ? stringifyMedidas([medida]) : null,
           concentracao_exposicao: vazio(r.intensidade_concentracao),

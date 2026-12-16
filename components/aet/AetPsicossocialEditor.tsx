@@ -52,7 +52,7 @@ const ZONA_LABEL: Record<ZonaPsi, string> = {
   verde: "Verde — Satisfatório",
   amarela: "Amarela — Atenção",
   laranja: "Laranja — Elevado",
-  vermelha: "Vermelha — Crítico",
+  vermelha: "Vermelha — Muito Alto",
 };
 
 const ZONA_CLASS: Record<ZonaPsi, string> = {

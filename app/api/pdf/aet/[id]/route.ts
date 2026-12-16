@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/client";
 import { PERGUNTAS_DEFAULT } from "@/lib/aet/perguntas-default";
-import type { AetAcao, Empresa } from "@/lib/supabase/types";
+import type { AetAcao, Empresa, MatrizRisco } from "@/lib/supabase/types";
 import type { TextoPadraoCapitulo } from "@/lib/textos-padrao/types";
 import type { Signatario } from "@/components/pdf/FolhaAssinaturas";
 import { montarValoresAet } from "@/lib/textos-padrao/variaveis-aet";
@@ -121,6 +121,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       .order("ordem", { ascending: true });
     const acoes = (rawAcoes ?? []) as unknown as AetAcao[];
 
+    // Matriz de risco ativa (0.3.402) — capítulo fixo `aet_matriz_risco`, a mesma da tela.
+    const { data: rawMatriz } = await supabase
+      .from("matrizes_risco")
+      .select("*")
+      .eq("ativa", true)
+      .maybeSingle();
+    const matriz = (rawMatriz ?? null) as unknown as MatrizRisco | null;
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const valoresVars = montarValoresAet(rel as any);
 
@@ -203,6 +211,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         fatoresPsi,
         qpsMeta,
         acoes,
+        matriz,
         valoresVars,
         signatarios,
         folhaEmpresa,

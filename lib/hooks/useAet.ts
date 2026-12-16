@@ -734,7 +734,7 @@ export const SEMAFORO_DEFAULT: Aet13FatorSemaforo[] = [
   { id: "verde",   label: "Verde — Satisfatório",  min_score: 4.0,  max_score: null, nivel_pgr: "Trivial",  prazo_texto: "Monitoramento", cor_fundo: "#E8F5E9", cor_texto: "#1B5E20" },
   { id: "amarela", label: "Amarela — Atenção",     min_score: 3.0,  max_score: 3.99, nivel_pgr: "Moderado", prazo_texto: "180 dias",      cor_fundo: "#FFF9C4", cor_texto: "#F57F17" },
   { id: "laranja", label: "Laranja — Elevado",     min_score: 2.0,  max_score: 2.99, nivel_pgr: "Alto",     prazo_texto: "90 dias",       cor_fundo: "#FFE0B2", cor_texto: "#E65100" },
-  { id: "vermelha",label: "Vermelha — Crítico",    min_score: null, max_score: 1.99, nivel_pgr: "Crítico",  prazo_texto: "30 dias",       cor_fundo: "#FFEBEE", cor_texto: "#C62828" },
+  { id: "vermelha",label: "Vermelha — Muito Alto", min_score: null, max_score: 1.99, nivel_pgr: "Muito Alto", prazo_texto: "30 dias",       cor_fundo: "#FFEBEE", cor_texto: "#C62828" },
 ];
 
 // A régua mora em lib/aet/consolidar-psi.ts (server-safe): o gerador de PDF não
@@ -742,13 +742,11 @@ export const SEMAFORO_DEFAULT: Aet13FatorSemaforo[] = [
 // igualzinha — igual por sorte, não por construção. Reexportado daqui para as
 // telas não mudarem de import.
 export { zonaFromMedia } from "@/lib/aet/consolidar-psi";
+import { NIVEL_DA_ZONA } from "@/lib/aet/nivel-risco";
 
-export function nivelPgrFromZona(zona: ZonaPsi | null): string {
-  if (zona === "vermelha") return "Crítico";
-  if (zona === "laranja")  return "Alto";
-  if (zona === "amarela")  return "Moderado";
-  if (zona === "verde")    return "Trivial";
-  return "—";
+// 0.3.402: a zona vira nível da MESMA escala da matriz (vermelha = "Muito Alto"; antes "Crítico").
+export function nivelPgrFromZona(zona: ZonaPsi | null | undefined): string {
+  return zona ? NIVEL_DA_ZONA[zona] : "—";
 }
 
 // ─── 13 Fatores PSI — Hooks: Config ──────────────────────────────────────────

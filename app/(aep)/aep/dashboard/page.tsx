@@ -18,6 +18,8 @@ const RISCO_DOT: Record<ClassificacaoRiscoAET, string> = {
   Moderado: "bg-orange-400",
   Alto: "bg-red-400",
   Crítico: "bg-red-600",
+  Baixo: "bg-lime-400",
+  "Muito Alto": "bg-pink-500",
 };
 
 export default function AepDashboardPage() {

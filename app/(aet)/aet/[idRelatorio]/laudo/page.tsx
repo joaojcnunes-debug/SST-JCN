@@ -72,6 +72,9 @@ import { useEmpresa } from "@/lib/hooks/useEmpresas";
 import EmpresaInfoPanel from "@/components/empresas/EmpresaInfoPanel";
 import RichTextEditor from "@/components/drps/RichTextEditor";
 import { cn } from "@/lib/utils";
+import { COR_NIVEL, ehNivelAntigo, nivelMaximo } from "@/lib/aet/nivel-risco";
+import { useMatrizAtiva } from "@/lib/hooks/useV3";
+import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
 import {
   montarEnderecoEmpresa,
   substituirVariaveis,
@@ -96,17 +99,8 @@ import type { CaixaTexto } from "@/lib/drps/types";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const CLASS_COLOR: Record<ClassificacaoRiscoAET, string> = {
-  Trivial: "bg-green-100 text-green-800",
-  "De Atenção": "bg-yellow-100 text-yellow-800",
-  Moderado: "bg-orange-100 text-orange-800",
-  Alto: "bg-red-100 text-red-800",
-  Crítico: "bg-red-200 text-red-900",
-};
-
-const CLASS_ORDER: ClassificacaoRiscoAET[] = [
-  "Trivial", "De Atenção", "Moderado", "Alto", "Crítico",
-];
+// 0.3.402: cores e ordem da escala (nova + antiga) vêm de lib/aet/nivel-risco.ts.
+const CLASS_COLOR = COR_NIVEL;
 
 const DASH_RISK_COLOR: Record<ClassificacaoRiscoAET, string> = {
   Trivial: "text-green-300",
@@ -114,6 +108,8 @@ const DASH_RISK_COLOR: Record<ClassificacaoRiscoAET, string> = {
   Moderado: "text-orange-300",
   Alto: "text-red-300",
   Crítico: "text-red-200",
+  Baixo: "text-lime-300",
+  "Muito Alto": "text-pink-300",
 };
 
 const OWAS_ROWS: {
@@ -209,6 +205,7 @@ export default function AetLaudoPage({
   const { data: qpsMeta } = useAetLaudoQpsMeta(idRelatorio);
   const { data: fatoresPsi = [] } = useAetLaudoFatoresPsi(idRelatorio);
   const { data: acoes = [] } = useAetAcoes(idRelatorio);
+  const { data: matrizAtiva = null } = useMatrizAtiva();
   const { data: qpsRespostas = [] } = useAetQpsRespostas(idRelatorio);
   const { data: fatoresPerguntas = [] } = useAet13FatoresPerguntas();
 
@@ -289,11 +286,7 @@ export default function AetLaudoPage({
   const todasClassif = rel.setores.flatMap((s) =>
     s.riscos.map((r) => r.classificacao_risco)
   );
-  const classificacaoMax = todasClassif.reduce<ClassificacaoRiscoAET | null>(
-    (max, c) =>
-      !max || CLASS_ORDER.indexOf(c) > CLASS_ORDER.indexOf(max) ? c : max,
-    null
-  );
+  const classificacaoMax = nivelMaximo(todasClassif);
 
   // ── Modo novo (v56): usa ordem_global e capítulos fixos semeados ──────────────
   const temCapitulosFixos = capitulos.some((c) => c.tipo === "fixo");
@@ -336,6 +329,7 @@ export default function AetLaudoPage({
     if (c.tipo !== "fixo") return true;
     switch (c.slug_fixo) {
       case "identificacao_empresa": return true;
+      case "aet_matriz_risco": return true;
       case "aet_agentes_ambientais": return temSetoresNum;
       case "aet_analise_ergonomica": return temSetoresNum;
       case "aet_psicossocial": return fatoresPsi.some((f) => f.avaliado);
@@ -359,6 +353,7 @@ export default function AetLaudoPage({
       // capítulo só, e contá-las aqui era o que empurrava a numeração para 20.
       const tituloDoFixo: Record<string, string> = {
         identificacao_empresa: "Identificação da Empresa",
+        aet_matriz_risco: "Matriz de Risco",
         aet_agentes_ambientais: "Agentes Ambientais para as Áreas Operacionais",
         aet_analise_ergonomica: "Análises Ergonômicas do Trabalho",
         aet_psicossocial: "Avaliação dos Fatores Psicossociais — QPS Nordic",
@@ -920,6 +915,19 @@ export default function AetLaudoPage({
                     ) : null;
                     break;
 
+                  case "aet_matriz_risco":
+                    // 0.3.402: a matriz ativa (P × S), igual ao PDF — components/aet/MatrizRiscoAet.
+                    content = (
+                      <Section num={String(numPorSlug["aet_matriz_risco"] ?? "")} title={cap.titulo || "Matriz de Risco"}>
+                        {introFixo}
+                        <MatrizRiscoAet
+                          matriz={matrizAtiva}
+                          temNivelAntigo={todasClassif.some((c) => ehNivelAntigo(c))}
+                        />
+                      </Section>
+                    );
+                    break;
+
                   case "aet_agentes_ambientais":
                     // SÓ a tabela de riscos, igual ao PDF. A prévia repetia aqui
                     // a análise inteira do setor (OWAS, checklist, fotos, parecer
@@ -1320,7 +1328,9 @@ function SetorRiscosBlock({ setor, idx }: { setor: AetSetor; idx: number }) {
                 "Técnica / Metodologia",
                 "EPI (CA)",
                 "EPI Eficaz",
-                "Classificação",
+                "Probabilidade",
+                "Severidade",
+                "Nível de risco",
               ].map((h) => (
                 <th
                   key={h}
@@ -1340,6 +1350,8 @@ function SetorRiscosBlock({ setor, idx }: { setor: AetSetor; idx: number }) {
                 <td className="border border-gray-100 px-2 py-1 text-gray-700">{r.tecnica_metodologia}</td>
                 <td className="border border-gray-100 px-2 py-1 text-gray-700">{r.epi_ca}</td>
                 <td className="border border-gray-100 px-2 py-1 text-gray-700">{r.epi_eficaz}</td>
+                <td className="border border-gray-100 px-2 py-1 text-gray-700">{r.probabilidade || "—"}</td>
+                <td className="border border-gray-100 px-2 py-1 text-gray-700">{r.severidade || "—"}</td>
                 <td
                   className={cn(
                     "border border-gray-100 px-2 py-1 text-center text-[10px] font-bold",
