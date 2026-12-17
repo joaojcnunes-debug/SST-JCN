@@ -17,6 +17,7 @@ import {
   centavos,
   condicoesComTexto,
   paginarItens,
+  fraseForaDoEscopo,
   condicoesCipa,
   dataCurta,
   dataPorExtenso,
@@ -290,7 +291,16 @@ function Exclusoes({ frase }: { frase: string }) {
 }
 
 function Observacoes({ o }: { o: Orcamento }) {
-  return o.dados.observacoes?.trim() ? <div className="obs">{o.dados.observacoes.trim()}</div> : null;
+  // 0.3.410 (v419): a hora técnica e a visita extra (fora do escopo), antes das observações.
+  const fora = fraseForaDoEscopo(o.dados.foraDoEscopo);
+  const obs = o.dados.observacoes?.trim();
+  if (!fora && !obs) return null;
+  return (
+    <>
+      {fora && <div className="nota">{fora}</div>}
+      {obs && <div className="obs">{obs}</div>}
+    </>
+  );
 }
 
 function BlocoValor({ k, valor, sufixo, de, tag, frase, detalhes }: {
@@ -611,7 +621,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       );
       // 0.3.406: a tabela longa (ou com as condições das intervenções) continua nas páginas seguintes; com tudo numa página,
       // sai como antes.
-      const { partes, rodapeSozinho } = paginarItens(itens);
+      const { partes, rodapeSozinho } = paginarItens(itens, 190, 225, fraseForaDoEscopo(d.foraDoEscopo) ? 95 : 85);
       partes.forEach((parte, k) => {
         const ultima = k === partes.length - 1;
         out.push({

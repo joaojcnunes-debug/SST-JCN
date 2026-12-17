@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-mao-de-obra",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "Orçamentos: mão de obra CLT, PJ e por produção + preço fora do escopo",
+    texto:
+      "Na Base de custos, cada função diz como é paga: CLT (salário e encargos), PJ (valor da hora) ou por produção " +
+      "(valor por atendimento, por exemplo R$ por ASO). Na ficha do catálogo, a etapa de quem é pago por produção conta " +
+      "os atendimentos, não horas. A Base de custos ganha o quadro \"Fora do escopo\": quem faz a hora técnica e quantas horas " +
+      "tem uma visita extra; o sistema calcula o preço da hora técnica e da visita extra. No orçamento, dá para incluir esses " +
+      "valores e eles saem no PDF, nas observações.",
+    onde: "Comercial › Orçamentos › Base de custos, Catálogo de preços (Composição) e o orçamento",
+    impacto: "Funções com valor da hora PJ passam a ser marcadas como PJ (a conta não muda). Os preços sugeridos não mudam.",
+    versoes: ["0.3.410"],
+  },
+  {
     id: "orcamento-deslocamento",
     data: "2026-12-17",
     tipo: "melhoria",

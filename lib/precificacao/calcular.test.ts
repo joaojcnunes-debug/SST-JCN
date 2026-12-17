@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, custoKmDoCarro, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
+import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, custoKmDoCarro, formaDaFuncao, precoHoraTecnica, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
 
 // A base estimada do seed (v389) e da planilha Calculadora-Precificacao-SST.xlsx.
 const parametros: ParametrosCusto = {
@@ -155,4 +155,30 @@ test("visitas fixas e por turma usam a média das idas; o fator do orçamento aj
   assert.deepEqual(r.deslocamento, { visitas: 3, km: 60, horas_viagem: 0, custo: 72 });
   const junto = calcular({ etapas: [], composicao, funcoes, parametros, dir: { ...dir, fator_visitas: 0.5 } });
   assert.deepEqual(junto.deslocamento, { visitas: 1.5, km: 30, horas_viagem: 0, custo: 36 });
+});
+
+// ── 0.3.410 (v419): mão de obra ──────────────────────────────────────────────────────────────────────────────────────────
+test("forma: CLT ignora o valor/hora; PJ usa o valor/hora; sem forma, a regra antiga (PJ > 0 ganha)", () => {
+  const base = f("X", 5000, 100);
+  assert.equal(custoHora({ ...base, forma: "clt" }, 0.3), 99);
+  assert.equal(custoHora({ ...base, forma: "pj" }, 0.3), 130);
+  assert.equal(custoHora(base, 0.3), 130);
+  assert.equal(formaDaFuncao({ valor_hora_pj: 0 }), "clt");
+});
+
+test("por produção: quantidade × valor × (1 + overhead), sem complexidade e fora das horas", () => {
+  const medico: FuncaoCusto = { ...f("Médico(a) do trabalho", 0), forma: "producao", valor_por_producao: 25, unidade_producao: "ASO" };
+  const etapas = [e("ASO", "Médico(a) do trabalho", 0, 1, 0, 0)];
+  const dir = { trabalhadores: 40, setores: 2, unidades: 1, km_por_unidade: 30, complexidade: "alta" as const };
+  const r = calcular({ etapas, funcoes: [...funcoes.slice(0, 4), medico], parametros: comViagem, dir });
+  assert.equal(r.horas, 0);
+  assert.deepEqual(r.etapas[0], { nome: "ASO", funcao: "Médico(a) do trabalho", producao: 40, unidade: "ASO", horas: 0, custo_hora: 32.5, custo: 1300 });
+  // viagem: 30 km × 1,20 e o tempo sem custo (médico por produção sem valor/hora)
+  assert.equal(r.custo, 1336);
+  assert.throws(() => calcular({ etapas, funcoes: [...funcoes.slice(0, 4), { ...medico, valor_por_producao: 0 }], parametros, dir }), /sem o valor por ASO/);
+});
+
+test("hora técnica: custo da hora ÷ (1 − impostos − comissão − margem)", () => {
+  assert.equal(precoHoraTecnica(funcoes[1], parametros), 122.03);
+  assert.equal(precoHoraTecnica(undefined, parametros), 0);
 });

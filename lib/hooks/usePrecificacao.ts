@@ -59,8 +59,10 @@ export interface PrecoCalculado {
 
 const NUM_VERSAO = ["impostos_pct", "comissao_pct", "margem_pct", "desconto_max_pct", "overhead_pct", "custo_km", "material_por_participante", "tamanho_max_turma",
   // 0.3.409 (v418): o carro e a viagem
-  "km_preco_litro", "km_consumo", "km_manutencao", "velocidade_media_kmh", "extra_por_visita", "diaria_acima_km", "valor_diaria"] as const;
-const NUM_FUNCAO = ["salario", "encargos_pct", "beneficios", "horas_produtivas_mes", "valor_hora_pj"] as const;
+  "km_preco_litro", "km_consumo", "km_manutencao", "velocidade_media_kmh", "extra_por_visita", "diaria_acima_km", "valor_diaria",
+  // 0.3.410 (v419)
+  "horas_visita_extra"] as const;
+const NUM_FUNCAO = ["salario", "encargos_pct", "beneficios", "horas_produtivas_mes", "valor_hora_pj", "valor_por_producao"] as const;
 const NUM_ETAPA = ["horas_fixas", "horas_por_trabalhador", "horas_por_setor", "horas_por_unidade", "horas_por_turma"] as const;
 const numeros = <T extends object>(o: T, campos: readonly string[]): T => {
   const r = { ...o } as Record<string, unknown>;
@@ -122,7 +124,7 @@ export function useSalvarVersao() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto) => {
-      const campos: Record<string, unknown> = { status: v.status, observacao: v.observacao?.trim() || null };
+      const campos: Record<string, unknown> = { status: v.status, observacao: v.observacao?.trim() || null, hora_tecnica_funcao: v.hora_tecnica_funcao?.trim() || null };
       for (const c of NUM_VERSAO) campos[c] = Number(v[c] ?? 0);
       const { error } = await sb().from("comercial_custos_versoes").update(campos).eq("id_versao", v.id_versao);
       if (error) throw error;
@@ -157,7 +159,12 @@ export function useSalvarFuncao() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (f: Partial<FuncaoVersao> & Pick<FuncaoVersao, "id_versao" | "nome">) => {
-      const campos: Record<string, unknown> = { id_versao: f.id_versao, nome: f.nome.trim(), ordem: f.ordem ?? 0 };
+      const campos: Record<string, unknown> = {
+        id_versao: f.id_versao, nome: f.nome.trim(), ordem: f.ordem ?? 0,
+        // 0.3.410 (v419): como é paga
+        forma: f.forma ?? (Number(f.valor_hora_pj) > 0 ? "pj" : "clt"),
+        unidade_producao: f.unidade_producao?.trim() || null,
+      };
       for (const c of NUM_FUNCAO) campos[c] = Number(f[c] ?? 0);
       const r = f.id_funcao
         ? await sb().from("comercial_custos_funcoes").update(campos).eq("id_funcao", f.id_funcao)

@@ -5,11 +5,12 @@
 // só chegam para o gestor de preços. O PDF não muda.
 // 0.3.409 (v418): a distância de cada unidade (nome, km e pedágio), as visitas do orçamento (quando a equipe junta serviços na
 // mesma ida) e o resumo do deslocamento no quadro (visitas, km e horas de viagem; o custo só o gestor).
+// 0.3.410 (v419): o quadro "Fora do escopo" (hora técnica e visita extra, com o sugerido da base), que sai no fim do PDF.
 
 import { Calculator, Car, Loader2, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROTULO_COMPLEXIDADE, type Complexidade, type Direcionadores, type LocalCliente } from "@/lib/precificacao/calcular";
-import { fmtBRL, type ModeloOrcamento, type PrecificacaoOrcamento, type PrecoDoItem, type Semaforo } from "@/lib/orcamentos/modelo";
+import { fmtBRL, type ForaDoEscopo, type ModeloOrcamento, type PrecificacaoOrcamento, type PrecoDoItem, type Semaforo } from "@/lib/orcamentos/modelo";
 import SeloEstimado from "./SeloEstimado";
 import { inp, rot } from "./estilos";
 
@@ -270,6 +271,48 @@ export function PrecoDoItemLinha({ x, s, quantidade, gestor, onUsar, somenteLeit
       {gestor && x.custo != null && <span className="text-gray-400">custo {fmtBRL(x.custo)}</span>}
       {!somenteLeitura && (
         <button type="button" onClick={() => onUsar(Math.round((x.preco / q) * 100) / 100)} className="font-medium text-marca-primary hover:underline">usar</button>
+      )}
+    </div>
+  );
+}
+
+/** 0.3.410: hora técnica e visita extra fora do escopo (saem no fim do PDF). */
+export function QuadroForaDoEscopo({ valor, onMudar, sugerido, somenteLeitura }: {
+  valor: ForaDoEscopo | null;
+  onMudar: (v: ForaDoEscopo | null) => void;
+  sugerido: PrecificacaoOrcamento["foraDoEscopo"] | undefined;
+  somenteLeitura: boolean;
+}) {
+  const ligar = () => onMudar({ horaTecnica: sugerido?.horaTecnica ?? 0, visitaExtra: sugerido?.visitaExtra ?? 0 });
+  const campo = (k: keyof ForaDoEscopo, rotulo: string, sug: number | undefined) => (
+    <label className="block">
+      <span className={rot}>{rotulo}</span>
+      <input type="number" min={0} step={0.01} value={valor?.[k] || ""} disabled={somenteLeitura}
+        onChange={(e) => valor && onMudar({ ...valor, [k]: Math.max(0, Number(e.target.value) || 0) })} className={cn(inp, "mt-1")} />
+      {sug != null && sug > 0 && !somenteLeitura && valor?.[k] !== sug && (
+        <button type="button" onClick={() => valor && onMudar({ ...valor, [k]: sug })} className="mt-0.5 text-[11px] font-medium text-marca-primary hover:underline">
+          usar o sugerido ({fmtBRL(sug)})
+        </button>
+      )}
+    </label>
+  );
+  return (
+    <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-3">
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={!!valor} disabled={somenteLeitura} onChange={(e) => (e.target.checked ? ligar() : onMudar(null))} />
+        <span>
+          <span className="font-medium text-gray-900">Oferecer hora técnica e visita extra (fora do escopo)</span>
+          <span className="block text-[11px] text-gray-500">
+            Sai no fim do PDF: o preço do que o cliente pedir a mais. O sugerido vem da base de custos
+            {sugerido ? ` (${sugerido.funcao}; a visita extra tem ${fmtN(sugerido.horasVisitaExtra)} h de trabalho e a ida média até as unidades)` : ""}.
+          </span>
+        </span>
+      </label>
+      {valor && (
+        <div className="grid gap-3 sm:grid-cols-2 md:max-w-xl">
+          {campo("horaTecnica", "Hora técnica adicional (R$ por hora)", sugerido?.horaTecnica)}
+          {campo("visitaExtra", "Visita técnica extra (R$ por visita)", sugerido?.visitaExtra)}
+        </div>
       )}
     </div>
   );

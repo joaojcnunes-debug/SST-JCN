@@ -6,11 +6,13 @@
 // versão nova" copia a vigente e guarda a anterior como estava (os orçamentos antigos continuam apontando para ela).
 // 0.3.409 (v418): o quadro "Deslocamento" — o R$/km sai do carro (litro ÷ consumo + manutenção), a velocidade média (o tempo de
 // viagem vira horas de quem vai), os extras por visita e a diária acima de X km.
+// 0.3.410 (v419): cada função diz como é paga (CLT, PJ por hora ou por produção — ex.: médico por ASO) e o quadro "Fora do
+// escopo" (quem faz a hora técnica avulsa e as horas de uma visita extra, com o preço de cada uma).
 
 import { useEffect, useMemo, useState } from "react";
 import { Car, History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
-import { custoHora, custoKmDoCarro, dePct, paraPct, type ParametrosCusto } from "@/lib/precificacao/calcular";
+import { ROTULO_FORMA, custoHora, custoKmDoCarro, dePct, formaDaFuncao, paraPct, precoHoraTecnica, type FormaPagamento, type ParametrosCusto } from "@/lib/precificacao/calcular";
 import {
   useEhGestorPrecos,
   useExcluirFuncao,
@@ -54,7 +56,7 @@ const CAMPOS_VIAGEM: typeof CAMPOS = [
   { campo: "diaria_acima_km", rotulo: "Diária acima de (km ida e volta)", ajuda: "Unidade mais longe que isso soma a diária em cada visita. 0 = sem diária." },
   { campo: "valor_diaria", rotulo: "Valor da diária (R$)", ajuda: "Hospedagem + alimentação de um dia." },
 ];
-const TODOS_CAMPOS = [...CAMPOS, ...CAMPOS_CARRO, ...CAMPOS_VIAGEM, { campo: "custo_km" as const, rotulo: "", ajuda: "" }];
+const TODOS_CAMPOS = [...CAMPOS, ...CAMPOS_CARRO, ...CAMPOS_VIAGEM, { campo: "custo_km" as const, rotulo: "", ajuda: "" }, { campo: "horas_visita_extra" as const, rotulo: "", ajuda: "" }];
 
 type Forma = Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto;
 
@@ -113,7 +115,7 @@ export default function BaseCustos() {
         <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-500">Esta marca ainda não tem base de custos.</p>
       ) : (
         <>
-          <Parametros key={vigente.id_versao} v={vigente} />
+          <Parametros key={vigente.id_versao} v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
           <Funcoes v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
         </>
       )}
@@ -136,7 +138,9 @@ export default function BaseCustos() {
                   {Number(v.velocidade_media_kmh) > 0 ? ` · viagem a ${v.velocidade_media_kmh} km/h` : ""}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  {funcoes.filter((f) => f.id_versao === v.id_versao).map((f) => `${f.nome} ${fmtBRL(custoHora(f, v.overhead_pct))}/h`).join(" · ")}
+                  {funcoes.filter((f) => f.id_versao === v.id_versao).map((f) => formaDaFuncao(f) === "producao"
+                    ? `${f.nome} ${fmtBRL(Number(f.valor_por_producao ?? 0) * (1 + v.overhead_pct))}/${f.unidade_producao?.trim() || "atendimento"}`
+                    : `${f.nome} ${fmtBRL(custoHora(f, v.overhead_pct))}/h`).join(" · ")}
                 </p>
               </li>
             ))}
@@ -152,13 +156,17 @@ const fmtData = (iso: string) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
-function Parametros({ v }: { v: VersaoCustos }) {
+function Parametros({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
   const salvar = useSalvarVersao();
   const inicial = (): Forma => ({ ...v });
   const [f, setF] = useState<Forma>(inicial);
   useEffect(() => setF({ ...v }), [v]);
   const divisor = 1 - f.impostos_pct - f.comissao_pct - f.margem_pct;
-  const mudou = TODOS_CAMPOS.some((c) => Number(f[c.campo] ?? 0) !== Number(v[c.campo] ?? 0)) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "");
+  const mudou = TODOS_CAMPOS.some((c) => Number(f[c.campo] ?? 0) !== Number(v[c.campo] ?? 0)) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "")
+    || (f.hora_tecnica_funcao ?? "") !== (v.hora_tecnica_funcao ?? "");
+  // 0.3.410: o preço da hora técnica (a visita extra depende da distância do orçamento).
+  const funcaoHT = funcoes.find((x) => x.nome.trim().toLowerCase() === (f.hora_tecnica_funcao ?? "").trim().toLowerCase());
+  const precoHT = precoHoraTecnica(funcaoHT, f);
 
   return (
     <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -202,6 +210,31 @@ function Parametros({ v }: { v: VersaoCustos }) {
           {CAMPOS_VIAGEM.map((c) => <Campo key={c.campo} c={c} f={f} setF={setF} />)}
         </div>
       </div>
+      {/* 0.3.410 (v419): o que o orçamento oferece fora do escopo */}
+      <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900">Fora do escopo (hora técnica e visita extra)</h3>
+          <p className="text-xs text-gray-500">
+            O orçamento sugere estes preços para o quadro &quot;Fora do escopo&quot; do PDF. Hora técnica = custo da hora ÷ {(1 - f.impostos_pct - f.comissao_pct - f.margem_pct).toLocaleString("pt-BR", { maximumFractionDigits: 4 })};
+            visita extra = a ida média até as unidades do orçamento + as horas da visita, pelo mesmo divisor.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block">
+            <span className={rot}>Quem faz a hora técnica</span>
+            <select value={f.hora_tecnica_funcao ?? ""} onChange={(e) => setF({ ...f, hora_tecnica_funcao: e.target.value || null })} className={cn(inp, "mt-1")}>
+              <option value="">Não oferecer</option>
+              {funcoes.filter((x) => formaDaFuncao(x) !== "producao").map((x) => <option key={x.id_funcao} value={x.nome}>{x.nome}</option>)}
+            </select>
+          </label>
+          <Campo c={{ campo: "horas_visita_extra", rotulo: "Horas de uma visita extra", ajuda: "Trabalho no cliente, além da viagem." }} f={f} setF={setF} />
+          <div className="block">
+            <span className={rot}>Hora técnica (preço)</span>
+            <p className="mt-1 rounded-md border border-marca-primary/30 bg-white px-2 py-1.5 text-sm font-semibold tabular-nums text-gray-900">{precoHT > 0 ? `${fmtBRL(precoHT)} / hora` : "—"}</p>
+            <span className="mt-0.5 block text-[11px] text-gray-500">{funcaoHT ? `Custo da hora: ${fmtBRL(custoHora(funcaoHT, f.overhead_pct))}.` : "Escolha quem faz."}</span>
+          </div>
+        </div>
+      </div>
       <label className="block">
         <span className={rot}>Observação</span>
         <input value={f.observacao ?? ""} onChange={(e) => setF({ ...f, observacao: e.target.value })} className={cn(inp, "mt-1")} placeholder="Ex.: reajuste 2027, alíquota confirmada pela contabilidade" />
@@ -234,12 +267,13 @@ function Campo({ c, f, setF }: { c: (typeof CAMPOS)[number]; f: Forma; setF: (f:
   );
 }
 
-const NUMS: { campo: keyof FuncaoVersao; rotulo: string; pct?: boolean }[] = [
-  { campo: "salario", rotulo: "Salário bruto (R$)" },
-  { campo: "encargos_pct", rotulo: "Encargos (%)", pct: true },
-  { campo: "beneficios", rotulo: "Benefícios (R$)" },
-  { campo: "horas_produtivas_mes", rotulo: "Horas produtivas/mês" },
-  { campo: "valor_hora_pj", rotulo: "Valor/hora PJ (R$)" },
+const NUMS: { campo: keyof FuncaoVersao; rotulo: string; pct?: boolean; formas: FormaPagamento[] }[] = [
+  { campo: "salario", rotulo: "Salário bruto (R$)", formas: ["clt"] },
+  { campo: "encargos_pct", rotulo: "Encargos (%)", pct: true, formas: ["clt"] },
+  { campo: "beneficios", rotulo: "Benefícios (R$)", formas: ["clt"] },
+  { campo: "horas_produtivas_mes", rotulo: "Horas produtivas/mês", formas: ["clt"] },
+  { campo: "valor_hora_pj", rotulo: "Valor/hora (R$)", formas: ["pj", "producao"] },
+  { campo: "valor_por_producao", rotulo: "Valor por atendimento (R$)", formas: ["producao"] },
 ];
 
 function Funcoes({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
@@ -252,7 +286,8 @@ function Funcoes({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
   const original = (id: string) => funcoes.find((x) => x.id_funcao === id);
   const mudou = (l: FuncaoVersao) => {
     const o = l.id_funcao ? original(l.id_funcao) : undefined;
-    return !o || o.nome !== l.nome || NUMS.some((c) => Number(o[c.campo]) !== Number(l[c.campo]));
+    return !o || o.nome !== l.nome || formaDaFuncao(o) !== formaDaFuncao(l) || (o.unidade_producao ?? "") !== (l.unidade_producao ?? "")
+      || NUMS.some((c) => Number(o[c.campo] ?? 0) !== Number(l[c.campo] ?? 0));
   };
   const mudar = (i: number, m: Partial<FuncaoVersao>) => setLinhas((ls) => ls.map((x, j) => (j === i ? { ...x, ...m } : x)));
 
@@ -262,39 +297,62 @@ function Funcoes({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
         <div>
           <h2 className="text-sm font-semibold text-gray-900">Funções da equipe</h2>
           <p className="text-xs text-gray-500">
-            Custo da hora = (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead). Parceiro PJ: valor/hora × (1 + overhead).
+            CLT: custo da hora = (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead). PJ: valor/hora × (1 + overhead).
+            Por produção (ex.: médico por ASO): valor por atendimento × (1 + overhead); o valor/hora, se houver, é só o do tempo de viagem.
           </p>
         </div>
-        <button type="button" onClick={() => setLinhas((ls) => [...ls, { id_funcao: "", id_versao: v.id_versao, nome: "", salario: 0, encargos_pct: 0.8, beneficios: 0, horas_produtivas_mes: 130, valor_hora_pj: 0, ordem: ls.length + 1 }])}
+        <button type="button" onClick={() => setLinhas((ls) => [...ls, { id_funcao: "", id_versao: v.id_versao, nome: "", forma: "clt", salario: 0, encargos_pct: 0.8, beneficios: 0, horas_produtivas_mes: 130, valor_hora_pj: 0, valor_por_producao: 0, unidade_producao: null, ordem: ls.length + 1 }])}
           className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">
           <Plus className="size-3.5" /> Função
         </button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[56rem] text-sm">
+        <table className="w-full min-w-[72rem] text-sm">
           <thead className="text-left text-xs font-semibold text-gray-500">
             <tr>
               <th className="pb-1 pr-2">Função</th>
-              {NUMS.map((c) => <th key={c.campo} className="w-32 pb-1 pr-2">{c.rotulo}</th>)}
-              <th className="w-28 pb-1 pr-2 text-right">Custo da hora</th>
+              <th className="w-36 pb-1 pr-2">Como é paga</th>
+              {NUMS.map((c) => <th key={c.campo} className="w-28 pb-1 pr-2">{c.rotulo}</th>)}
+              <th className="w-28 pb-1 pr-2">Atendimento</th>
+              <th className="w-28 pb-1 pr-2 text-right">Custo</th>
               <th className="w-20" />
             </tr>
           </thead>
           <tbody>
             {linhas.map((l, i) => {
+              const forma = formaDaFuncao(l);
               const ch = custoHora(l, v.overhead_pct);
+              const porAtendimento = Number(l.valor_por_producao ?? 0) * (1 + v.overhead_pct);
+              const unidade = l.unidade_producao?.trim() || "atendimento";
               return (
                 <tr key={l.id_funcao || `nova-${i}`} className="border-t border-gray-100 align-top">
                   <td className="py-1.5 pr-2"><input value={l.nome} onChange={(e) => mudar(i, { nome: e.target.value })} className={inp} placeholder="Ex.: Fonoaudiólogo(a)" aria-label="Nome da função" /></td>
+                  <td className="py-1.5 pr-2">
+                    <select value={forma} onChange={(e) => mudar(i, { forma: e.target.value as FormaPagamento })} className={inp} aria-label={`Como ${l.nome || "a função"} é paga`}>
+                      {(Object.keys(ROTULO_FORMA) as FormaPagamento[]).map((k) => <option key={k} value={k}>{ROTULO_FORMA[k]}</option>)}
+                    </select>
+                  </td>
                   {NUMS.map((c) => (
                     <td key={c.campo} className="py-1.5 pr-2">
-                      <input type="number" min={0} step={c.pct ? 1 : 0.01} aria-label={`${c.rotulo} de ${l.nome}`}
-                        value={c.pct ? paraPct(Number(l[c.campo])) : Number(l[c.campo])}
-                        onChange={(e) => mudar(i, { [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) } as Partial<FuncaoVersao>)}
-                        className={inp} />
+                      {c.formas.includes(forma) ? (
+                        <input type="number" min={0} step={c.pct ? 1 : 0.01} aria-label={`${c.rotulo} de ${l.nome}`}
+                          value={c.pct ? paraPct(Number(l[c.campo] ?? 0)) : Number(l[c.campo] ?? 0)}
+                          title={forma === "producao" && c.campo === "valor_hora_pj" ? "Opcional: só o tempo de viagem" : undefined}
+                          onChange={(e) => mudar(i, { [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) } as Partial<FuncaoVersao>)}
+                          className={inp} />
+                      ) : <span className="block py-1.5 text-center text-xs text-gray-300">—</span>}
                     </td>
                   ))}
-                  <td className={cn("py-2.5 pr-2 text-right font-semibold tabular-nums", ch <= 0 && "text-amber-700")}>{ch > 0 ? fmtBRL(ch) : "sem custo"}</td>
+                  <td className="py-1.5 pr-2">
+                    {forma === "producao" ? (
+                      <input value={l.unidade_producao ?? ""} onChange={(e) => mudar(i, { unidade_producao: e.target.value })} className={inp} placeholder="ASO" aria-label={`Atendimento de ${l.nome}`} />
+                    ) : <span className="block py-1.5 text-center text-xs text-gray-300">—</span>}
+                  </td>
+                  <td className={cn("py-2.5 pr-2 text-right font-semibold tabular-nums", (forma === "producao" ? porAtendimento : ch) <= 0 && "text-amber-700")}>
+                    {forma === "producao"
+                      ? porAtendimento > 0 ? `${fmtBRL(porAtendimento)} / ${unidade}` : "sem valor"
+                      : ch > 0 ? `${fmtBRL(ch)} / h` : "sem custo"}
+                  </td>
                   <td className="py-1.5 text-right">
                     {mudou(l) && (
                       <button type="button" disabled={salvar.isPending || !l.nome.trim()} onClick={() => salvar.mutate({ ...l, id_funcao: l.id_funcao || undefined })}
@@ -317,7 +375,10 @@ function Funcoes({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-gray-500">Funções &quot;sem custo&quot; (ex.: médico sem valor/hora) impedem o preço dos itens que as usam até serem preenchidas.</p>
+      <p className="text-xs text-gray-500">
+        Funções &quot;sem custo&quot; impedem o preço dos itens que as usam até serem preenchidas. Médico próprio pago por consulta: escolha
+        &quot;Por produção&quot;, o valor por atendimento e o nome (ex.: ASO); na ficha do serviço, a etapa dele conta atendimentos, não horas.
+      </p>
     </section>
   );
 }

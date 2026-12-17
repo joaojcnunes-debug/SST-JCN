@@ -272,6 +272,24 @@ export interface DadosOrcamento {
   precificacao?: PrecificacaoOrcamento;
   /** 0.3.371: o orçamento veio do cartão de um grupo das Oportunidades (a venda, ao aprovar, vai para as empresas do grupo). */
   idGrupoComercial?: string | null;
+  /** 0.3.410 (v419): hora técnica avulsa e visita extra (fora do escopo), no fim do PDF. Ausente = não oferece. */
+  foraDoEscopo?: ForaDoEscopo | null;
+}
+
+/** 0.3.410: os preços fora do escopo que o orçamento oferece (0 = não sai no PDF). */
+export interface ForaDoEscopo {
+  horaTecnica: number;
+  visitaExtra: number;
+}
+
+/** A frase do PDF (vazia quando os dois são 0). */
+export function fraseForaDoEscopo(f: ForaDoEscopo | null | undefined): string {
+  if (!f) return "";
+  const partes = [
+    (Number(f.horaTecnica) || 0) > 0 ? `hora técnica adicional ${fmtBRL(Number(f.horaTecnica))} por hora` : "",
+    (Number(f.visitaExtra) || 0) > 0 ? `visita técnica extra ${fmtBRL(Number(f.visitaExtra))} por visita, com o deslocamento` : "",
+  ].filter(Boolean);
+  return partes.length ? `Serviços fora do escopo desta proposta, quando solicitados: ${partes.join("; ")}.` : "";
 }
 
 // ── Preço sugerido (0.3.370, banco v390 — docs/precificacao/FASE2.md) ─────────────────────────────────────────────────────
@@ -330,6 +348,8 @@ export interface PrecificacaoOrcamento {
   aprovacao?: AprovacaoDesconto | null;
   /** 0.3.409 (v418): o resumo do deslocamento (no mensal, por mês dos serviços periódicos). O custo só o gestor recebe. */
   deslocamento?: DeslocamentoOrcamento | null;
+  /** 0.3.410 (v419): os preços sugeridos de hora técnica e visita extra (null = a base não tem quem faz a hora técnica). */
+  foraDoEscopo?: { funcao: string; horaTecnica: number; visitaExtra: number; horasVisitaExtra: number } | null;
 }
 
 export interface DeslocamentoOrcamento {

@@ -66,6 +66,7 @@ import {
   totalOrcamento,
   type DadosEssencial,
   type DadosOrcamento,
+  type ForaDoEscopo,
   type ItemOrcamento,
   type ModeloOrcamento,
   type OpcaoCipa,
@@ -78,7 +79,7 @@ import { cn, formatCNPJ } from "@/lib/utils";
 import { inp, rot } from "./estilos";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
-import { DadosDoCliente, PrecoDoItemLinha, QuadroPrecoSugerido } from "./PrecoSugerido";
+import { DadosDoCliente, PrecoDoItemLinha, QuadroForaDoEscopo, QuadroPrecoSugerido } from "./PrecoSugerido";
 import AssistenteIa from "./AssistenteIa";
 import { juntarObservacoes } from "@/lib/comercial/ia/prompts";
 import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
@@ -130,6 +131,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const [itens, setItens] = useState<ItemOrcamento[]>(existente?.dados.itens ?? []);
   const [pagamento, setPagamento] = useState<string>(existente?.dados.pagamento ?? "");
   const [observacoes, setObservacoes] = useState(existente?.dados.observacoes ?? "");
+  // 0.3.410 (v419): hora técnica e visita extra fora do escopo (no fim do PDF).
+  const [fora, setFora] = useState<ForaDoEscopo | null>(existente?.dados.foraDoEscopo ?? null);
   const [grupo, setGrupo] = useState(existente?.dados.grupo ?? grupoVazio());
   const [vida, setVida] = useState(existente?.dados.vida ?? vidaVazia());
   const [cipa, setCipa] = useState(existente?.dados.cipa ?? cipaVazia());
@@ -222,6 +225,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     setItens(d.itens ?? []);
     setPagamento(d.pagamento ?? "");
     setObservacoes(d.observacoes ?? "");
+    setFora(d.foraDoEscopo ?? null);
     if (d.funcionarios != null) setFuncionarios(d.funcionarios);
     toast.success(`Modelo "${mp.nome}" aplicado`);
   };
@@ -253,6 +257,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     data,
     funcionarios: modelo === "grupo" ? null : funcionarios,
     observacoes,
+    ...(fora && temPrecoSugerido(modelo) ? { foraDoEscopo: fora } : {}),
     ...(usaServicosEssencial(modelo) ? { essencial } : {}),
     ...(modelo === "grupo" ? { grupo } : {}),
     ...(modelo === "vida" ? { vida } : {}),
@@ -411,6 +416,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
               <QuadroPrecoSugerido modelo={modelo} p={precificacao} carregando={prevPreco.isFetching} gestor={gestorPrecos}
                 semaforoTela={sem.mensal ?? (modelo === "treinamentos" || modelo === "avulso" ? sem.pior : null)}
                 onUsarSugerido={usarSugerido} somenteLeitura={somenteLeitura} />
+              <QuadroForaDoEscopo valor={fora} onMudar={setFora} sugerido={precificacao?.foraDoEscopo} somenteLeitura={somenteLeitura} />
             </>
           ) : somenteLeitura ? (
             <p className="text-xs text-gray-500">Orçamento feito antes do preço sugerido: sem dados do cliente para o preço.</p>
