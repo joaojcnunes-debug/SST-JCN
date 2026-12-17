@@ -3,10 +3,12 @@
 // Comercial › Orçamentos — preço sugerido (0.3.370, banco v390 — docs/precificacao/FASE2.md): os dados do cliente que entram na
 // conta, o quadro do sugerido/piso e o semáforo do valor digitado. A conta é do banco (comercial_precificar); custo e margem
 // só chegam para o gestor de preços. O PDF não muda.
+// 0.3.409 (v418): a distância de cada unidade (nome, km e pedágio), as visitas do orçamento (quando a equipe junta serviços na
+// mesma ida) e o resumo do deslocamento no quadro (visitas, km e horas de viagem; o custo só o gestor).
 
-import { Calculator, Loader2 } from "lucide-react";
+import { Calculator, Car, Loader2, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ROTULO_COMPLEXIDADE, type Complexidade, type Direcionadores } from "@/lib/precificacao/calcular";
+import { ROTULO_COMPLEXIDADE, type Complexidade, type Direcionadores, type LocalCliente } from "@/lib/precificacao/calcular";
 import { fmtBRL, type ModeloOrcamento, type PrecificacaoOrcamento, type PrecoDoItem, type Semaforo } from "@/lib/orcamentos/modelo";
 import SeloEstimado from "./SeloEstimado";
 import { inp, rot } from "./estilos";
@@ -27,32 +29,122 @@ export function SeloSemaforo({ s, curto }: { s: Semaforo | null | undefined; cur
   );
 }
 
+/** Com a lista das unidades, "unidades" e "km por unidade" acompanham (quantas e a média), para quem lê só os dois. */
+export function comLocais(d: Direcionadores, locais: LocalCliente[]): Direcionadores {
+  if (locais.length === 0) {
+    const { locais: _fora, ...resto } = d;
+    void _fora;
+    return resto;
+  }
+  const media = locais.reduce((s, l) => s + (Number(l.km) || 0), 0) / locais.length;
+  return { ...d, locais, unidades: locais.length, km_por_unidade: Math.round(media * 10) / 10 };
+}
+
 /** Os dados do cliente para o preço. Trabalhadores só aparece no grupo (nos outros modelos é o campo do quadro do cliente). */
-export function DadosDoCliente({ d, onMudar, comTrabalhadores, somenteLeitura }: {
+export function DadosDoCliente({ d, onMudar, comTrabalhadores, somenteLeitura, comVisitas, visitasCalculadas }: {
   d: Direcionadores;
   onMudar: (d: Direcionadores) => void;
   comTrabalhadores: boolean;
   somenteLeitura: boolean;
+  /** 0.3.409: Treinamentos, Avulso e Grupo (itens) — as visitas do orçamento. */
+  comVisitas?: boolean;
+  visitasCalculadas?: number | null;
 }) {
-  const n = (campo: keyof Omit<Direcionadores, "complexidade">) => (
-    <input type="number" min={0} value={d[campo] || ""} disabled={somenteLeitura}
+  const n = (campo: "trabalhadores" | "setores" | "unidades" | "km_por_unidade", travado = false) => (
+    <input type="number" min={0} value={d[campo] || ""} disabled={somenteLeitura || travado}
       onChange={(e) => onMudar({ ...d, [campo]: e.target.value ? Math.max(0, Number(e.target.value)) : 0 })} className={cn(inp, "mt-1")} />
   );
+  const locais = d.locais ?? [];
+  const detalhado = locais.length > 0;
+  const mudarLocal = (i: number, m: Partial<LocalCliente>) => onMudar(comLocais(d, locais.map((l, j) => (j === i ? { ...l, ...m } : l))));
+  const detalhar = () => {
+    const qtd = Math.max(1, Math.round(Number(d.unidades) || 1));
+    onMudar(comLocais(d, Array.from({ length: qtd }, (_, i) => ({ nome: qtd === 1 ? "Unidade principal" : `Unidade ${i + 1}`, km: Number(d.km_por_unidade) || 0, pedagio: 0 }))));
+  };
   return (
-    <div className={cn("grid gap-3", comTrabalhadores ? "md:grid-cols-5" : "md:grid-cols-4")}>
-      {comTrabalhadores && <label className="block"><span className={rot}>Trabalhadores</span>{n("trabalhadores")}</label>}
-      <label className="block"><span className={rot}>Setores/GHE</span>{n("setores")}</label>
-      <label className="block"><span className={rot}>Unidades/obras</span>{n("unidades")}</label>
-      <label className="block"><span className={rot}>Km por unidade (ida e volta)</span>{n("km_por_unidade")}</label>
-      <label className="block">
-        <span className={rot}>Complexidade</span>
-        <select value={d.complexidade} disabled={somenteLeitura} onChange={(e) => onMudar({ ...d, complexidade: e.target.value as Complexidade })} className={cn(inp, "mt-1")}>
-          {(Object.keys(ROTULO_COMPLEXIDADE) as Complexidade[]).map((k) => <option key={k} value={k}>{ROTULO_COMPLEXIDADE[k]}</option>)}
-        </select>
-      </label>
+    <div className="space-y-3">
+      <div className={cn("grid gap-3", comTrabalhadores ? "md:grid-cols-5" : "md:grid-cols-4")}>
+        {comTrabalhadores && <label className="block"><span className={rot}>Trabalhadores</span>{n("trabalhadores")}</label>}
+        <label className="block"><span className={rot}>Setores/GHE</span>{n("setores")}</label>
+        <label className="block" title={detalhado ? "Quantas unidades há na lista abaixo" : undefined}><span className={rot}>Unidades/obras</span>{n("unidades", detalhado)}</label>
+        {detalhado ? (
+          <div className="block">
+            <span className={rot}>Km por unidade (ida e volta)</span>
+            <p className="mt-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 text-sm text-gray-600">Cada unidade com o seu km (abaixo)</p>
+          </div>
+        ) : (
+          <label className="block"><span className={rot}>Km por unidade (ida e volta)</span>{n("km_por_unidade")}</label>
+        )}
+        <label className="block">
+          <span className={rot}>Complexidade</span>
+          <select value={d.complexidade} disabled={somenteLeitura} onChange={(e) => onMudar({ ...d, complexidade: e.target.value as Complexidade })} className={cn(inp, "mt-1")}>
+            {(Object.keys(ROTULO_COMPLEXIDADE) as Complexidade[]).map((k) => <option key={k} value={k}>{ROTULO_COMPLEXIDADE[k]}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {detalhado ? (
+        <div className="space-y-1.5 rounded-lg border border-gray-200 bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700"><Car className="size-3.5 text-gray-500" /> Distância de cada unidade (ida e volta a partir da sede)</p>
+            {!somenteLeitura && (
+              <button type="button" onClick={() => onMudar(comLocais(d, []))} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline">
+                Usar o mesmo km para todas
+              </button>
+            )}
+          </div>
+          <table className="w-full text-sm">
+            <thead className="text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <tr><th className="pb-1 pr-2">Unidade/obra</th><th className="w-32 pb-1 pr-2">Km ida e volta</th><th className="w-36 pb-1 pr-2">Pedágio ida e volta (R$)</th><th className="w-8" /></tr>
+            </thead>
+            <tbody>
+              {locais.map((l, i) => (
+                <tr key={i} className="border-t border-gray-100">
+                  <td className="py-1 pr-2"><input value={l.nome} disabled={somenteLeitura} onChange={(e) => mudarLocal(i, { nome: e.target.value })} className={inp} aria-label={`Nome da unidade ${i + 1}`} placeholder="Ex.: Fábrica de Resende" /></td>
+                  <td className="py-1 pr-2"><input type="number" min={0} value={l.km || ""} disabled={somenteLeitura} onChange={(e) => mudarLocal(i, { km: Math.max(0, Number(e.target.value) || 0) })} className={inp} aria-label={`Km de ${l.nome || `unidade ${i + 1}`}`} /></td>
+                  <td className="py-1 pr-2"><input type="number" min={0} step={0.01} value={l.pedagio || ""} disabled={somenteLeitura} onChange={(e) => mudarLocal(i, { pedagio: Math.max(0, Number(e.target.value) || 0) })} className={inp} aria-label={`Pedágio de ${l.nome || `unidade ${i + 1}`}`} /></td>
+                  <td className="py-1 text-right">
+                    {!somenteLeitura && locais.length > 1 && (
+                      <button type="button" onClick={() => onMudar(comLocais(d, locais.filter((_, j) => j !== i)))} aria-label={`Tirar ${l.nome || `unidade ${i + 1}`}`} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700">
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!somenteLeitura && (
+            <button type="button" onClick={() => onMudar(comLocais(d, [...locais, { nome: `Unidade ${locais.length + 1}`, km: 0, pedagio: 0 }]))}
+              className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">
+              <Plus className="size-3.5" /> Unidade
+            </button>
+          )}
+        </div>
+      ) : (
+        !somenteLeitura && (
+          <button type="button" onClick={detalhar} className="inline-flex items-center gap-1 text-xs font-medium text-marca-primary hover:underline">
+            <Car className="size-3.5" /> Detalhar a distância e o pedágio de cada unidade
+          </button>
+        )
+      )}
+
+      {comVisitas && (
+        <label className="block max-w-md">
+          <span className={rot}>Visitas no orçamento (opcional)</span>
+          <input type="number" min={0} step={1} value={d.visitas_total || ""} disabled={somenteLeitura}
+            placeholder={visitasCalculadas ? `Calculadas: ${visitasCalculadas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}` : "As calculadas"}
+            onChange={(e) => onMudar({ ...d, visitas_total: e.target.value ? Math.max(0, Number(e.target.value)) : null })} className={cn(inp, "mt-1")} />
+          <span className="mt-0.5 block text-[11px] text-gray-500">
+            Preencha só quando a equipe fizer vários serviços na mesma ida: o deslocamento dos itens é ajustado para esse número de visitas.
+          </span>
+        </label>
+      )}
     </div>
   );
 }
+
+const fmtN = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 function Numero({ rotulo, valor, forte, cinza }: { rotulo: string; valor: string; forte?: boolean; cinza?: boolean }) {
   return (
@@ -124,6 +216,18 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
           <Numero rotulo="Piso desses itens" valor={fmtBRL(p.piso ?? 0)} />
           {gestor && <Numero rotulo="Custo · margem" valor={`${fmtBRL(p.custo ?? 0)} · ${fmtBRL(p.margem ?? 0)}`} cinza />}
         </div>
+      )}
+      {p && !p.erro && p.deslocamento && p.deslocamento.visitas > 0 && (
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-600">
+          <Car className="size-3.5 text-gray-400" />
+          Deslocamento{p.deslocamento.porMes ? " por mês" : ""}: <b className="tabular-nums">{fmtN(p.deslocamento.visitas)}</b> visita(s) ·{" "}
+          {fmtN(p.deslocamento.km)} km · {fmtN(p.deslocamento.horasViagem)} h de viagem — já dentro do sugerido
+          {p.deslocamento.preco != null ? ` (${fmtBRL(p.deslocamento.preco)})` : ""}
+          {gestor && p.deslocamento.custo != null ? <span className="text-gray-400"> · custo {fmtBRL(p.deslocamento.custo)}</span> : null}
+          {!p.deslocamento.porMes && p.deslocamento.visitasCalculadas !== p.deslocamento.visitas && (
+            <span className="text-gray-500"> · ajustado de {fmtN(p.deslocamento.visitasCalculadas)} visitas calculadas</span>
+          )}
+        </p>
       )}
       {p && !p.erro && mensal && (p.semPreco?.length ?? 0) > 0 && (
         <details className="rounded-md border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs text-amber-900">

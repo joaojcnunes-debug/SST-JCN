@@ -4,11 +4,13 @@
 // Por marca: os parâmetros (impostos, comissão, margem, desconto máximo, overhead, km, material, turma) e as funções da equipe
 // (salário, encargos, benefícios, horas produtivas ou valor/hora PJ → custo da hora). Uma versão vigente por marca; "Criar
 // versão nova" copia a vigente e guarda a anterior como estava (os orçamentos antigos continuam apontando para ela).
+// 0.3.409 (v418): o quadro "Deslocamento" — o R$/km sai do carro (litro ÷ consumo + manutenção), a velocidade média (o tempo de
+// viagem vira horas de quem vai), os extras por visita e a diária acima de X km.
 
 import { useEffect, useMemo, useState } from "react";
-import { History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { Car, History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
-import { custoHora, dePct, paraPct, type ParametrosCusto } from "@/lib/precificacao/calcular";
+import { custoHora, custoKmDoCarro, dePct, paraPct, type ParametrosCusto } from "@/lib/precificacao/calcular";
 import {
   useEhGestorPrecos,
   useExcluirFuncao,
@@ -36,10 +38,23 @@ const CAMPOS: { campo: keyof ParametrosCusto; rotulo: string; pct?: boolean; aju
   { campo: "margem_pct", rotulo: "Margem de lucro (%)", pct: true, ajuda: "Sugestão: 20% a 30% para serviço técnico." },
   { campo: "desconto_max_pct", rotulo: "Desconto máximo sem aprovação (%)", pct: true, ajuda: "Define o piso: preço × (1 − desconto)." },
   { campo: "overhead_pct", rotulo: "Despesas fixas (overhead %)", pct: true, ajuda: "Aluguel, sistemas, carro, contador… sobre o custo da hora." },
-  { campo: "custo_km", rotulo: "Custo por km rodado (R$)", ajuda: "Combustível, desgaste e manutenção." },
   { campo: "material_por_participante", rotulo: "Material por participante (R$)", ajuda: "Lista, certificado, material da dinâmica." },
   { campo: "tamanho_max_turma", rotulo: "Tamanho máximo da turma", ajuda: "Pessoas por turma nos treinamentos." },
 ];
+
+/** 0.3.409 (v418): o carro e a viagem. */
+const CAMPOS_CARRO: typeof CAMPOS = [
+  { campo: "km_preco_litro", rotulo: "Preço do litro (R$)", ajuda: "Gasolina, etanol ou diesel, o que o carro usa." },
+  { campo: "km_consumo", rotulo: "Consumo do carro (km/l)", ajuda: "Quantos km o carro faz com 1 litro. 0 = digitar o R$/km direto." },
+  { campo: "km_manutencao", rotulo: "Manutenção e desgaste (R$/km)", ajuda: "Pneus, revisão, seguro, IPVA e depreciação divididos pelos km do ano." },
+];
+const CAMPOS_VIAGEM: typeof CAMPOS = [
+  { campo: "velocidade_media_kmh", rotulo: "Velocidade média (km/h)", ajuda: "O tempo de viagem vira horas de quem vai. 0 = não cobra o tempo." },
+  { campo: "extra_por_visita", rotulo: "Extras por visita (R$)", ajuda: "Alimentação, estacionamento… em cada ida ao cliente." },
+  { campo: "diaria_acima_km", rotulo: "Diária acima de (km ida e volta)", ajuda: "Unidade mais longe que isso soma a diária em cada visita. 0 = sem diária." },
+  { campo: "valor_diaria", rotulo: "Valor da diária (R$)", ajuda: "Hospedagem + alimentação de um dia." },
+];
+const TODOS_CAMPOS = [...CAMPOS, ...CAMPOS_CARRO, ...CAMPOS_VIAGEM, { campo: "custo_km" as const, rotulo: "", ajuda: "" }];
 
 type Forma = Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto;
 
@@ -118,6 +133,7 @@ export default function BaseCustos() {
                 <p className="mt-1 text-xs text-gray-600">
                   Impostos {paraPct(v.impostos_pct)}% · comissão {paraPct(v.comissao_pct)}% · margem {paraPct(v.margem_pct)}% · desconto máx.{" "}
                   {paraPct(v.desconto_max_pct)}% · overhead {paraPct(v.overhead_pct)}% · km {fmtBRL(v.custo_km)}
+                  {Number(v.velocidade_media_kmh) > 0 ? ` · viagem a ${v.velocidade_media_kmh} km/h` : ""}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
                   {funcoes.filter((f) => f.id_versao === v.id_versao).map((f) => `${f.nome} ${fmtBRL(custoHora(f, v.overhead_pct))}/h`).join(" · ")}
@@ -142,7 +158,7 @@ function Parametros({ v }: { v: VersaoCustos }) {
   const [f, setF] = useState<Forma>(inicial);
   useEffect(() => setF({ ...v }), [v]);
   const divisor = 1 - f.impostos_pct - f.comissao_pct - f.margem_pct;
-  const mudou = CAMPOS.some((c) => Number(f[c.campo]) !== Number(v[c.campo])) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "");
+  const mudou = TODOS_CAMPOS.some((c) => Number(f[c.campo] ?? 0) !== Number(v[c.campo] ?? 0)) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "");
 
   return (
     <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -157,23 +173,41 @@ function Parametros({ v }: { v: VersaoCustos }) {
         </label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {CAMPOS.map((c) => (
-          <label key={c.campo} className="block" title={c.ajuda}>
-            <span className={rot}>{c.rotulo}</span>
-            <input type="number" min={0} step={c.pct ? 0.5 : c.campo === "tamanho_max_turma" ? 1 : 0.01}
-              value={c.pct ? paraPct(f[c.campo]) : f[c.campo]}
-              onChange={(e) => setF({ ...f, [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) })}
-              className={cn(inp, "mt-1")} />
-            <span className="mt-0.5 block text-[11px] text-gray-500">{c.ajuda}</span>
-          </label>
-        ))}
+        {CAMPOS.map((c) => <Campo key={c.campo} c={c} f={f} setF={setF} />)}
+      </div>
+      {/* 0.3.409 (v418): o deslocamento */}
+      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Car className="size-4 text-gray-500" /> Deslocamento</h3>
+          <p className="text-xs text-gray-500">
+            Cada visita ao cliente custa: km × R$/km + pedágio + extras + diária (se for longe) + o tempo de viagem de quem vai (km ÷ velocidade × custo da hora).
+            As visitas de cada serviço ficam na ficha do catálogo; a distância de cada unidade, no orçamento.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {CAMPOS_CARRO.map((c) => <Campo key={c.campo} c={c} f={f} setF={setF} />)}
+          {Number(f.km_consumo) > 0 ? (
+            <div className="block">
+              <span className={rot}>Custo por km rodado</span>
+              <p className="mt-1 rounded-md border border-marca-primary/30 bg-white px-2 py-1.5 text-sm font-semibold tabular-nums text-gray-900">
+                {fmtBRL(custoKmDoCarro(f))} / km
+              </p>
+              <span className="mt-0.5 block text-[11px] text-gray-500">Litro ÷ consumo + manutenção (calculado).</span>
+            </div>
+          ) : (
+            <Campo c={{ campo: "custo_km", rotulo: "Custo por km rodado (R$)", ajuda: "Digitado direto (preencha o consumo para o sistema calcular)." }} f={f} setF={setF} />
+          )}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {CAMPOS_VIAGEM.map((c) => <Campo key={c.campo} c={c} f={f} setF={setF} />)}
+        </div>
       </div>
       <label className="block">
         <span className={rot}>Observação</span>
         <input value={f.observacao ?? ""} onChange={(e) => setF({ ...f, observacao: e.target.value })} className={cn(inp, "mt-1")} placeholder="Ex.: reajuste 2027, alíquota confirmada pela contabilidade" />
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={!mudou || salvar.isPending || divisor <= 0.2} onClick={() => salvar.mutate(f)}
+        <button type="button" disabled={!mudou || salvar.isPending || divisor <= 0.2} onClick={() => salvar.mutate({ ...f, custo_km: custoKmDoCarro(f) })}
           className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar parâmetros
         </button>
@@ -183,6 +217,20 @@ function Parametros({ v }: { v: VersaoCustos }) {
         </span>
       </div>
     </section>
+  );
+}
+
+function Campo({ c, f, setF }: { c: (typeof CAMPOS)[number]; f: Forma; setF: (f: Forma) => void }) {
+  const valor = Number(f[c.campo] ?? 0);
+  return (
+    <label className="block" title={c.ajuda}>
+      <span className={rot}>{c.rotulo}</span>
+      <input type="number" min={0} step={c.pct ? 0.5 : c.campo === "tamanho_max_turma" ? 1 : 0.01}
+        value={c.pct ? paraPct(valor) : valor}
+        onChange={(e) => setF({ ...f, [c.campo]: c.pct ? dePct(Number(e.target.value)) : Number(e.target.value) })}
+        className={cn(inp, "mt-1")} />
+      <span className="mt-0.5 block text-[11px] text-gray-500">{c.ajuda}</span>
+    </label>
   );
 }
 

@@ -7,6 +7,10 @@
  *   0.3.371 (Fase 3): na etapa com `soma_horas_encontro`, cada turma soma também as horas do encontro (padrão 2 h; o item do
  *   orçamento pode mudar). Encontro psicossocial: turmas × (encontro + 0,5 h de registro).
  *   fator de complexidade: baixa 1,00 · média 1,15 · alta 1,30 (não entra no km)
+ *   0.3.409 (v418): o km virou "deslocamento" — visitas × ida, com o tempo de viagem de quem vai:
+ *     deslocamento = visitas por unidade × Σ ida(unidade) + (visitas fixas + visitas por turma × turmas) × média das idas
+ *     ida(u) = km × R$/km + pedágio + extras por visita + diária (km > limite) + km ÷ velocidade × custo da hora de quem vai
+ *     (sem `locais`, todas as unidades com o km por unidade; × fator_visitas quando o orçamento junta visitas)
  *   custo da hora = PJ > 0 ? PJ × (1 + overhead) : (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead)
  *
  * Função pura, sem banco. É a mesma conta de `comercial_calculo_interno` (banco v389), que a vendedora usa sem ver os custos;
@@ -37,6 +41,24 @@ export interface ParametrosCusto {
   custo_km: number;
   material_por_participante: number;
   tamanho_max_turma: number;
+  /** 0.3.409 (v418): o R$/km sai do carro quando há consumo (preço do litro ÷ km/l + manutenção por km). */
+  km_preco_litro?: number;
+  km_consumo?: number;
+  km_manutencao?: number;
+  /** Velocidade média (km/h): o tempo de viagem vira horas de quem vai. 0/ausente = não cobra o tempo. */
+  velocidade_media_kmh?: number;
+  /** Alimentação, estacionamento… por visita (R$). */
+  extra_por_visita?: number;
+  /** Acima desta distância (km ida e volta) cada visita soma a diária. 0 = sem diária. */
+  diaria_acima_km?: number;
+  valor_diaria?: number;
+}
+
+/** O R$/km: do carro (preço do litro ÷ consumo + manutenção) quando há consumo; senão o digitado. Igual ao gatilho da v418. */
+export function custoKmDoCarro(p: Pick<ParametrosCusto, "custo_km" | "km_preco_litro" | "km_consumo" | "km_manutencao">): number {
+  const consumo = num(p.km_consumo);
+  if (consumo > 0) return Math.round((num(p.km_preco_litro) / consumo + num(p.km_manutencao)) * 10000) / 10000;
+  return num(p.custo_km);
 }
 
 export interface EtapaCusto {
@@ -59,6 +81,21 @@ export interface ComposicaoCusto {
   usa_material?: boolean;
   /** Padrão true; o encontro psicossocial (fase 3) não usa. */
   aplica_complexidade?: boolean;
+  /** 0.3.409 (v418): as visitas ao cliente. Padrão: 1 por unidade (como era). */
+  visitas_fixas?: number;
+  visitas_por_unidade?: number;
+  visitas_por_turma?: number;
+  /** Quem vai (nome da função); vazio = a função da 1ª etapa. */
+  funcao_visita?: string | null;
+}
+
+/** 0.3.409 (v418): uma unidade/obra do cliente com a sua distância. */
+export interface LocalCliente {
+  nome: string;
+  /** Km ida e volta a partir da sede. */
+  km: number;
+  /** Pedágio ida e volta (R$). */
+  pedagio?: number;
 }
 
 export interface Direcionadores {
@@ -69,6 +106,12 @@ export interface Direcionadores {
   complexidade: Complexidade;
   /** 0.3.371 (v391): a duração do encontro (h) nas etapas com `soma_horas_encontro`. Sem ela, HORAS_ENCONTRO_PADRAO. */
   horas_encontro?: number;
+  /** 0.3.409 (v418): as unidades com a distância de cada uma (com a lista, `unidades` = quantas e o km por unidade não vale). */
+  locais?: LocalCliente[];
+  /** Visitas do orçamento quando a equipe junta serviços na mesma ida (vazio = as calculadas). */
+  visitas_total?: number | null;
+  /** Interno (o banco põe): visitas_total ÷ visitas calculadas. */
+  fator_visitas?: number;
 }
 
 /** A duração padrão do encontro psicossocial (h), igual à do banco (v391). */
@@ -85,7 +128,16 @@ export interface EtapaCalculada {
   custo: number;
 }
 
+export interface Deslocamento {
+  visitas: number;
+  km: number;
+  horas_viagem: number;
+  custo: number;
+}
+
 export interface ResultadoPreco {
+  /** 0.3.409: visitas, km, horas de viagem e o custo do deslocamento (já dentro do custo). */
+  deslocamento: Deslocamento;
   horas: number;
   custo: number;
   preco: number;
@@ -129,7 +181,8 @@ export function calcular(entrada: {
   const c = entrada.composicao ?? {};
   const trab = Math.max(0, num(dir.trabalhadores));
   const setores = Math.max(0, num(dir.setores));
-  const unidades = Math.max(0, num(dir.unidades));
+  const locais = Array.isArray(dir.locais) && dir.locais.length > 0 ? dir.locais : null;
+  const unidades = locais ? locais.length : Math.max(0, num(dir.unidades));
   const km = Math.max(0, num(dir.km_por_unidade));
   const fator = c.aplica_complexidade === false ? 1 : FATOR_COMPLEXIDADE[dir.complexidade] ?? FATOR_COMPLEXIDADE.media;
   const nTurmas = turmas({ trabalhadores: trab, unidades }, p.tamanho_max_turma);
@@ -151,8 +204,10 @@ export function calcular(entrada: {
     custo += h * ch;
     calculadas.push({ nome: e.nome, funcao: f.nome, horas: r3(h), custo_hora: r2(ch), custo: r2(h * ch) });
   }
+
+  const desl = deslocamento({ etapas, composicao: c, funcoes, parametros: p, locais, unidades, km, turmas: nTurmas, fatorVisitas: dir.fator_visitas });
   custo +=
-    unidades * km * num(p.custo_km) +
+    desl.custo +
     num(c.custo_direto_fixo) +
     num(c.custo_direto_por_trabalhador) * trab +
     (c.usa_material ? trab * num(p.material_por_participante) : 0);
@@ -161,6 +216,7 @@ export function calcular(entrada: {
   if (divisor <= 0.2) throw new ErroPreco("Impostos + comissão + margem passam de 80% na base de custos: o preço não fecha.");
   const preco = custo / divisor;
   return {
+    deslocamento: { ...desl, custo: r2(desl.custo) },
     horas: r3(horas),
     custo: r2(custo),
     preco: r2(preco),
@@ -169,6 +225,50 @@ export function calcular(entrada: {
     comissao: r2(preco * num(p.comissao_pct)),
     margem: r2(preco * num(p.margem_pct)),
     etapas: calculadas,
+  };
+}
+
+/** O deslocamento do item (mesma conta da v418). Lança ErroPreco se "quem vai" não existe na base. */
+export function deslocamento(x: {
+  etapas: readonly EtapaCusto[];
+  composicao: Partial<ComposicaoCusto>;
+  funcoes: readonly FuncaoCusto[];
+  parametros: ParametrosCusto;
+  locais: readonly LocalCliente[] | null;
+  unidades: number;
+  km: number;
+  turmas: number;
+  fatorVisitas?: number;
+}): Deslocamento {
+  const { composicao: c, parametros: p } = x;
+  const vel = num(p.velocidade_media_kmh);
+  const quem = (c.funcao_visita ?? "").trim() || x.etapas[0]?.funcao || "";
+  let chVis = 0;
+  if (quem && vel > 0) {
+    const f = x.funcoes.find((y) => norm(y.nome) === norm(quem));
+    if (!f) throw new ErroPreco(`Quem vai às visitas é "${quem}", que não existe na base de custos da marca.`);
+    chVis = custoHora(f, p.overhead_pct);
+  }
+  const ck = num(p.custo_km);
+  const ida = (km: number, pedagio: number) =>
+    km * ck + pedagio + num(p.extra_por_visita) +
+    (num(p.diaria_acima_km) > 0 && km > num(p.diaria_acima_km) ? num(p.valor_diaria) : 0) +
+    (vel > 0 ? (km / vel) * chVis : 0);
+  const lista = (x.locais ?? []).map((l) => ({ km: Math.max(0, num(l.km)), pedagio: Math.max(0, num(l.pedagio)) }));
+  // Sem a lista: `unidades` iguais com o km por unidade (como antes).
+  const n = x.locais ? lista.length : x.unidades;
+  if (n <= 0) return { visitas: 0, km: 0, horas_viagem: 0, custo: 0 };
+  const somaIda = x.locais ? lista.reduce((s, l) => s + ida(l.km, l.pedagio), 0) : n * ida(x.km, 0);
+  const somaKm = x.locais ? lista.reduce((s, l) => s + l.km, 0) : n * x.km;
+  const somaH = vel > 0 ? somaKm / vel : 0;
+  const vpu = c.visitas_por_unidade == null ? 1 : num(c.visitas_por_unidade);
+  const outras = num(c.visitas_fixas) + num(c.visitas_por_turma) * x.turmas;
+  const fv = x.fatorVisitas == null ? 1 : Math.max(0, num(x.fatorVisitas));
+  return {
+    visitas: r2((vpu * n + outras) * fv),
+    km: Math.round((vpu * somaKm + (outras * somaKm) / n) * fv * 10) / 10,
+    horas_viagem: r2((vpu * somaH + (outras * somaH) / n) * fv),
+    custo: (vpu * somaIda + (outras * somaIda) / n) * fv,
   };
 }
 

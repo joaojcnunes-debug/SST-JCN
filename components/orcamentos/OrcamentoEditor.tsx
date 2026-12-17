@@ -406,7 +406,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                   Vêm das Oportunidades (setores e expostos da AEP/inspeção) quando há; dá para trocar.
                 </p>
               </div>
-              <DadosDoCliente d={dir} onMudar={setDir} comTrabalhadores={modelo === "grupo"} somenteLeitura={somenteLeitura} />
+              <DadosDoCliente d={dir} onMudar={setDir} comTrabalhadores={modelo === "grupo"} somenteLeitura={somenteLeitura}
+                comVisitas={modelo === "treinamentos" || modelo === "avulso"} visitasCalculadas={precificacao?.deslocamento?.visitasCalculadas ?? null} />
               <QuadroPrecoSugerido modelo={modelo} p={precificacao} carregando={prevPreco.isFetching} gestor={gestorPrecos}
                 semaforoTela={sem.mensal ?? (modelo === "treinamentos" || modelo === "avulso" ? sem.pior : null)}
                 onUsarSugerido={usarSugerido} somenteLeitura={somenteLeitura} />
