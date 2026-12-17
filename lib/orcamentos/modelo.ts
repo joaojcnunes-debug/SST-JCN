@@ -242,6 +242,8 @@ export interface ExameTabela {
   valor: number;
   /** Incluso no plano: sai como "Isento". */
   isento: boolean;
+  /** 0.3.412 (v421): o item do catálogo (tipo exame) de onde veio; liga o exame ao preço sugerido das clínicas. */
+  idPreco?: string | null;
 }
 
 export interface SetorExames {
@@ -256,6 +258,87 @@ export interface DadosExames {
   setores: SetorExames[];
   /** O terceiro campo do quadro do cliente (ex.: "Plano Essencial"). */
   plano?: string;
+  /** 0.3.412 (v421): quem faz os exames (comercial_prestadores.id_prestador). Vazio = a mais barata de cada exame. */
+  idPrestador?: string | null;
+}
+
+// ── 0.3.412 (v421): clínicas credenciadas e atendimento próprio ──
+
+export type TipoPrestador = "credenciada" | "propria";
+export const ROTULO_TIPO_PRESTADOR: Record<TipoPrestador, string> = { credenciada: "Clínica credenciada", propria: "Atendimento próprio" };
+
+/** comercial_prestadores: quem faz os exames. */
+export interface Prestador {
+  id_prestador: string;
+  nome: string;
+  tipo: TipoPrestador;
+  cidade: string | null;
+  uf: string | null;
+  contato: string | null;
+  observacao: string | null;
+  ativo: boolean;
+}
+
+/** O preço sugerido de um exame (comercial_exames_sugeridos). */
+export interface ExameSugerido {
+  preco: number;
+  piso: number;
+  idPrestador: string;
+  prestador: string;
+  tipoPrestador: TipoPrestador;
+  /** Só o gestor de preços recebe. */
+  custo?: number;
+}
+
+export interface ExamesSugeridos {
+  idVersao: string | null;
+  estimado: boolean;
+  /** Por id_preco do catálogo. */
+  exames: Record<string, ExameSugerido>;
+  erro?: string;
+}
+
+const normNome = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** O sugerido de um exame da tabela: pelo item do catálogo ligado (idPreco) ou, nos antigos, pelo nome igual ao do catálogo. */
+export function sugeridoDoExame(
+  e: Pick<ExameTabela, "nome" | "idPreco">,
+  sugeridos: ExamesSugeridos | null | undefined,
+  catalogo: readonly { id_preco: string; nome: string; tipo: string }[],
+): ExameSugerido | null {
+  if (!sugeridos?.exames) return null;
+  if (e.idPreco && sugeridos.exames[e.idPreco]) return sugeridos.exames[e.idPreco];
+  const n = normNome(e.nome);
+  if (!n) return null;
+  const item = catalogo.find((p) => p.tipo === "exame" && normNome(p.nome) === n && sugeridos.exames[p.id_preco]);
+  return item ? sugeridos.exames[item.id_preco] : null;
+}
+
+/** "Usar os sugeridos": troca o valor de cada exame que tem sugerido (os isentos ficam como estão) e liga o idPreco. */
+export function aplicarSugeridos(
+  exames: readonly ExameTabela[],
+  sugeridos: ExamesSugeridos | null | undefined,
+  catalogo: readonly { id_preco: string; nome: string; tipo: string }[],
+): ExameTabela[] {
+  return exames.map((e) => {
+    const s = sugeridoDoExame(e, sugeridos, catalogo);
+    if (!s) return e;
+    const idPreco = e.idPreco ?? catalogo.find((p) => p.tipo === "exame" && normNome(p.nome) === normNome(e.nome))?.id_preco ?? null;
+    return { ...e, valor: e.isento ? e.valor : s.preco, idPreco };
+  });
+}
+
+/** Exames da tabela com valor abaixo do piso do sugerido (os isentos e os sem valor, que já têm aviso próprio, não contam). */
+export function examesAbaixoDoPiso(
+  exames: readonly ExameTabela[],
+  sugeridos: ExamesSugeridos | null | undefined,
+  catalogo: readonly { id_preco: string; nome: string; tipo: string }[],
+): ExameTabela[] {
+  return exames.filter((e) => {
+    if (e.isento || !(Number(e.valor) > 0)) return false;
+    const s = sugeridoDoExame(e, sugeridos, catalogo);
+    return !!s && s.piso > 0 && Number(e.valor) < s.piso - 0.005;
+  });
 }
 
 /** O conteúdo do orçamento (comercial_orcamentos.dados). */

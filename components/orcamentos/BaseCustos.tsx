@@ -163,7 +163,8 @@ function Parametros({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }
   useEffect(() => setF({ ...v }), [v]);
   const divisor = 1 - f.impostos_pct - f.comissao_pct - f.margem_pct;
   const mudou = TODOS_CAMPOS.some((c) => Number(f[c.campo] ?? 0) !== Number(v[c.campo] ?? 0)) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "")
-    || (f.hora_tecnica_funcao ?? "") !== (v.hora_tecnica_funcao ?? "");
+    || (f.hora_tecnica_funcao ?? "") !== (v.hora_tecnica_funcao ?? "")
+    || (f.margem_exames_pct ?? null) !== (v.margem_exames_pct ?? null);
   // 0.3.410: o preço da hora técnica (a visita extra depende da distância do orçamento).
   const funcaoHT = funcoes.find((x) => x.nome.trim().toLowerCase() === (f.hora_tecnica_funcao ?? "").trim().toLowerCase());
   const precoHT = precoHoraTecnica(funcaoHT, f);
@@ -182,6 +183,15 @@ function Parametros({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {CAMPOS.map((c) => <Campo key={c.campo} c={c} f={f} setF={setF} />)}
+        {/* 0.3.412 (v421): a margem dos exames (vazio = a mesma dos serviços) */}
+        <label className="block" title="Exame costuma ter margem menor que serviço técnico.">
+          <span className={rot}>Margem dos exames (%)</span>
+          <input type="number" min={0} step={0.5} placeholder={`${paraPct(f.margem_pct)} (a mesma)`}
+            value={f.margem_exames_pct == null ? "" : paraPct(f.margem_exames_pct)}
+            onChange={(e) => setF({ ...f, margem_exames_pct: e.target.value === "" ? null : dePct(Number(e.target.value)) })}
+            className={cn(inp, "mt-1")} />
+          <span className="mt-0.5 block text-[11px] text-gray-500">Vazio = a mesma margem dos serviços. Usada no preço sugerido dos exames das clínicas.</span>
+        </label>
       </div>
       {/* 0.3.409 (v418): o deslocamento */}
       <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3">

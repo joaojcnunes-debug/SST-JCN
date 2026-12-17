@@ -4,16 +4,21 @@
 // com desconto, valor por vida, inclusão do Designado CIPA e a tabela de exames (documento próprio ou anexo). As contas
 // estão em lib/orcamentos/modelo.ts (testadas); aqui só os campos e as prévias.
 
-import { Plus, Sparkles, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Plus, Sparkles, Trash2, Users, Wand2 } from "lucide-react";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useGruposEmpresas } from "@/lib/hooks/useGruposEmpresas";
+import { useExamesSugeridos, usePrestadores } from "@/lib/hooks/usePrestadores";
+import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import {
   CATEGORIAS_EXAME,
+  ROTULO_TIPO_PRESTADOR,
+  aplicarSugeridos,
   categoriaDoExame,
   centavos,
   descontoGrupo,
   distribuicaoGrupo,
+  examesAbaixoDoPiso,
   faturamentoMinimo,
   fmtBRL,
   funcionariosDoGrupo,
@@ -21,6 +26,7 @@ import {
   novaMensalidadeCipa,
   novoIdItem,
   somaIndividual,
+  sugeridoDoExame,
   valorPorColaborador,
   vidasCobradas,
   vidasInformadas,
@@ -242,10 +248,19 @@ export function CipaEditor({ c, onMudar, somenteLeitura }: { c: DadosCipa; onMud
 
 // ── Tabela de exames ──
 
-export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPlano }: {
+export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPlano, marca }: {
   t: DadosExames; onMudar: (t: DadosExames) => void; catalogo: readonly PrecoCatalogo[]; somenteLeitura: boolean; comPlano: boolean;
+  /** 0.3.412 (v421): a marca do orçamento, para o preço sugerido dos exames (Clínicas e exames). */
+  marca: MarcaOrcamento;
 }) {
   const m = (c: Partial<DadosExames>) => onMudar({ ...t, ...c });
+  // 0.3.412 (v421): quem faz os exames e o preço sugerido de cada um (pelo mais barato ou pelo prestador escolhido).
+  const { data: prestadores = [] } = usePrestadores();
+  const ativos = prestadores.filter((p) => p.ativo || p.id_prestador === t.idPrestador);
+  const { data: sugeridos } = useExamesSugeridos(marca, t.idPrestador, ativos.length > 0);
+  const temSugerido = !!sugeridos && Object.keys(sugeridos.exames).length > 0;
+  const abaixo = examesAbaixoDoPiso(t.exames, sugeridos, catalogo);
+  const precoInicial = (p: PrecoCatalogo) => sugeridos?.exames[p.id_preco]?.preco ?? p.valor;
   const nomes = new Set(t.exames.map((e) => e.nome.trim().toLowerCase()));
   const doCatalogo = catalogo.filter((p) => p.ativo && p.tipo === "exame" && !nomes.has(p.nome.trim().toLowerCase()));
   const tirarExame = (id: string) => m({ exames: t.exames.filter((e) => e.id !== id), setores: t.setores.map((s) => ({ ...s, exames: s.exames.filter((x) => x !== id) })) });
@@ -258,6 +273,16 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
           <input value={t.plano ?? ""} disabled={somenteLeitura} onChange={(x) => m({ plano: x.target.value })} placeholder="Ex.: Plano Essencial" className={cn(inp, "mt-1")} />
         </label>
       )}
+      {ativos.length > 0 && (
+        <label className="block max-w-md">
+          <span className={rot}>Quem faz os exames (preço sugerido)</span>
+          <select value={t.idPrestador ?? ""} disabled={somenteLeitura} onChange={(x) => m({ idPrestador: x.target.value || null })} className={cn(inp, "mt-1")}>
+            <option value="">O mais barato de cada exame</option>
+            {ativos.map((p) => <option key={p.id_prestador} value={p.id_prestador}>{p.nome} · {ROTULO_TIPO_PRESTADOR[p.tipo]}{p.cidade ? ` · ${p.cidade}` : ""}</option>)}
+          </select>
+        </label>
+      )}
+      {sugeridos?.erro && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">{sugeridos.erro}</p>}
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <p className={rot}>Exames e valores unitários</p>
@@ -265,8 +290,14 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
             <div className="flex flex-wrap gap-2">
               {doCatalogo.length > 0 && (
                 <button type="button" className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
-                  onClick={() => m({ exames: [...t.exames, ...doCatalogo.map((p) => ({ id: novoIdItem(), nome: p.nome, categoria: categoriaDoExame(p.nome), valor: p.valor, isento: false }))] })}>
+                  onClick={() => m({ exames: [...t.exames, ...doCatalogo.map((p) => ({ id: novoIdItem(), nome: p.nome, categoria: categoriaDoExame(p.nome), valor: precoInicial(p), isento: false, idPreco: p.id_preco }))] })}>
                   <Sparkles className="size-3.5" /> Trazer os exames do catálogo ({doCatalogo.length})
+                </button>
+              )}
+              {temSugerido && t.exames.length > 0 && (
+                <button type="button" className={btn} title="Troca o valor de cada exame pelo preço sugerido (os isentos ficam)"
+                  onClick={() => m({ exames: aplicarSugeridos(t.exames, sugeridos, catalogo) })}>
+                  <Wand2 className="size-3.5" /> Usar os sugeridos
                 </button>
               )}
               <button type="button" className={btn} onClick={() => m({ exames: [...t.exames, { id: novoIdItem(), nome: "", categoria: "Complementares", valor: 0, isento: false }] })}>
@@ -283,11 +314,13 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] text-sm">
               <thead className="text-left text-xs font-semibold text-gray-500">
-                <tr><th className="pb-1 pr-2">Exame</th><th className="w-40 pb-1 pr-2">Categoria</th><th className="w-32 pb-1 pr-2">Valor (R$)</th><th className="w-20 pb-1 pr-2">Isento</th><th className="w-8" /></tr>
+                <tr><th className="pb-1 pr-2">Exame</th><th className="w-40 pb-1 pr-2">Categoria</th><th className="w-32 pb-1 pr-2">Valor (R$)</th>{temSugerido && <th className="w-40 pb-1 pr-2">Sugerido</th>}<th className="w-20 pb-1 pr-2">Isento</th><th className="w-8" /></tr>
               </thead>
               <tbody>
                 {t.exames.map((e) => {
                   const mudar = (c: Partial<typeof e>) => m({ exames: t.exames.map((x) => (x.id === e.id ? { ...x, ...c } : x)) });
+                  const sug = temSugerido ? sugeridoDoExame(e, sugeridos, catalogo) : null;
+                  const baixo = !e.isento && Number(e.valor) > 0 && !!sug && Number(e.valor) < sug.piso - 0.005;
                   return (
                     <tr key={e.id} className="border-t border-gray-100">
                       <td className="py-1.5 pr-2"><input value={e.nome} disabled={somenteLeitura} onChange={(x) => mudar({ nome: x.target.value })} onBlur={() => { if (e.nome && e.categoria === "Complementares") mudar({ categoria: categoriaDoExame(e.nome) }); }} className={inp} placeholder="Ex.: Audiometria" /></td>
@@ -296,7 +329,17 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
                           {[...new Set([...CATEGORIAS_EXAME, e.categoria])].map((c) => <option key={c} value={c}>{c}</option>)}
                         </select>
                       </td>
-                      <td className="py-1.5 pr-2"><input type="number" min={0} step="0.01" value={e.isento ? "" : e.valor || ""} disabled={somenteLeitura || e.isento} onChange={(x) => mudar({ valor: num(x.target.value) })} className={cn(inp, !e.isento && !(e.valor > 0) && "border-amber-400 bg-amber-50")} /></td>
+                      <td className="py-1.5 pr-2"><input type="number" min={0} step="0.01" value={e.isento ? "" : e.valor || ""} disabled={somenteLeitura || e.isento} onChange={(x) => mudar({ valor: num(x.target.value) })} className={cn(inp, !e.isento && !(e.valor > 0) && "border-amber-400 bg-amber-50", baixo && "border-red-400 bg-red-50")} /></td>
+                      {temSugerido && (
+                        <td className="py-1.5 pr-2 text-xs">
+                          {sug ? (
+                            <span title={`Por ${sug.prestador}`} className={cn("block leading-tight", baixo ? "text-red-700" : "text-gray-600")}>
+                              <strong className="tabular-nums">{fmtBRL(sug.preco)}</strong> · piso {fmtBRL(sug.piso)}
+                              <span className="block truncate text-[11px] text-gray-400">{sug.prestador}</span>
+                            </span>
+                          ) : <span className="text-gray-400">—</span>}
+                        </td>
+                      )}
                       <td className="py-1.5 pr-2 text-center"><input type="checkbox" checked={e.isento} disabled={somenteLeitura} onChange={(x) => mudar({ isento: x.target.checked })} aria-label="Isento (incluso no plano)" /></td>
                       <td className="py-1.5">
                         {!somenteLeitura && <button type="button" onClick={() => tirarExame(e.id)} aria-label="Tirar o exame" className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"><Trash2 className="size-4" /></button>}
@@ -306,6 +349,12 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
                 })}
               </tbody>
             </table>
+            {abaixo.length > 0 && (
+              <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                {abaixo.length === 1 ? `${abaixo[0].nome} está abaixo do piso` : `${abaixo.length} exames estão abaixo do piso`} (preço sugerido menos o desconto máximo). Confira o valor ou use os sugeridos.
+              </p>
+            )}
           </div>
         )}
       </div>

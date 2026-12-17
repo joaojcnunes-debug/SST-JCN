@@ -477,7 +477,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
       {modelo === "exames" && (
         <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-gray-900">Tabela de exames · documento próprio (sem assinaturas)</h2>
-          <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano />
+          <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano marca={marca} />
         </section>
       )}
       {usaServicosEssencial(modelo) && (
@@ -655,7 +655,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
             <input type="checkbox" checked={anexarExames} disabled={somenteLeitura} onChange={(e) => setAnexarExames(e.target.checked)} />
             Anexar a tabela de exames complementares (valores unitários, faturados à parte)
           </label>
-          {anexarExames && <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano={false} />}
+          {anexarExames && <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano={false} marca={marca} />}
         </section>
       )}
 

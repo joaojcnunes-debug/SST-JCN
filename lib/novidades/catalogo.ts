@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-clinicas-exames",
+    data: "2026-12-17",
+    tipo: "novidade",
+    titulo: "Orçamentos: clínicas credenciadas e preço sugerido dos exames",
+    texto:
+      "Nova tela Clínicas e exames (gestor de preços): cadastre as clínicas credenciadas e o atendimento próprio e quanto custa " +
+      "cada exame em cada um; no atendimento próprio, o custo pode vir da função paga por produção da Base de custos. " +
+      "O sistema sugere o preço de cada exame pelo mais barato (custo ÷ impostos, comissão e margem dos exames) e o piso. " +
+      "Na Tabela de exames do orçamento, escolha quem faz os exames, veja o sugerido e o piso de cada um, use \"Usar os sugeridos\" " +
+      "e receba o aviso quando um valor fica abaixo do piso. A Base de custos ganha a \"Margem dos exames\" (vazia = a mesma dos serviços).",
+    onde: "Comercial › Orçamentos › Clínicas e exames, Base de custos e a Tabela de exames do orçamento",
+    impacto: "Os orçamentos e os PDFs de antes não mudam. Sem clínicas cadastradas, a Tabela de exames fica como era.",
+    versoes: ["0.3.412"],
+  },
+  {
     id: "orcamento-planos",
     data: "2026-12-17",
     tipo: "novidade",

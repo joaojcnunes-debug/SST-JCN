@@ -105,3 +105,22 @@ test("PDF com outro plano: o nome, os serviços e as exclusões dele; sem exclus
   const semExclusoes = html(base("essencial", { ...d, essencial: { ...d.essencial!, plano: { ...plano, exclusoes: [] } } }));
   assert.ok(!semExclusoes.includes("não inclui"));
 });
+
+// 0.3.412 (v421): quem faz os exames e o item do catálogo ligado não aparecem no PDF.
+test("PDF da Tabela de exames: idêntico com e sem o prestador e o idPreco dos exames", () => {
+  const tab = (comLigacao: boolean): DadosOrcamento => ({
+    data: "2026-12-17",
+    tabelaExames: {
+      plano: "Plano Essencial",
+      ...(comLigacao ? { idPrestador: "PRE-1" } : {}),
+      exames: [
+        { id: "e1", nome: "Audiometria", categoria: "Complementares", valor: 33.9, isento: false, ...(comLigacao ? { idPreco: "PRC-1" } : {}) },
+        { id: "e2", nome: "Exame clínico", categoria: "Clínico", valor: 0, isento: true },
+      ],
+      setores: [{ id: "s1", setor: "Motoristas", exames: ["e1", "e2"] }],
+    },
+  });
+  const a = html(base("exames", tab(false)));
+  assert.equal(html(base("exames", tab(true))), a);
+  assert.ok(a.includes("Audiometria"));
+});
