@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-deslocamento",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "Orçamentos: deslocamento de verdade (km, tempo de viagem e visitas)",
+    texto:
+      "O preço sugerido passa a cobrar o deslocamento pelas visitas de cada serviço, e não mais uma ida por item. " +
+      "Na Base de custos, o custo do km sai do carro (preço do litro, consumo e manutenção) e entram a velocidade média " +
+      "(o tempo de viagem vira horas de quem vai), os extras por visita e a diária para lugares longe. Na ficha do catálogo, " +
+      "cada serviço diz quantas visitas precisa (fixas, por unidade, por turma) e quem vai. No orçamento, dá para detalhar " +
+      "o km e o pedágio de cada unidade e, quando a equipe junta serviços na mesma ida, informar as visitas do orçamento.",
+    onde: "Comercial › Orçamentos › Base de custos, Catálogo de preços (Composição) e o orçamento",
+    impacto: "Os preços sugeridos mudam: a etapa \"Deslocamento\" das fichas virou o tempo de viagem automático. O PDF não muda.",
+    versoes: ["0.3.409"],
+  },
+  {
     id: "relatorio-inspecao-foto-ampliar",
     data: "2026-12-17",
     tipo: "correcao",

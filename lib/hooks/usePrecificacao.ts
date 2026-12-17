@@ -57,7 +57,9 @@ export interface PrecoCalculado {
   erro?: string;
 }
 
-const NUM_VERSAO = ["impostos_pct", "comissao_pct", "margem_pct", "desconto_max_pct", "overhead_pct", "custo_km", "material_por_participante", "tamanho_max_turma"] as const;
+const NUM_VERSAO = ["impostos_pct", "comissao_pct", "margem_pct", "desconto_max_pct", "overhead_pct", "custo_km", "material_por_participante", "tamanho_max_turma",
+  // 0.3.409 (v418): o carro e a viagem
+  "km_preco_litro", "km_consumo", "km_manutencao", "velocidade_media_kmh", "extra_por_visita", "diaria_acima_km", "valor_diaria"] as const;
 const NUM_FUNCAO = ["salario", "encargos_pct", "beneficios", "horas_produtivas_mes", "valor_hora_pj"] as const;
 const NUM_ETAPA = ["horas_fixas", "horas_por_trabalhador", "horas_por_setor", "horas_por_unidade", "horas_por_turma"] as const;
 const numeros = <T extends object>(o: T, campos: readonly string[]): T => {
@@ -203,6 +205,11 @@ export function useComposicao(idPreco: string | null) {
           custo_direto_por_trabalhador: Number(comp.custo_direto_por_trabalhador ?? 0),
           usa_material: !!comp.usa_material,
           aplica_complexidade: comp.aplica_complexidade ?? true,
+          // 0.3.409 (v418): as visitas (sem a linha da composição: 1 por unidade, como o banco)
+          visitas_fixas: Number(comp.visitas_fixas ?? 0),
+          visitas_por_unidade: Number(comp.visitas_por_unidade ?? 1),
+          visitas_por_turma: Number(comp.visitas_por_turma ?? 0),
+          funcao_visita: comp.funcao_visita ?? null,
         },
         etapas: ((e.data ?? []) as EtapaItem[]).map((x) => ({ ...numeros(x, NUM_ETAPA), soma_horas_encontro: !!x.soma_horas_encontro })),
       };
@@ -222,6 +229,10 @@ export function useSalvarComposicao() {
         custo_direto_por_trabalhador: Number(composicao.custo_direto_por_trabalhador || 0),
         usa_material: !!composicao.usa_material,
         aplica_complexidade: composicao.aplica_complexidade ?? true,
+        visitas_fixas: Number(composicao.visitas_fixas ?? 0),
+        visitas_por_unidade: Number(composicao.visitas_por_unidade ?? 1),
+        visitas_por_turma: Number(composicao.visitas_por_turma ?? 0),
+        funcao_visita: composicao.funcao_visita?.trim() || null,
         atualizado_em: new Date().toISOString(),
         atualizado_por: nome,
       });

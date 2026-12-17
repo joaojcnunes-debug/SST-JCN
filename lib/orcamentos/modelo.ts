@@ -328,6 +328,20 @@ export interface PrecificacaoOrcamento {
   margem?: number;
   /** 0.3.372 (v392): no vermelho, o desconto aprovado pelo gestor para este mesmo conteúdo (gravado pelo banco). */
   aprovacao?: AprovacaoDesconto | null;
+  /** 0.3.409 (v418): o resumo do deslocamento (no mensal, por mês dos serviços periódicos). O custo só o gestor recebe. */
+  deslocamento?: DeslocamentoOrcamento | null;
+}
+
+export interface DeslocamentoOrcamento {
+  porMes: boolean;
+  visitas: number;
+  /** Antes do ajuste das "visitas no orçamento". */
+  visitasCalculadas: number;
+  km: number;
+  horasViagem: number;
+  /** O que o deslocamento soma ao sugerido. */
+  preco?: number;
+  custo?: number;
 }
 
 export interface AprovacaoDesconto {

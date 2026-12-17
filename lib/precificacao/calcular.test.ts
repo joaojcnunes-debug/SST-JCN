@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
+import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, custoKmDoCarro, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
 
 // A base estimada do seed (v389) e da planilha Calculadora-Precificacao-SST.xlsx.
 const parametros: ParametrosCusto = {
@@ -108,4 +108,51 @@ test("encontro: a duração muda as horas de cada turma; mais trabalhadores, mai
   assert.equal(grande.horas, 4 + 7 * 2.5 + 4); // 7 turmas
   // etapa sem a marca não soma o encontro
   assert.equal(calcular({ etapas: [{ ...encontro[1], soma_horas_encontro: false }], funcoes, parametros, dir: { ...genesis, km_por_unidade: 0 } }).horas, 2 * 1.15);
+});
+
+// ── 0.3.409 (v418): deslocamento ─────────────────────────────────────────────────────────────────────────────────────────
+const comViagem: ParametrosCusto = { ...parametros, velocidade_media_kmh: 60 };
+
+test("custo do km sai do carro quando há consumo", () => {
+  assert.equal(custoKmDoCarro({ custo_km: 1.2, km_preco_litro: 6.3, km_consumo: 10, km_manutencao: 0.35 }), 0.98);
+  assert.equal(custoKmDoCarro({ custo_km: 1.2, km_preco_litro: 6.3, km_consumo: 0, km_manutencao: 0.35 }), 1.2);
+});
+
+test("sem velocidade e sem lista de unidades: igual a antes (unidades × km × R$/km)", () => {
+  const r = calcular({ etapas: [], funcoes, parametros, dir: genesis });
+  assert.equal(r.custo, 144);
+  assert.deepEqual(r.deslocamento, { visitas: 4, km: 120, horas_viagem: 0, custo: 144 });
+});
+
+test("tempo de viagem: km ÷ velocidade × custo da hora de quem vai (1ª etapa ou a escolhida)", () => {
+  const etapas = [e("Visita", "Técnico(a) SST", 1, 0, 0, 0)];
+  const dir = { trabalhadores: 10, setores: 1, unidades: 1, km_por_unidade: 60, complexidade: "baixa" as const };
+  const r = calcular({ etapas, funcoes, parametros: comViagem, dir });
+  // trabalho 1 h × 72 + km 60 × 1,20 + 1 h de viagem × 72
+  assert.equal(r.custo, 216);
+  assert.equal(r.deslocamento.horas_viagem, 1);
+  const eng = calcular({ etapas, composicao: { funcao_visita: "Engenheiro(a) SST" }, funcoes, parametros: comViagem, dir });
+  assert.equal(eng.custo, 72 + 72 + 171);
+  assert.throws(() => calcular({ etapas, composicao: { funcao_visita: "Motorista" }, funcoes, parametros: comViagem, dir }), ErroPreco);
+});
+
+test("cada unidade com o seu km, pedágio, extras e diária acima do limite", () => {
+  const p: ParametrosCusto = { ...parametros, extra_por_visita: 40, diaria_acima_km: 300, valor_diaria: 250 };
+  const dir = { trabalhadores: 0, setores: 0, unidades: 99, km_por_unidade: 999, complexidade: "media" as const,
+    locais: [{ nome: "Matriz", km: 30 }, { nome: "Filial", km: 400, pedagio: 50 }] };
+  const r = calcular({ etapas: [], funcoes, parametros: p, dir });
+  // matriz 30 × 1,2 + 40 = 76 · filial 400 × 1,2 + 50 + 40 + 250 = 820
+  assert.equal(r.custo, 896);
+  assert.deepEqual(r.deslocamento, { visitas: 2, km: 430, horas_viagem: 0, custo: 896 });
+});
+
+test("visitas fixas e por turma usam a média das idas; o fator do orçamento ajusta tudo", () => {
+  const dir = { trabalhadores: 60, setores: 0, unidades: 1, km_por_unidade: 0, complexidade: "media" as const,
+    locais: [{ nome: "A", km: 10 }, { nome: "B", km: 30 }] };
+  const composicao = { visitas_por_unidade: 0, visitas_fixas: 1, visitas_por_turma: 1 };
+  // turmas = máx(2 unidades, 60 ÷ 30) = 2 → 3 visitas × média (12 + 36) ÷ 2 = 72
+  const r = calcular({ etapas: [], composicao, funcoes, parametros, dir });
+  assert.deepEqual(r.deslocamento, { visitas: 3, km: 60, horas_viagem: 0, custo: 72 });
+  const junto = calcular({ etapas: [], composicao, funcoes, parametros, dir: { ...dir, fator_visitas: 0.5 } });
+  assert.deepEqual(junto.deslocamento, { visitas: 1.5, km: 30, horas_viagem: 0, custo: 36 });
 });

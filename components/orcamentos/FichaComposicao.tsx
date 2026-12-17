@@ -4,10 +4,11 @@
 // Gestor de preços: edita as etapas (quem executa e as horas fixas, por trabalhador, por setor e por unidade) e os custos
 // diretos, e vê ao vivo horas, custo, impostos, comissão, margem, preço e piso (lib/precificacao/calcular.ts com a base vigente).
 // Vendedora: só o preço e o piso, calculados pelo banco (comercial_calcular_preco), para o cliente de referência ou outro.
+// 0.3.409 (v418): o quadro "Visitas ao cliente" (fixas, por unidade, por turma e quem vai) e o deslocamento no resultado.
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Car, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils";
 
 const inp = "w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm tabular-nums focus:border-marca-primary focus:outline-none";
 const rot = "text-xs font-semibold text-gray-600";
+const fmtNum = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const fmtH = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`;
 
 export default function FichaComposicao({ item, marca, gestor, onClose }: { item: PrecoCatalogo; marca: MarcaOrcamento; gestor: boolean; onClose: () => void }) {
@@ -117,7 +119,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
   const funcoes = useMemo(() => todasFuncoes.filter((f) => f.id_versao === versao?.id_versao), [todasFuncoes, versao]);
 
   const [etapas, setEtapas] = useState<EtapaItem[]>([]);
-  const [comp, setComp] = useState<ComposicaoCusto>({ custo_direto_fixo: 0, custo_direto_por_trabalhador: 0, usa_material: false, aplica_complexidade: true });
+  const [comp, setComp] = useState<ComposicaoCusto>({ custo_direto_fixo: 0, custo_direto_por_trabalhador: 0, usa_material: false, aplica_complexidade: true, visitas_fixas: 0, visitas_por_unidade: 1, visitas_por_turma: 0, funcao_visita: null });
   useEffect(() => {
     if (!ficha) return;
     setEtapas(ficha.etapas);
@@ -138,6 +140,9 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
   const mover = (i: number, d: -1 | 1) => setEtapas((ls) => { const n = [...ls]; const j = i + d; if (j < 0 || j >= n.length) return ls; [n[i], n[j]] = [n[j], n[i]]; return n; });
   const mudou = JSON.stringify({ etapas, comp }) !== JSON.stringify({ etapas: ficha.etapas, comp: ficha.composicao });
   const calc = typeof resultado === "object" && resultado ? resultado : null;
+  const quemPadrao = etapas[0]?.funcao || "";
+  // A etapa "Deslocamento" antiga cobraria a viagem duas vezes (agora o tempo de viagem é automático).
+  const etapaViagem = etapas.find((e) => /^(deslocamento|viagem|tempo de viagem)$/i.test(e.nome.trim()));
 
   return (
     <div className="space-y-3">
@@ -206,6 +211,41 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
         <Plus className="size-3.5" /> Etapa
       </button>
 
+      {etapaViagem && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          A etapa &quot;{etapaViagem.nome}&quot; cobra a viagem em horas, mas o tempo de viagem agora é calculado sozinho pelas visitas abaixo
+          (km ÷ velocidade). Tire a etapa para não cobrar duas vezes.
+        </p>
+      )}
+
+      {/* 0.3.409 (v418): as visitas ao cliente */}
+      <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Car className="size-4 text-gray-500" /> Visitas ao cliente</h3>
+          <p className="text-xs text-gray-500">
+            Quantas idas o serviço precisa. Cada visita soma o deslocamento da base de custos (km, pedágio, extras, diária e o tempo de viagem de quem vai).
+            Ex.: laudo = 1 por unidade; treinamento = 1 por turma; entrega do relatório = 1 fixa.
+          </p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-4">
+          {([["visitas_por_unidade", "Por unidade/obra"], ["visitas_por_turma", "Por turma"], ["visitas_fixas", "Fixas"]] as const).map(([k, r]) => (
+            <label key={k} className="block">
+              <span className={rot}>{r}</span>
+              <input type="number" min={0} step={0.5} value={comp[k] ?? (k === "visitas_por_unidade" ? 1 : 0)}
+                onChange={(e) => setComp({ ...comp, [k]: Number(e.target.value) })} className={cn(inp, "mt-1")} aria-label={`Visitas ${r.toLowerCase()}`} />
+            </label>
+          ))}
+          <label className="block">
+            <span className={rot}>Quem vai</span>
+            <select value={comp.funcao_visita ?? ""} onChange={(e) => setComp({ ...comp, funcao_visita: e.target.value || null })} className={cn(inp, "mt-1")} aria-label="Quem vai às visitas">
+              <option value="">{quemPadrao ? `Quem faz a 1ª etapa (${quemPadrao})` : "Quem faz a 1ª etapa"}</option>
+              {funcoes.map((f) => <option key={f.id_funcao} value={f.nome}>{f.nome}</option>)}
+              {comp.funcao_visita && !funcoes.some((f) => f.nome === comp.funcao_visita) && <option value={comp.funcao_visita}>{comp.funcao_visita} (não está na base)</option>}
+            </select>
+          </label>
+        </div>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className={rot}>Custo direto fixo (R$)</span>
@@ -242,6 +282,10 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
           <Numero rotulo="Comissão" valor={fmtBRL(calc.comissao)} />
           <Numero rotulo="Margem (lucro)" valor={fmtBRL(calc.margem)} />
           <Numero rotulo="Custo da hora média" valor={calc.horas ? fmtBRL((calc.etapas.reduce((s, x) => s + x.custo, 0)) / calc.horas) : "—"} />
+          <div className="col-span-2 sm:col-span-4">
+            <Numero rotulo="Deslocamento (dentro do custo)"
+              valor={`${fmtBRL(calc.deslocamento.custo)} · ${fmtNum(calc.deslocamento.visitas)} visita(s) · ${fmtNum(calc.deslocamento.km)} km · ${fmtH(calc.deslocamento.horas_viagem)} de viagem`} />
+          </div>
         </div>
       ) : null}
 
