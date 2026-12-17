@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-planos",
+    data: "2026-12-17",
+    tipo: "novidade",
+    titulo: "Orçamentos: cadastro de planos",
+    texto:
+      "Nova tela Planos no menu de Orçamentos: crie os planos que a empresa vende (nome, serviços inclusos com a descrição do PDF, " +
+      "o que não está incluso, limite de funcionários e excedente). O Plano Essencial já vem cadastrado, igual ao de sempre. " +
+      "No orçamento, o campo Modelo lista os planos; no Grupo de empresas e no Valor por vida, o plano se escolhe no quadro dos serviços. " +
+      "O preço sugerido soma cada serviço pelo item do Catálogo de preços ligado a ele (\"Serviço do plano\"). O orçamento guarda uma " +
+      "cópia do plano: mudar o cadastro depois não mexe nos orçamentos já feitos.",
+    onde: "Comercial › Orçamentos › Planos, o orçamento e o Catálogo de preços",
+    impacto: "Os orçamentos e os PDFs de antes não mudam. A Tabela por porte segue o plano padrão.",
+    versoes: ["0.3.411"],
+  },
+  {
     id: "orcamento-mao-de-obra",
     data: "2026-12-17",
     tipo: "melhoria",

@@ -184,6 +184,16 @@ export interface DadosEssencial {
   servicosRemovidos: string[];
   /** Serviços a mais (ex.: visita técnica mensal). */
   servicosExtras: { titulo: string; descricao: string }[];
+  /** 0.3.411 (v420): a cópia do plano cadastrado (Comercial › Planos). Ausente = o Plano Essencial fixo (orçamentos antigos). */
+  plano?: PlanoDoOrcamento;
+}
+
+/** 0.3.411 (v420): o plano como fica no orçamento (cópia: mudar o cadastro depois não mexe no orçamento já feito). */
+export interface PlanoDoOrcamento {
+  id: string | null;
+  nome: string;
+  servicos: ServicoPadrao[];
+  exclusoes: ServicoPadrao[];
 }
 
 /** Uma empresa do orçamento de grupo. */
@@ -567,7 +577,7 @@ export const examesVazios = (): DadosExames => ({ exames: [], setores: [], plano
 /** Os serviços que saem no Plano Essencial: os padrão (menos os removidos; o CIPA conforme a opção) e os extras. */
 export function servicosDoEssencial(e: DadosEssencial): ServicoPadrao[] {
   const out: ServicoPadrao[] = [];
-  for (const s of SERVICOS_ESSENCIAL) {
+  for (const s of servicosBaseDoPlano(e)) {
     if (e.servicosRemovidos.includes(s.titulo)) continue;
     if (s.titulo === TITULO_CIPA) {
       if (e.cipa === "sem") continue;
@@ -577,6 +587,102 @@ export function servicosDoEssencial(e: DadosEssencial): ServicoPadrao[] {
     out.push(s);
   }
   for (const x of e.servicosExtras) if (x.titulo.trim()) out.push({ titulo: x.titulo.trim(), descricao: x.descricao.trim() });
+  return out;
+}
+
+// ── Planos cadastrados (0.3.411, banco v420) ──
+
+export const NOME_PLANO_PADRAO = "Plano Essencial";
+
+/** Um plano do cadastro (comercial_planos_orcamento). */
+export interface PlanoCadastrado {
+  id_plano: string;
+  nome: string;
+  descricao: string | null;
+  servicos: ServicoPadrao[];
+  exclusoes: ServicoPadrao[];
+  limite_funcionarios: number | null;
+  valor_excedente: number;
+  padrao: boolean;
+  ativo: boolean;
+  ordem: number;
+  atualizado_em?: string;
+  atualizado_por?: string | null;
+}
+
+/** Os serviços do plano antes de tirar os removidos: os da cópia do plano ou, sem ela, os 20 fixos. */
+export const servicosBaseDoPlano = (e: Pick<DadosEssencial, "plano"> | undefined): ServicoPadrao[] => e?.plano?.servicos ?? SERVICOS_ESSENCIAL;
+/** As exclusões da página de investimento. */
+export const exclusoesDoPlano = (e: Pick<DadosEssencial, "plano"> | undefined): ServicoPadrao[] => e?.plano?.exclusoes ?? EXCLUSOES_ESSENCIAL;
+/** O nome que sai no PDF ("Plano Essencial" nos orçamentos antigos). */
+export const nomeDoPlano = (e: Pick<DadosEssencial, "plano"> | undefined): string => e?.plano?.nome?.trim() || NOME_PLANO_PADRAO;
+/** O rótulo do tipo do orçamento: no plano mensal, o nome do plano (ex.: "Plano Essencial"). */
+export const rotuloDoModelo = (modelo: ModeloOrcamento, dados?: Pick<DadosOrcamento, "essencial"> | null): string =>
+  modelo === "essencial" ? nomeDoPlano(dados?.essencial) : ROTULO_MODELO[modelo];
+/** O plano tem o Designado CIPA (a opção do CIPA só aparece quando tem). */
+export const planoTemCipa = (e: Pick<DadosEssencial, "plano"> | undefined) => servicosBaseDoPlano(e).some((s) => s.titulo === TITULO_CIPA);
+
+/** "a", "a e b", "a, b e c". */
+const juntarE = (l: string[]) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
+const minuscula = (t: string) => t.charAt(0).toLocaleLowerCase("pt-BR") + t.slice(1);
+
+/**
+ * A frase do aviso das exclusões, feita dos títulos (com as 3 do Essencial, a mesma frase de antes):
+ * "O valor mensal não inclui exames complementares, avaliações ambientais e intervenções psicossociais." No grupo,
+ * "O valor mensal do grupo não inclui … de cada empresa." Sem exclusões, vazia.
+ */
+export function fraseExclusoes(exclusoes: readonly ServicoPadrao[], grupo = false): string {
+  const t = exclusoes.map((x) => x.titulo.trim()).filter(Boolean).map(minuscula);
+  if (!t.length) return "";
+  return `O valor mensal${grupo ? " do grupo" : ""} não inclui ${juntarE(t)}${grupo ? " de cada empresa" : ""}.`;
+}
+
+/** A cópia que vai para o orçamento. */
+export const planoParaOrcamento = (p: PlanoCadastrado): PlanoDoOrcamento => ({
+  id: p.id_plano,
+  nome: p.nome.trim(),
+  servicos: limparLista(p.servicos),
+  exclusoes: limparLista(p.exclusoes),
+});
+
+/** Escolher o plano no orçamento: traz os serviços (todos marcados), as exclusões, o limite e o excedente do cadastro. */
+export function aplicarPlano(e: DadosEssencial, p: PlanoCadastrado): DadosEssencial {
+  return {
+    ...e,
+    plano: planoParaOrcamento(p),
+    servicosRemovidos: [],
+    limiteFuncionarios: p.limite_funcionarios ?? null,
+    valorExcedente: Number(p.valor_excedente) || 0,
+  };
+}
+
+/** Tira linhas sem título e os espaços das pontas. */
+export const limparLista = (l: readonly ServicoPadrao[] | null | undefined): ServicoPadrao[] =>
+  (l ?? []).map((x) => ({ titulo: (x.titulo ?? "").trim(), descricao: (x.descricao ?? "").trim() })).filter((x) => x.titulo);
+
+/** O que impede de gravar o plano (vazio = pode). */
+export function errosDoPlano(p: Pick<PlanoCadastrado, "nome" | "servicos" | "exclusoes" | "limite_funcionarios" | "valor_excedente">, outros: readonly Pick<PlanoCadastrado, "nome">[] = []): string[] {
+  const erros: string[] = [];
+  if (!p.nome.trim()) erros.push("Dê um nome ao plano.");
+  else if (outros.some((o) => norm(o.nome) === norm(p.nome))) erros.push("Já existe um plano com esse nome.");
+  const servicos = limparLista(p.servicos);
+  if (!servicos.length) erros.push("O plano precisa de ao menos um serviço.");
+  const vistos = new Set<string>();
+  for (const s of servicos) {
+    const k = norm(s.titulo);
+    if (vistos.has(k)) erros.push(`O serviço "${s.titulo}" está repetido.`);
+    vistos.add(k);
+  }
+  if (p.limite_funcionarios != null && !(p.limite_funcionarios > 0)) erros.push("O limite de funcionários precisa ser maior que zero (ou vazio, sem limite).");
+  if (!(Number(p.valor_excedente) >= 0)) erros.push("O valor do excedente não pode ser negativo.");
+  return erros;
+}
+
+/** Os títulos de serviço de todos os planos (para ligar um item do Catálogo de preços a um serviço do plano). */
+export function servicosDosPlanos(planos: readonly Pick<PlanoCadastrado, "servicos">[]): string[] {
+  const out: string[] = [];
+  for (const p of planos) for (const s of limparLista(p.servicos)) if (!out.includes(s.titulo)) out.push(s.titulo);
+  for (const s of SERVICOS_ESSENCIAL) if (!out.includes(s.titulo)) out.push(s.titulo);
   return out;
 }
 

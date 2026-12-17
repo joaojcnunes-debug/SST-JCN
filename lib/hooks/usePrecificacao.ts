@@ -288,7 +288,10 @@ export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrca
     marca,
     modelo,
     dir: dados.direcionadores ?? null,
-    e: dados.essencial ? { r: dados.essencial.servicosRemovidos, x: dados.essencial.servicosExtras.map((s) => s.titulo), c: dados.essencial.cipa } : null,
+    // 0.3.411 (v420): os serviços do plano escolhido também mudam a conta.
+    e: dados.essencial
+      ? { r: dados.essencial.servicosRemovidos, x: dados.essencial.servicosExtras.map((s) => s.titulo), c: dados.essencial.cipa, p: dados.essencial.plano?.servicos.map((s) => s.titulo) ?? null }
+      : null,
     // 0.3.371: a duração do encontro de cada tema muda o preço do item.
     i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null]),
   });
@@ -332,13 +335,18 @@ export function useTabelaPorte(marca: MarcaOrcamento) {
     queryKey: ["comercial-tabela-porte", marca],
     queryFn: async () => {
       const { FAIXAS_PORTE, dadosDaFaixa } = await import("@/lib/orcamentos/porte");
-      return Promise.all(
+      const { planoParaOrcamento } = await import("@/lib/orcamentos/modelo");
+      // 0.3.411 (v420): o plano padrão do cadastro (sem ele, o Plano Essencial fixo).
+      const pp = await sb().from("comercial_planos_orcamento").select("*").eq("padrao", true).maybeSingle();
+      const plano = pp.data ? planoParaOrcamento(pp.data) : null;
+      const resultados = await Promise.all(
         FAIXAS_PORTE.map(async (f) => {
-          const { data, error } = await sb().rpc("comercial_precificar", { p_marca: marca, p_modelo: "essencial", p_dados: dadosDaFaixa(f) });
+          const { data, error } = await sb().rpc("comercial_precificar", { p_marca: marca, p_modelo: "essencial", p_dados: dadosDaFaixa(f, plano) });
           if (error) throw error;
           return (data ?? null) as PrecificacaoOrcamento | null;
         }),
       );
+      return { plano, resultados };
     },
   });
 }

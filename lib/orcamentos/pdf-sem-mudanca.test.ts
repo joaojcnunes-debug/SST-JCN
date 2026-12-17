@@ -72,3 +72,36 @@ test("PDF de Treinamentos só de temas: 'um tema por mês' e Qtd. (não 'por par
   assert.ok(misto.includes("valores por participante"));
   assert.ok(misto.includes(">Part.<"));
 });
+
+// 0.3.411 (banco v420): com a cópia do Plano Essencial do cadastro (a semente), o PDF sai igual ao de antes; com outro plano,
+// o nome, os serviços e as exclusões dele.
+import { EXCLUSOES_ESSENCIAL, SERVICOS_ESSENCIAL, vidaVazia } from "@/lib/orcamentos/modelo";
+
+const copiaEssencial = { id: "PLA-1", nome: "Plano Essencial", servicos: SERVICOS_ESSENCIAL, exclusoes: EXCLUSOES_ESSENCIAL };
+
+test("PDF com a cópia do Plano Essencial: idêntico ao de antes (mensal, grupo e valor por vida)", () => {
+  const ess: DadosOrcamento = { data: "2026-12-04", funcionarios: 120, essencial: { ...essencialVazio(), valorMensal: 1400, limiteFuncionarios: 50 } };
+  const comPlano = (d: DadosOrcamento): DadosOrcamento => ({ ...d, essencial: { ...d.essencial!, plano: copiaEssencial } });
+  assert.equal(html(base("essencial", comPlano(ess))), html(base("essencial", ess)));
+  assert.equal(html(base("grupo", comPlano(grupo()))), html(base("grupo", grupo())));
+  const vida: DadosOrcamento = { data: "2026-12-04", funcionarios: 40, essencial: essencialVazio(), vida: { ...vidaVazia(), valorPorVida: 30 } };
+  assert.equal(html(base("vida", comPlano(vida))), html(base("vida", vida)));
+  assert.ok(html(base("essencial", ess)).includes("O valor mensal não inclui exames complementares, avaliações ambientais e intervenções psicossociais."));
+  assert.ok(html(base("grupo", grupo())).includes("O valor mensal do grupo não inclui exames complementares, avaliações ambientais e intervenções psicossociais de cada empresa."));
+});
+
+test("PDF com outro plano: o nome, os serviços e as exclusões dele; sem exclusões, sem o aviso", () => {
+  const plano = { id: "PLA-2", nome: "Plano Completo", servicos: [{ titulo: "PGR", descricao: "Programa" }, { titulo: "Visita técnica mensal", descricao: "Uma por mês" }], exclusoes: [{ titulo: "Exames complementares", descricao: "À parte." }] };
+  const d: DadosOrcamento = { data: "2026-12-04", funcionarios: 20, essencial: { ...essencialVazio(), valorMensal: 900, plano } };
+  const h = html(base("essencial", d));
+  assert.ok(h.includes("Plano Completo"));
+  assert.ok(h.includes("PLANO COMPLETO · MENSAL"));
+  assert.ok(h.includes("Visita técnica mensal"));
+  assert.ok(!h.includes("Plano Essencial"));
+  assert.ok(!h.includes("LTCAT"));
+  assert.ok(!h.includes("Designado CIPA"));
+  assert.ok(h.includes("O valor mensal não inclui exames complementares."));
+  assert.ok(!h.includes("Avaliações ambientais"));
+  const semExclusoes = html(base("essencial", { ...d, essencial: { ...d.essencial!, plano: { ...plano, exclusoes: [] } } }));
+  assert.ok(!semExclusoes.includes("não inclui"));
+});

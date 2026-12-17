@@ -11,6 +11,8 @@
 // item por intervenção, com o preço do encontro psicossocial); do cartão do grupo, já com as empresas e os dados do cliente; o quadro
 // dos meses mostra os meses do plano sem tema e os temas indicados que ficaram de fora.
 // 0.3.373 (Fase 5, banco v393): o quadro Assistente IA (AssistenteIa.tsx) abaixo das Observações, no orçamento já salvo.
+// 0.3.411 (banco v420): os planos vêm do cadastro (Comercial › Planos). O campo Modelo lista os planos (contrato mensal); no
+// Grupo e no Valor por vida, o plano se escolhe no quadro dos serviços. O orçamento guarda a cópia do plano (dados.essencial.plano).
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +23,7 @@ import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useComercial } from "@/lib/hooks/useComercial";
 import { useCatalogoPrecos, useModelosProntos, useSalvarModeloPronto, useSalvarOrcamento } from "@/lib/hooks/useOrcamentos";
+import { usePlanos } from "@/lib/hooks/usePlanos";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import {
   A_VENDER,
@@ -36,8 +39,14 @@ import {
   temasDeFora,
   totalItens,
   type OrganizarItens,
-  SERVICOS_ESSENCIAL,
   TITULO_CIPA,
+  aplicarPlano,
+  exclusoesDoPlano,
+  nomeDoPlano,
+  planoParaOrcamento,
+  planoTemCipa,
+  servicosBaseDoPlano,
+  type PlanoCadastrado,
   abreFaixa,
   aceitaAnexoExames,
   CAMPOS_CONDICAO,
@@ -116,6 +125,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const { data: catalogo = [], isLoading: carregandoCatalogo } = useCatalogoPrecos();
   const salvar = useSalvarOrcamento();
   const { data: modelosProntos = [] } = useModelosProntos();
+  const { data: planos = [] } = usePlanos();
+  const planoPadrao = planos.find((p) => p.padrao) ?? null;
   const salvarModelo = useSalvarModeloPronto();
   const [salvarComo, setSalvarComo] = useState<{ nome: string; descricao: string } | null>(null);
 
@@ -216,7 +227,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     setModelo(mp.modelo);
     if (cidade === MARCAS[marca].cidadePadrao) setCidade(MARCAS[mp.marca].cidadePadrao);
     setMarca(mp.marca);
-    setEssencial(d.essencial ?? essencialVazio());
+    // 0.3.411: modelo pronto de antes dos planos (sem a cópia do plano) ganha a do plano padrão, com os valores do modelo.
+    const ess = d.essencial ?? essencialVazio();
+    setEssencial(ess.plano || !planoPadrao ? ess : { ...ess, plano: planoParaOrcamento(planoPadrao) });
     setGrupo(d.grupo ?? grupoVazio());
     setVida(d.vida ?? vidaVazia());
     setCipa(d.cipa ?? cipaVazia());
@@ -239,6 +252,15 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     aplicarModelo(modeloInicialPronto);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modeloInicialPronto]);
+
+  // 0.3.411: orçamento novo começa com o plano padrão do cadastro (limite e excedente dele); vindo de um modelo pronto sem
+  // plano, só ganha a cópia do padrão. Orçamento já gravado fica como está (sem cópia = o Plano Essencial de antes).
+  const [planoIniciado, setPlanoIniciado] = useState(!!existente);
+  if (!planoIniciado && planoPadrao && aplicouInicial) {
+    setPlanoIniciado(true);
+    if (!essencial.plano) setEssencial(modeloInicial ? { ...essencial, plano: planoParaOrcamento(planoPadrao) } : aplicarPlano(essencial, planoPadrao));
+  }
+  const escolherPlano = (p: PlanoCadastrado) => setEssencial(aplicarPlano(essencial, p));
 
   const trocarModelo = (m: ModeloOrcamento) => {
     setModelo(m);
@@ -329,6 +351,11 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     if (!existente) router.replace(`/comercial-orcamentos/${encodeURIComponent(id)}`);
   };
 
+  // 0.3.411: no campo Modelo, o plano mensal aparece pelo plano escolhido (o da cópia, se ainda estiver no cadastro).
+  const planosAtivos = planos.filter((p) => p.ativo || p.id_plano === essencial.plano?.id);
+  const planoNaLista = !!essencial.plano?.id && planosAtivos.some((p) => p.id_plano === essencial.plano?.id);
+  const valorModelo = modelo === "essencial" && planoNaLista ? `plano:${essencial.plano!.id}` : modelo;
+
   const mudarItem = (id: string, campos: Partial<ItemOrcamento>) => setItens((l) => l.map((i) => (i.id === id ? { ...i, ...campos } : i)));
   const doCatalogo = catalogo.filter((p) => p.ativo && (modelo !== "treinamentos" || p.tipo === "treinamento"));
 
@@ -360,12 +387,22 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
         </label>
         <label className="block">
           <span className={rot}>Modelo</span>
-          <select value={modelo} disabled={somenteLeitura} className={cn(inp, "mt-1")} onChange={(e) => {
+          <select value={valorModelo} disabled={somenteLeitura} className={cn(inp, "mt-1")} onChange={(e) => {
             const v = e.target.value;
             if (v.startsWith("pronto:")) { const mp = modelosProntos.find((x) => x.id_modelo === v.slice(7)); if (mp) aplicarModelo(mp); return; }
+            // 0.3.411: um plano do cadastro = contrato mensal com os serviços dele.
+            if (v.startsWith("plano:")) { const p = planos.find((x) => x.id_plano === v.slice(6)); if (p) { escolherPlano(p); trocarModelo("essencial"); } return; }
             trocarModelo(v as ModeloOrcamento);
           }}>
-            {(Object.keys(ROTULO_MODELO) as ModeloOrcamento[]).map((m) => <option key={m} value={m}>{ROTULO_MODELO[m]}</option>)}
+            {planosAtivos.length > 0 ? (
+              <optgroup label="Planos (contrato mensal)">
+                {!planoNaLista && <option value="essencial">{nomeDoPlano(essencial)}</option>}
+                {planosAtivos.map((p) => <option key={p.id_plano} value={`plano:${p.id_plano}`}>{p.nome}</option>)}
+              </optgroup>
+            ) : (
+              <option value="essencial">{nomeDoPlano(essencial)}</option>
+            )}
+            {(Object.keys(ROTULO_MODELO) as ModeloOrcamento[]).filter((m) => m !== "essencial").map((m) => <option key={m} value={m}>{ROTULO_MODELO[m]}</option>)}
             {modelosProntos.some((x) => x.ativo) && (
               <optgroup label="Modelos prontos (Catálogo de modelos)">
                 {modelosProntos.filter((x) => x.ativo).map((x) => <option key={x.id_modelo} value={`pronto:${x.id_modelo}`}>{x.nome} · {ROTULO_MODELO[x.modelo]}</option>)}
@@ -444,7 +481,8 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
         </section>
       )}
       {usaServicosEssencial(modelo) && (
-        <PlanoEssencial e={essencial} onMudar={setEssencial} somenteLeitura={somenteLeitura} soServicos={modelo !== "essencial"} />
+        <PlanoEssencial e={essencial} onMudar={setEssencial} somenteLeitura={somenteLeitura} soServicos={modelo !== "essencial"}
+          planos={planosAtivos} onEscolherPlano={escolherPlano} />
       )}
       {(comItens || modelo === "grupo") && (
         <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -716,8 +754,29 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   );
 }
 
-function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos }: { e: DadosEssencial; onMudar: (e: DadosEssencial) => void; somenteLeitura: boolean; soServicos: boolean }) {
+function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos, planos, onEscolherPlano }: {
+  e: DadosEssencial;
+  onMudar: (e: DadosEssencial) => void;
+  somenteLeitura: boolean;
+  soServicos: boolean;
+  planos: PlanoCadastrado[];
+  onEscolherPlano: (p: PlanoCadastrado) => void;
+}) {
   const m = (c: Partial<DadosEssencial>) => onMudar({ ...e, ...c });
+  const nome = nomeDoPlano(e);
+  const temCipa = planoTemCipa(e);
+  const exclusoes = exclusoesDoPlano(e);
+  // 0.3.411: o plano do cadastro (no Grupo e no Valor por vida, escolhido aqui; no mensal, também pelo campo Modelo).
+  const escolha = (
+    <label className="block">
+      <span className={rot}>Plano</span>
+      <select value={e.plano?.id && planos.some((p) => p.id_plano === e.plano!.id) ? e.plano.id : ""} disabled={somenteLeitura || planos.length === 0}
+        onChange={(x) => { const p = planos.find((y) => y.id_plano === x.target.value); if (p) onEscolherPlano(p); }} className={cn(inp, "mt-1")}>
+        {!(e.plano?.id && planos.some((p) => p.id_plano === e.plano!.id)) && <option value="">{nome}{e.plano ? " (cópia gravada)" : ""}</option>}
+        {planos.map((p) => <option key={p.id_plano} value={p.id_plano}>{p.nome}</option>)}
+      </select>
+    </label>
+  );
   const cipa = (
     <label className="block">
       <span className={rot}>Designado CIPA</span>
@@ -730,9 +789,10 @@ function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos }: { e: DadosEs
   );
   return (
     <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-semibold text-gray-900">{soServicos ? "Serviços do Plano Essencial" : "Plano Essencial · contrato mensal"}</h2>
-      {soServicos ? <div className="w-64">{cipa}</div> : (
-      <div className="grid gap-3 md:grid-cols-4">
+      <h2 className="text-sm font-semibold text-gray-900">{soServicos ? `Serviços do ${nome}` : `${nome} · contrato mensal`}</h2>
+      {soServicos ? <div className="grid gap-3 md:max-w-xl md:grid-cols-2">{escolha}{temCipa && cipa}</div> : (
+      <div className="grid gap-3 md:grid-cols-5">
+        {escolha}
         <label className="block">
           <span className={rot}>Valor mensal (R$)</span>
           <input type="number" min={0} step="0.01" value={e.valorMensal || ""} disabled={somenteLeitura} onChange={(x) => m({ valorMensal: Number(x.target.value) })} className={cn(inp, "mt-1", !(e.valorMensal > 0) && "border-amber-400 bg-amber-50")} />
@@ -745,13 +805,13 @@ function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos }: { e: DadosEs
           <span className={rot}>Por colaborador excedente (R$)</span>
           <input type="number" min={0} step="0.01" value={e.valorExcedente} disabled={somenteLeitura || !e.limiteFuncionarios} onChange={(x) => m({ valorExcedente: Number(x.target.value) })} className={cn(inp, "mt-1")} />
         </label>
-        {cipa}
+        {temCipa && cipa}
       </div>
       )}
       <div>
         <p className={cn(rot, "mb-1.5")}>Serviços inclusos (desmarque o que não entra)</p>
         <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
-          {SERVICOS_ESSENCIAL.filter((s) => s.titulo !== TITULO_CIPA).map((s) => {
+          {servicosBaseDoPlano(e).filter((s) => s.titulo !== TITULO_CIPA).map((s) => {
             const marcado = !e.servicosRemovidos.includes(s.titulo);
             return (
               <label key={s.titulo} className="flex items-start gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-gray-50" title={s.descricao}>
@@ -783,7 +843,10 @@ function PlanoEssencial({ e, onMudar, somenteLeitura, soServicos }: { e: DadosEs
         )}
       </div>
       <p className="text-xs text-gray-500">
-        A página de investimento traz as 3 exclusões padrão (exames complementares, avaliações ambientais — exceto ruído e calor — e intervenções psicossociais){soServicos ? "." : " e, com limite, a cláusula do excedente."}
+        {exclusoes.length
+          ? `A página de investimento traz o que o plano não inclui (${exclusoes.map((x) => x.titulo).join(", ")})`
+          : "O plano não tem exclusões cadastradas"}
+        {soServicos ? "." : " e, com limite, a cláusula do excedente."} Para mudar os serviços e as exclusões do plano: Comercial › Orçamentos › Planos.
       </p>
     </section>
   );

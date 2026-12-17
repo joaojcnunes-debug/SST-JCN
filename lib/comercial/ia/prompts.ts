@@ -9,7 +9,7 @@
 
 import { MARCAS } from "@/lib/orcamentos/marcas";
 import {
-  ROTULO_MODELO,
+  rotuloDoModelo,
   condicoesCipa,
   dataCurta,
   ehNotaInterna,
@@ -80,7 +80,7 @@ export function fatosDoOrcamento(o: Orcamento): string {
   const d = o.dados;
   const l: string[] = [];
   l.push(`Empresa que envia a proposta: ${MARCAS[o.marca]?.nome ?? o.marca}`);
-  l.push(`Proposta ${rotuloNumero(o)}, de ${dataCurta(d.data)} (${ROTULO_MODELO[o.modelo]})`);
+  l.push(`Proposta ${rotuloNumero(o)}, de ${dataCurta(d.data)} (${rotuloDoModelo(o.modelo, d)})`);
   l.push(`Cliente: ${limpar(o.cliente_nome)}`);
   if (o.cidade) l.push(`Cidade da proposta: ${limpar(o.cidade, 80)}`);
   if (d.funcionarios) l.push(`Funcionários: ${d.funcionarios}`);

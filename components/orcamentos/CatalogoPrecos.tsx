@@ -10,7 +10,8 @@ import { useMemo, useState } from "react";
 import { Calculator, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useCatalogoPrecos, useExcluirPreco, useSalvarPreco } from "@/lib/hooks/useOrcamentos";
 import { buscar } from "@/lib/busca/texto";
-import { ROTULO_TIPO_PRECO, SERVICOS_ESSENCIAL, fmtBRL, type PrecoCatalogo, type TipoPreco } from "@/lib/orcamentos/modelo";
+import { ROTULO_TIPO_PRECO, fmtBRL, servicosDosPlanos, type PrecoCatalogo, type TipoPreco } from "@/lib/orcamentos/modelo";
+import { usePlanos } from "@/lib/hooks/usePlanos";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,9 @@ export default function CatalogoPrecos() {
   const [marca, setMarca] = useState<MarcaOrcamento>("chabra");
   const [ficha, setFicha] = useState<PrecoCatalogo | null>(null);
   const { data: gestor = false } = useEhGestorPrecos();
+  // 0.3.411 (v420): os serviços de todos os planos do cadastro (e os do Plano Essencial de antes).
+  const { data: planos = [] } = usePlanos();
+  const servicosPlano = useMemo(() => servicosDosPlanos(planos), [planos]);
   const { data: referencia = {} } = usePrecosReferencia(marca);
   const estimado = Object.values(referencia).some((r) => r.estimado);
   const abrir = (f: Forma | null, o: PrecoCatalogo | null = null) => { setForma(f); setOriginal(o); };
@@ -120,15 +124,15 @@ export default function CatalogoPrecos() {
                   {[...new Set([...PERIODICIDADES, forma.periodicidade_meses ?? 0])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{ROTULO_PERIODICIDADE(m)}</option>)}
                 </select>
               </label>
-              {/* 0.3.370 (Fase 2): o item precifica um serviço do Plano Essencial (entra no mensal sugerido do orçamento). */}
+              {/* 0.3.370 (Fase 2): o item precifica um serviço do plano (entra no mensal sugerido do orçamento). 0.3.411: de qualquer plano. */}
               <label className="block md:col-span-2">
-                <span className="text-xs font-semibold text-gray-600">Serviço do Plano Essencial</span>
+                <span className="text-xs font-semibold text-gray-600">Serviço do plano</span>
                 <select value={forma.servico_padrao ?? ""} onChange={(e) => setForma({ ...forma, servico_padrao: e.target.value || null })} className={cn(inp, "mt-1")}
-                  title="Os orçamentos do Plano Essencial, Grupo e Valor por vida somam no mensal sugerido os serviços ligados a itens calculados">
+                  title="Os orçamentos de plano mensal, Grupo e Valor por vida somam no mensal sugerido os serviços do plano ligados a itens calculados">
                   <option value="">Nenhum</option>
-                  {SERVICOS_ESSENCIAL.map((s) => {
-                    const dono = precos.find((x) => x.servico_padrao === s.titulo && x.id_preco !== forma.id_preco);
-                    return <option key={s.titulo} value={s.titulo} disabled={!!dono}>{s.titulo}{dono ? ` (já em ${dono.nome})` : ""}</option>;
+                  {[...new Set([...servicosPlano, ...(forma.servico_padrao ? [forma.servico_padrao] : [])])].map((t) => {
+                    const dono = precos.find((x) => x.servico_padrao === t && x.id_preco !== forma.id_preco);
+                    return <option key={t} value={t} disabled={!!dono}>{t}{dono ? ` (já em ${dono.nome})` : ""}</option>;
                   })}
                 </select>
               </label>
@@ -174,7 +178,7 @@ export default function CatalogoPrecos() {
               {visiveis.map((p) => (
                 <tr key={p.id_preco} className={cn(!p.ativo && "opacity-50")}>
                   <td className="px-3 py-2 text-gray-600">{ROTULO_TIPO_PRECO[p.tipo]}</td>
-                  <td className="px-3 py-2"><span className="font-medium text-gray-900">{p.nome}</span>{p.descricao && <span className="block text-xs text-gray-500">{p.descricao}</span>}{p.servico_padrao && <span className="block text-[11px] font-medium text-indigo-700">Plano Essencial: {p.servico_padrao}</span>}{!p.ativo && <span className="text-xs text-gray-500"> · inativo</span>}</td>
+                  <td className="px-3 py-2"><span className="font-medium text-gray-900">{p.nome}</span>{p.descricao && <span className="block text-xs text-gray-500">{p.descricao}</span>}{p.servico_padrao && <span className="block text-[11px] font-medium text-indigo-700">Serviço do plano: {p.servico_padrao}</span>}{!p.ativo && <span className="text-xs text-gray-500"> · inativo</span>}</td>
                   <td className="px-3 py-2 text-gray-600">{p.unidade}</td>
                   <td className="px-3 py-2 text-gray-600">{ROTULO_PERIODICIDADE(p.periodicidade_meses ?? 0)}</td>
                   <ValorDoItem p={p} r={referencia[p.id_preco]} />

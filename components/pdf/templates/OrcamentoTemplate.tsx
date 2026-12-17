@@ -10,7 +10,9 @@
 import { Fragment, type ReactNode } from "react";
 import type { Marca } from "@/lib/orcamentos/marcas";
 import {
-  EXCLUSOES_ESSENCIAL,
+  exclusoesDoPlano,
+  fraseExclusoes,
+  nomeDoPlano,
   CAMPOS_CONDICAO,
   abreFaixa,
   aceitaAnexoExames,
@@ -279,12 +281,15 @@ function Servicos({ e }: { e: DadosEssencial }) {
   );
 }
 
-function Exclusoes({ frase }: { frase: string }) {
+// 0.3.411 (v420): as exclusões e a frase vêm do plano (cópia no orçamento); sem cópia, as 3 fixas de antes. Sem exclusões, nada.
+function Exclusoes({ e, grupo = false }: { e: DadosEssencial | undefined; grupo?: boolean }) {
+  const lista = exclusoesDoPlano(e);
+  if (!lista.length) return null;
   return (
     <>
-      <div className="alerta"><i>!</i><span><b>Observação.</b> {frase}</span></div>
+      <div className="alerta"><i>!</i><span><b>Observação.</b> {fraseExclusoes(lista, grupo)}</span></div>
       <div className="cards">
-        {EXCLUSOES_ESSENCIAL.map((x) => (<div key={x.titulo}><b>{x.titulo}</b><p>{x.descricao}</p></div>))}
+        {lista.map((x) => (<div key={x.titulo}><b>{x.titulo}</b><p>{x.descricao}</p></div>))}
       </div>
     </>
   );
@@ -401,15 +406,15 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
     case "essencial": {
       const ess = e!;
       const limite = ess.limiteFuncionarios;
-      out.push({ titulo: "Orçamento", sub: emitido, corpo: (<><Cliente cols={clientePadrao} />{pill("Plano Essencial", "contrato mensal")}<div className="sec">SERVIÇOS INCLUSOS</div><Servicos e={ess} /></>) });
+      out.push({ titulo: "Orçamento", sub: emitido, corpo: (<><Cliente cols={clientePadrao} />{pill(nomeDoPlano(ess), "contrato mensal")}<div className="sec">SERVIÇOS INCLUSOS</div><Servicos e={ess} /></>) });
       out.push({
         titulo: "Investimento", sub: o.cliente_nome, corpo: (
           <>
-            <BlocoValor k="PLANO ESSENCIAL · MENSAL" valor={ess.valorMensal} sufixo="/mês"
+            <BlocoValor k={`${nomeDoPlano(ess).toLocaleUpperCase("pt-BR")} · MENSAL`} valor={ess.valorMensal} sufixo="/mês"
               frase={limite ? `Contempla até ${doisDigitos(limite)} funcionários, com todos os serviços listados nesta proposta.` : "Com todos os serviços listados nesta proposta."}
               detalhes={[["Funcionários inclusos", limite ? `até ${doisDigitos(limite)}` : "Sem limite"], ...(limite ? [["Colaborador excedente", `+ ${brl(ess.valorExcedente)}`] as [string, string]] : []), ["Modalidade", "Mensal"]]} />
             {limite ? <div className="nota">Havendo quantitativo superior a {doisDigitos(limite)} funcionários, será acrescido o valor de {brl(ess.valorExcedente)} por colaborador excedente.</div> : null}
-            <Exclusoes frase="O valor mensal não inclui exames complementares, avaliações ambientais e intervenções psicossociais." />
+            <Exclusoes e={e} />
             <Observacoes o={o} />
             <Assinaturas m={m} o={o} />
           </>
@@ -433,7 +438,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
         titulo: "Orçamento", sub: emitido, corpo: (
           <>
             <Cliente cols={[["Grupo", o.cliente_nome], ["Empresas", doisDigitos(g.empresas.length)], ["Funcionários", func ? doisDigitos(func) : "—"]]} />
-            {pill("Plano Essencial", "grupo de empresas")}
+            {pill(nomeDoPlano(e), "grupo de empresas")}
             <div className="sec">EMPRESAS DO GRUPO</div>
             <table className="it">
               <thead><tr><th>Empresa</th><th>CNPJ</th><th className="n">Funcionários</th><th className="n">Valor individual</th></tr></thead>
@@ -482,7 +487,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
           <>
             {!valorNaPrimeira && bloco}
             <div className="nota" style={valorNaPrimeira ? { marginTop: "8mm" } : undefined}>Cada empresa do grupo tem os documentos de SST em nome e CNPJ próprios.</div>
-            <Exclusoes frase="O valor mensal do grupo não inclui exames complementares, avaliações ambientais e intervenções psicossociais de cada empresa." />
+            <Exclusoes e={e} grupo />
             <Observacoes o={o} />
             <Assinaturas m={m} o={o} contratantes={g.empresas.map((x) => ({ nome: x.nome, cnpj: x.cnpj }))} />
           </>
@@ -516,7 +521,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       const v = d.vida!;
       const informadas = vidasInformadas(v, d.funcionarios);
       const minimo = v.minimoVidas || 0;
-      out.push({ titulo: "Orçamento", sub: emitido, corpo: (<><Cliente cols={clientePadrao} />{pill("Plano Essencial", "valor por vida")}<div className="sec">SERVIÇOS INCLUSOS</div><Servicos e={e!} /></>) });
+      out.push({ titulo: "Orçamento", sub: emitido, corpo: (<><Cliente cols={clientePadrao} />{pill(nomeDoPlano(e), "valor por vida")}<div className="sec">SERVIÇOS INCLUSOS</div><Servicos e={e!} /></>) });
       out.push({
         titulo: "Investimento", sub: o.cliente_nome, corpo: (
           <>
@@ -554,7 +559,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       out.push({
         titulo: "Condições", sub: o.cliente_nome, corpo: (
           <>
-            <Exclusoes frase="O valor mensal não inclui exames complementares, avaliações ambientais e intervenções psicossociais." />
+            <Exclusoes e={e} />
             <Observacoes o={o} />
             <Assinaturas m={m} o={o} />
           </>
