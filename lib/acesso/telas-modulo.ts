@@ -78,6 +78,7 @@ export const TELAS_DO_MODULO: Partial<Record<ModuloPermitido, TelaModulo[]>> = {
     t("/aet/dashboard", "Dashboard"),
     t("/aet", "Laudos"),
     t("/aet/formulario-branco", "Formulário em Branco"),
+    t("/aet/matriz-risco", "Matriz de Risco"),
     t("/aet/texto-padrao", "Texto Padrão"),
     t("/aet/owas-config", "Config. OWAS"),
     t("/aet/perfis-owas", "Perfis OWAS"),

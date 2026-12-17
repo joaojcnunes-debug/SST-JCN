@@ -37,6 +37,8 @@ interface SetorCtx {
   cargos?: string[];
   riscos?: RiscoCtx[];
   classificacao_max?: string | null;
+  /** 0.3.405: frase pronta com a categoria de ação OWAS do setor (pior caso), ou null. */
+  owas?: string | null;
 }
 
 interface FatorPsiCtx {
@@ -59,7 +61,10 @@ Sua tarefa: redigir as Considerações Finais do Laudo AET consolidando todos os
 As considerações devem:
 - Apresentar visão geral do escopo da avaliação (empresa, setores, cargos envolvidos)
 - Destacar os principais riscos ergonômicos e as classificações mais críticas identificadas
-- Mencionar fatores psicossociais em zonas elevadas ou críticas (se fornecidos)
+- Mencionar fatores psicossociais nas zonas amarela, laranja ou vermelha (se fornecidos); a zona corresponde ao nível da mesma escala (amarela = Moderado, laranja = Alto, vermelha = Muito Alto)
+- Explicar que os níveis (Trivial, Baixo, Moderado, Alto, Muito Alto) vêm da matriz de risco Probabilidade × Severidade do laudo (NR-01, item 1.5.4.4.2) e que a prioridade do plano de ação segue esse nível
+- Citar a categoria de ação OWAS dos setores quando informada (3 = correção assim que possível; 4 = correção imediata)
+- Não atribuir nível, categoria ou zona que não esteja nos dados
 - Propor diretrizes gerais de melhoria e acompanhamento
 - Concluir com referência à conformidade com NR-17 e necessidade de reavaliação periódica
 
@@ -77,7 +82,8 @@ function buildUserPrompt(ctx: ContextoIA): string {
   for (const s of ctx.setores) {
     const linha: string[] = [`Setor: ${s.nome}`];
     if (s.cargos?.length) linha.push(`Cargos: ${s.cargos.join(", ")}`);
-    if (s.classificacao_max) linha.push(`Classificação máxima: ${s.classificacao_max}`);
+    if (s.classificacao_max) linha.push(`Nível máximo (matriz P × S): ${s.classificacao_max}`);
+    if (s.owas) linha.push(`OWAS: ${s.owas}`);
     l.push(linha.join(" | "));
     if (s.riscos?.length) {
       const relevantes = s.riscos

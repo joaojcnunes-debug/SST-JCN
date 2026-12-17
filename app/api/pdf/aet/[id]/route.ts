@@ -95,7 +95,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     // 13 fatores + QPS (por relatório). Configs são globais; respostas/psi/meta por id.
     const [{ data: rawFCfg }, { data: rawFPerg }, { data: rawQResp }, { data: rawFPsi }, { data: rawQMeta }] =
       await Promise.all([
-        supabase.from("aet_13fatores_config").select("codigo, nome").order("codigo", { ascending: true }),
+        supabase.from("aet_13fatores_config").select("codigo, nome, descricao").order("codigo", { ascending: true }),
         supabase.from("aet_13fatores_perguntas").select("codigo_fator, ordem, logica"),
         supabase.from("aet_laudo_qps_respostas").select("id_setor, codigo_fator, pergunta_ordem, resposta").eq("id_relatorio", id),
         supabase.from("aet_laudo_fatores_psi").select("id_setor, codigo_fator, avaliado, zona, media, observacao, pergunta_critica").eq("id_relatorio", id),

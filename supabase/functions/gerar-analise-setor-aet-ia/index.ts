@@ -32,6 +32,9 @@ interface RiscoCtx {
   tipo: string;
   risco: string;
   classificacao: string;
+  /** 0.3.405: Probabilidade e Severidade escolhidas na matriz (o nível sai delas). */
+  probabilidade?: string | null;
+  severidade?: string | null;
   intensidade?: string | null;
 }
 
@@ -43,6 +46,8 @@ interface ContextoIA {
   descricao_atividade?: string | null;
   maquinas_equipamentos?: string | null;
   riscos?: RiscoCtx[];
+  /** 0.3.405: frase pronta com a categoria de ação OWAS do setor (pior caso), ou null. */
+  owas?: string | null;
   checklist?: Record<string, string>;
   textoAtual?: string | null;
 }
@@ -63,7 +68,13 @@ Diretrizes gerais:
 - Mencionar o nome do setor e cargos quando relevante
 - Basear-se nos riscos e checklist fornecidos; não inventar dados ausentes
 - Referenciar NR-17 e normas pertinentes quando adequado
-- Não usar listas com bullets — apenas parágrafos`;
+- Não usar listas com bullets — apenas parágrafos
+
+Metodologia do laudo (use ao fundamentar):
+- O nível de cada risco (Trivial, Baixo, Moderado, Alto, Muito Alto) vem da matriz de risco Probabilidade × Severidade do laudo (NR-01, item 1.5.4.4.2). Quando P e S forem informados, cite-os ao justificar os riscos de nível mais alto.
+- A categoria de ação OWAS (1 a 4) é o resultado do método OWAS para as posturas observadas: 1 sem medidas, 2 correção em futuro próximo, 3 correção assim que possível, 4 correção imediata. Quando informada, use-a no parecer e nas recomendações de postura.
+- Nas recomendações, priorize as medidas pelos riscos de nível mais alto e pela categoria OWAS mais alta.
+- Não atribua nível, categoria ou valor que não esteja nos dados.`;
 
 const TITULO_CAMPO: Record<Campo, string> = {
   parecer_tecnico: "Parecer Técnico",
@@ -82,11 +93,14 @@ function buildUserPrompt(ctx: ContextoIA): string {
   if (ctx.riscos?.length) {
     l.push("Agentes/Riscos identificados:");
     for (const r of ctx.riscos) {
-      const partes = [`${r.tipo}: ${r.risco}`, `classificação ${r.classificacao}`];
+      const partes = [`${r.tipo}: ${r.risco}`, `nível ${r.classificacao}`];
+      if (r.probabilidade && r.severidade) partes.push(`probabilidade "${r.probabilidade}" × severidade "${r.severidade}"`);
       if (r.intensidade) partes.push(r.intensidade);
       l.push(`  - ${partes.join(" | ")}`);
     }
   }
+
+  if (ctx.owas) l.push(`OWAS: ${ctx.owas}`);
 
   if (ctx.checklist && Object.keys(ctx.checklist).length > 0) {
     const respostas = Object.entries(ctx.checklist)

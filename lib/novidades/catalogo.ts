@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aet-etapa3-owas-fatores",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "AET: categoria de ação OWAS, fundamentação dos 13 fatores e tela da Matriz",
+    texto:
+      "Ao marcar as posturas do OWAS, o setor mostra a categoria de ação do método (1 a 4) e o que ela exige; sai também " +
+      "no laudo e no PDF. O capítulo psicossocial ganhou o quadro dos 13 fatores (o que cada um avalia e como a nota é " +
+      "calculada). O menu da AET tem a tela Matriz de Risco, e a IA passou a usar a matriz e o OWAS nos textos.",
+    onde: "AET › Preencher laudo › Setores (OWAS), AET › Laudo / Imprimir e AET › Matriz de Risco",
+    impacto: "Com várias posturas marcadas, vale a pior combinação. Laudos prontos mostram a categoria ao abrir de novo.",
+    versoes: ["0.3.405"],
+  },
+  {
     id: "gestao-botao-modulos",
     data: "2026-12-17",
     tipo: "melhoria",

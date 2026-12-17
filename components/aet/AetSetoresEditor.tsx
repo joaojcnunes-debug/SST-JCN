@@ -60,6 +60,8 @@ import HtmlConteudoAssinado from "@/components/ui/HtmlConteudoAssinado";
 import { htmlParaTexto, htmlVazio, textoParaHtml } from "@/lib/texto-rico";
 import { cn } from "@/lib/utils";
 import { useMatrizAtiva } from "@/lib/hooks/useV3";
+import CategoriaOwasAet from "@/components/aet/CategoriaOwasAet";
+import { categoriaDoSetor, resumoOwas } from "@/lib/aet/owas-categoria";
 import { COR_NIVEL, NIVEIS_AET, ehNivelAntigo, nivelDoRisco, nivelMaximo, pontuacao, pxsPadrao, temPxS } from "@/lib/aet/nivel-risco";
 import type {
   AetSetor,
@@ -533,12 +535,16 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
           cargos: setor.cargos.map((c) => c.nome).filter(Boolean),
           descricao_atividade: setor.descricao_atividade ?? null,
           maquinas_equipamentos: setor.maquinas_equipamentos ?? null,
+          // 0.3.405: a IA recebe P, S e o nível da matriz, e a categoria de ação OWAS, para fundamentar o texto.
           riscos: setor.riscos.map((r) => ({
             tipo: r.tipo,
             risco: r.risco,
-            classificacao: r.classificacao_risco,
+            classificacao: nivelDoRisco(r, matriz) ?? r.classificacao_risco,
+            probabilidade: r.probabilidade ?? null,
+            severidade: r.severidade ?? null,
             intensidade: r.intensidade_concentracao ?? null,
           })),
+          owas: resumoOwas(categoriaDoSetor(setor.owas)),
           checklist: setor.checklist as unknown as Record<string, string>,
           textoAtual: (setor[campo] as string) || null,
         },
@@ -597,6 +603,7 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
           nome: s.nome_setor || "Setor",
           cargos: s.cargos.map((c) => c.nome).filter(Boolean),
           riscos: s.riscos.map((r) => ({ tipo: r.tipo, risco: r.risco, classificacao: nivelDoRisco(r, matriz) ?? r.classificacao_risco })),
+          owas: resumoOwas(categoriaDoSetor(s.owas)),
           classificacao_max: classMax,
         };
       });
@@ -1231,6 +1238,8 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                       );
                     })}
                   </div>
+                  {/* 0.3.405: resultado do método (categoria de ação), o mesmo do laudo e do PDF. Base para escolher P e S. */}
+                  <CategoriaOwasAet owas={setor.owas} />
                 </div>
 
                 {/* ── Checklist ── */}

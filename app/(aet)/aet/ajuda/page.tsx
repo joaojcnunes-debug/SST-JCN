@@ -341,10 +341,11 @@ const PASSOS = [
     icone: Activity,
     cor: "yellow",
     descricao:
-      "Os fatores com pontuação ≥ 3 devem gerar registros formais na Matriz de Riscos do setor, com tipo, descrição e medidas de controle.",
+      "Em cada risco do setor, escolha a Probabilidade e a Severidade: o nível (Trivial, Baixo, Moderado, Alto ou Muito Alto) sai da matriz. A explicação completa está em AET › Matriz de Risco.",
     dicas: [
       "Agrupe fatores correlacionados (ex: postura + repetitividade) em um único risco quando tiverem mesma fonte.",
-      "Riscos Altos e Críticos precisam de medida de controle imediata registrada.",
+      "Ao marcar as posturas do OWAS, o sistema mostra a categoria de ação (1 a 4). Use-a para escolher P e S do risco postural: categoria 3 ou 4 pede correção logo.",
+      "Riscos Alto e Muito Alto precisam de medida de controle registrada no plano de ação.",
     ],
   },
   {

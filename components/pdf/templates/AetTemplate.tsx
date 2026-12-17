@@ -24,6 +24,8 @@ import {
 import { ROTULO_ACOES_GERAIS, agruparAcoesPorSetor } from "@/lib/aet/acoes";
 import { COR_NIVEL_PDF, NIVEL_DA_ZONA, semPxS } from "@/lib/aet/nivel-risco";
 import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
+import CategoriaOwasAet from "@/components/aet/CategoriaOwasAet";
+import FatoresPsicossociaisAet from "@/components/aet/FatoresPsicossociaisAet";
 import type { MatrizRisco } from "@/lib/supabase/types";
 import { formatarPrazoAcao } from "@/lib/acoes/prazo";
 import { htmlVazio, textoParaHtml } from "@/lib/texto-rico";
@@ -446,6 +448,7 @@ function BlocoOwas({ setor, owasConfig }: { setor: AetSetorLike; owasConfig: Aet
           );
         })}
       </div>
+      <CategoriaOwasAet owas={owas} compacto />
     </div>
   );
 }
@@ -543,7 +546,7 @@ function BlocoFotos({ setor }: { setor: AetSetorLike }) {
 
 // ── 13 Fatores Psicossociais (QPS) ───────────────────────────────────────────
 type ZonaPsi = "verde" | "amarela" | "laranja" | "vermelha";
-export interface AetFatorConfigLike { codigo: string; nome: string }
+export interface AetFatorConfigLike { codigo: string; nome: string; descricao?: string | null }
 export interface AetFatorPerguntaLike { codigo_fator: string; ordem: number; logica?: string | null }
 export interface AetQpsRespostaLike { id_setor: string; codigo_fator: string; pergunta_ordem: number; resposta: number }
 export interface AetFatorPsiLike { id_setor: string; codigo_fator: string; avaliado?: boolean; zona?: ZonaPsi | null; media?: number | null; observacao?: string | null; pergunta_critica?: string | null }
@@ -875,9 +878,10 @@ export default function AetTemplate({
           A avaliação dos fatores psicossociais foi realizada por meio do instrumento QPS Nordic (Questionário de
           Fatores Psicossociais no Trabalho), desenvolvido pelos institutos nórdicos de saúde ocupacional e
           adaptado à realidade brasileira. O instrumento contempla 13 fatores relacionados às condições
-          psicossociais do trabalho, classificados em zonas de risco: verde (baixo), amarela (moderado),
-          laranja (elevado) e vermelha (crítico).
+          psicossociais do trabalho, classificados em zonas de risco: verde (Trivial), amarela (Moderado),
+          laranja (Alto) e vermelha (Muito Alto).
         </p>
+        <FatoresPsicossociaisAet fatores={fatoresConfig} perguntas={fatoresPerguntas} />
 
         {temDados && (
           <>
