@@ -38,6 +38,11 @@ export function ehNivelAntigo(n: string | null | undefined): boolean {
   return NIVEIS_ANTIGOS.includes((n ?? "") as ClassificacaoRiscoAET);
 }
 
+/** Risco avaliado antes da matriz (0.3.1156): tem nível escolhido à mão e não tem Probabilidade e Severidade. */
+export function semPxS(r: RiscoComMatriz): boolean {
+  return !r.probabilidade || !r.severidade;
+}
+
 /** Classes de cor (Tailwind) do selo do nível; o texto sempre acompanha a cor. */
 export const COR_NIVEL: Record<ClassificacaoRiscoAET, string> = {
   Trivial: "bg-green-100 text-green-800 border-green-200",

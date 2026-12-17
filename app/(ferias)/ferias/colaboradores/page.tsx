@@ -236,7 +236,7 @@ function ColaboradorForm({
           <select value={f.id_gestor ?? ""} onChange={(e) => setF({ ...f, id_gestor: e.target.value || null })} className={campo}>
             <option value="">Sem gestor</option>
             {colabs
-              .filter((c) => c.ativo && c.id_unidade === f.id_unidade && (novo || c.id_colaborador !== (alvo as ColaboradorChabra).id_colaborador))
+              .filter((c) => (c.id_colaborador === f.id_gestor || (c.ativo && c.id_unidade === f.id_unidade)) && (novo || c.id_colaborador !== (alvo as ColaboradorChabra).id_colaborador))
               .map((c) => <option key={c.id_colaborador} value={c.id_colaborador}>{c.nome}</option>)}
           </select>
         </label>

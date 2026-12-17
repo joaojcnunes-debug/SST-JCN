@@ -1060,55 +1060,55 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                       <table className="w-full text-xs">
                         <thead className="bg-gray-50 text-gray-500">
                           <tr>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_tipo}>Tipo</Dica></th>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_nome}>Risco</Dica></th>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_intensidade}>Intensidade</Dica></th>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_tecnica}>Técnica</Dica></th>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_ca}>EPI CA</Dica></th>
-                            <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_eficaz}>EPI Eficaz</Dica></th>
-                            {matriz && <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_probabilidade}>Probabilidade</Dica></th>}
-                            {matriz && <th className="px-3 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_severidade}>Severidade</Dica></th>}
-                            <th className="px-3 py-2 text-center font-medium"><Dica texto={DICAS_AET_SETOR.risco_classificacao}>Nível</Dica></th>
-                            {canEdit && <th className="px-3 py-2" />}
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_tipo}>Tipo</Dica></th>
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_nome}>Risco</Dica></th>
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_intensidade}>Intensidade</Dica></th>
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_tecnica}>Técnica</Dica></th>
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_ca}>EPI CA</Dica></th>
+                            <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_epi_eficaz}>EPI Eficaz</Dica></th>
+                            {matriz && <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_probabilidade}>Probabilidade</Dica></th>}
+                            {matriz && <th className="px-1.5 py-2 text-left font-medium"><Dica texto={DICAS_AET_SETOR.risco_severidade}>Severidade</Dica></th>}
+                            <th className="px-1.5 py-2 text-center font-medium"><Dica texto={DICAS_AET_SETOR.risco_classificacao}>Nível</Dica></th>
+                            {canEdit && <th className="px-1.5 py-2" />}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                           {setor.riscos.map((risco) => (
                             <tr key={risco.id}>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <select value={risco.tipo} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { tipo: e.target.value as TipoRiscoAET })}
                                   className="rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
                                   {TIPOS_RISCO.map((t) => <option key={t}>{t}</option>)}
                                 </select>
                               </td>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <input type="text" value={risco.risco} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { risco: e.target.value })}
                                   className="w-36 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <input type="text" value={risco.intensidade_concentracao} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { intensidade_concentracao: e.target.value })}
                                   className="w-20 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <input type="text" value={risco.tecnica_metodologia} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { tecnica_metodologia: e.target.value })}
-                                  className="w-24 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
+                                  className="w-20 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <input type="text" value={risco.epi_ca} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { epi_ca: e.target.value })}
                                   className="w-16 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
-                              <td className="px-3 py-1.5">
+                              <td className="px-1.5 py-1.5">
                                 <input type="text" value={risco.epi_eficaz} disabled={!canEdit}
                                   onChange={(e) => updateRisco(setor.id, risco.id, { epi_eficaz: e.target.value })}
                                   className="w-24 rounded border border-gray-300 px-1.5 py-1 text-xs disabled:bg-gray-50" />
                               </td>
                               {matriz && (
-                                <td className="px-3 py-1.5">
+                                <td className="px-1.5 py-1.5">
                                   <select value={risco.probabilidade ?? ""} disabled={!canEdit} aria-label="Probabilidade"
                                     onChange={(e) => mudarPxS(setor.id, risco, { probabilidade: e.target.value })}
                                     className="w-36 rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
@@ -1118,16 +1118,16 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                                 </td>
                               )}
                               {matriz && (
-                                <td className="px-3 py-1.5">
+                                <td className="px-1.5 py-1.5">
                                   <select value={risco.severidade ?? ""} disabled={!canEdit} aria-label="Severidade"
                                     onChange={(e) => mudarPxS(setor.id, risco, { severidade: e.target.value })}
-                                    className="w-32 rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
+                                    className="w-28 rounded border border-gray-300 bg-white px-1.5 py-1 text-xs disabled:bg-gray-50">
                                     <option value="" disabled>Escolha…</option>
                                     {matriz.severidades.map((s, i) => <option key={s} value={s}>{s} ({matriz.pesos_sev?.[i] ?? i})</option>)}
                                   </select>
                                 </td>
                               )}
-                              <td className="px-3 py-1.5 text-center">
+                              <td className="px-1.5 py-1.5 text-center">
                                 {matriz ? (() => {
                                   const nivel = nivelDoRisco(risco, matriz);
                                   const pts = pontuacao(risco, matriz);
@@ -1155,7 +1155,7 @@ export default function AetSetoresPage({ idRelatorio }: { idRelatorio: string })
                                 )}
                               </td>
                               {canEdit && (
-                                <td className="px-3 py-1.5">
+                                <td className="px-1.5 py-1.5">
                                   <button type="button" onClick={() => removeRisco(setor.id, risco.id)} className="text-red-400 hover:text-red-600">
                                     <Trash2 className="size-3.5" />
                                   </button>

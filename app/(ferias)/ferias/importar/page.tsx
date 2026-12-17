@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { useUnidades } from "@/lib/hooks/useUnidades";
 import { useImportarEscala, useImportarFerias, useRhColaboradores, useRhSetores, useSalvarSetor, useSouRh } from "@/lib/hooks/useFerias";
-import { chaveNome, lerPlanilhaFerias, type LeituraFerias } from "@/lib/ferias/importar-planilha";
+import { chaveNome, lerPlanilhaFerias, nomeParecido, type LeituraFerias } from "@/lib/ferias/importar-planilha";
 import { dataBr } from "@/lib/ferias/tipos";
 import { horaBr, horarioBr, lerPlanilhaEscala, sugerirGestor, type LeituraEscala } from "@/lib/ferias/escala";
 import { hojeIso } from "@/lib/ferias/regras";
@@ -47,6 +47,10 @@ export default function FeriasImportarPage() {
     const todos = [...(escala?.pessoas.map((p) => p.nome) ?? []), ...(leitura?.pessoas.map((p) => p.nome) ?? []), ...colabs.filter((c) => c.ativo).map((c) => c.nome)];
     return [...new Map(todos.map((n) => [chaveNome(n), n])).values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [escala, leitura, colabs]);
+  const parecidos = useMemo(() => {
+    const nomes = colabs.map((c) => c.nome);
+    return new Map([...(leitura?.pessoas ?? []), ...(escala?.pessoas ?? [])].map((p) => [p.nome, nomeParecido(p.nome, nomes)]));
+  }, [leitura, escala, colabs]);
 
   // Depois de criar o setor, escolhe ele sozinho.
   useEffect(() => {
@@ -189,6 +193,9 @@ export default function FeriasImportarPage() {
                       <td className="px-2 py-1.5 text-xs">{p.periodos.map((x) => `${dataBr(x.inicio)}–${dataBr(x.fim)}`).join("; ") || "—"}</td>
                       <td className="px-2 py-1.5 text-xs">{p.periodos.flatMap((x) => x.parcelas).map((x) => `${dataBr(x.inicio)} (${x.dias}d)`).join("; ") || "—"}</td>
                       <td className="px-2 py-1.5 text-xs text-amber-700">
+                        {parecidos.get(p.nome) && (
+                          <span className="mb-0.5 flex items-start gap-1 font-medium"><AlertTriangle className="mt-0.5 size-3 shrink-0" />Parece ser &quot;{parecidos.get(p.nome)}&quot;, já no cadastro. Se for, deixe os dois nomes iguais antes de importar, senão entra em dobro.</span>
+                        )}
                         {p.problemas.length > 0 && <span className="inline-flex items-start gap-1"><AlertTriangle className="mt-0.5 size-3 shrink-0" />{p.problemas.join(" ")}</span>}
                       </td>
                     </tr>
@@ -269,6 +276,9 @@ export default function FeriasImportarPage() {
                         <td className="whitespace-nowrap px-2 py-1.5 text-xs">{p.almoco_livre ? "sem horário fixo" : horaBr(p.almoco)}</td>
                         <td className="px-2 py-1.5 text-xs">{p.combinado ? "sim" : "—"}</td>
                         <td className="px-2 py-1.5 text-xs text-amber-700">
+                          {parecidos.get(p.nome) && (
+                            <span className="mb-0.5 flex items-start gap-1 font-medium"><AlertTriangle className="mt-0.5 size-3 shrink-0" />Parece ser &quot;{parecidos.get(p.nome)}&quot;, já no cadastro. Se for, deixe os dois nomes iguais antes de importar, senão entra em dobro.</span>
+                          )}
                           {p.problemas.length > 0 && <span className="inline-flex items-start gap-1"><AlertTriangle className="mt-0.5 size-3 shrink-0" />{p.problemas.join(" ")}</span>}
                         </td>
                       </tr>

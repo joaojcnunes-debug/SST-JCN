@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dataDaCelula, lerPlanilhaFerias } from "./importar-planilha";
+import { dataDaCelula, lerPlanilhaFerias, nomeParecido } from "./importar-planilha";
 
 // Série do Excel: 45644 = 18/12/2024 (dia 0 = 30/12/1899).
 const serie = (iso: string) => Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86_400_000);
@@ -49,4 +49,12 @@ test("lê a planilha no formato Férias - 2027", () => {
 
 test("sem cabeçalho devolve erro", () => {
   assert.match(lerPlanilhaFerias([["a", "b"]]).erro ?? "", /COLABORADOR/);
+});
+
+test("nomeParecido: acha o nome curto do cadastro, ignora o igual e quem só divide o primeiro nome", () => {
+  const cad = ["Maria Exemplo", "José Teste da Silva", "Ana Paula Modelo"];
+  assert.equal(nomeParecido("Maria Clara Exemplo dos Santos", cad), "Maria Exemplo");
+  assert.equal(nomeParecido("Jose Teste", cad), "José Teste da Silva");
+  assert.equal(nomeParecido("ANA PAULA MODELO", cad), null);
+  assert.equal(nomeParecido("Maria Outra Pessoa", cad), null);
 });
