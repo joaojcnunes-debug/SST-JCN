@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeft, KanbanSquare, Menu as MenuIcon, Plus, Search, X, LayoutList, CalendarDays, GanttChartSquare, SlidersHorizontal, Tags, Tag, Zap, Settings, ChevronDown, Clock, CheckSquare, CheckCheck, BarChart3, FileText, Bell, Trash2, Users, UserSquare, Sun, Moon, Share2, MoreHorizontal, BellOff, ArrowDownUp, Check, Keyboard, LayoutTemplate, GripVertical } from "lucide-react";
+import { ArrowLeft, Boxes, KanbanSquare, Menu as MenuIcon, Plus, Search, X, LayoutList, CalendarDays, GanttChartSquare, SlidersHorizontal, Tags, Tag, Zap, Settings, ChevronDown, Clock, CheckSquare, CheckCheck, BarChart3, FileText, Bell, Trash2, Users, UserSquare, Sun, Moon, Share2, MoreHorizontal, BellOff, ArrowDownUp, Check, Keyboard, LayoutTemplate, GripVertical } from "lucide-react";
 import toast from "react-hot-toast";
+import { decidirVoltar } from "@/lib/navegacao/voltar";
 import { useUserStore, useTema } from "@/lib/store";
 import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import {
@@ -129,7 +130,22 @@ const ITEM_RODAPE = "flex w-full items-center gap-2.5 rounded-lg px-3 py-[7px] t
 export default function GestaoChabraPage() {
   const router = useRouter();
   const user = useUserStore((s) => s.user);
-  // Rodapé do menu igual ao da Visão geral (Sistema, tema, OS), com "Voltar" para Módulos no lugar do "Sair".
+  const pathname = usePathname();
+  // Rodapé do menu igual ao da Visão geral (Sistema, tema), com "Módulos" e "Voltar" no lugar do "Sair".
+  // 0.3.404: "Voltar" levava sempre para Módulos (o nome não dizia isso). Agora há o botão Módulos e o Voltar
+  // segue a regra dos outros módulos (lib/navegacao/voltar.ts): volta à tela anterior do sistema; sem ela, Módulos.
+  function voltar() {
+    // Navigation API (Chromium/Electron): só lista entradas do próprio site, então índice > 0 = há tela anterior do
+    // sistema nesta aba. Link interno do Next não muda o document.referrer, por isso ele fica só de reserva.
+    const nav = (window as Window & { navigation?: { currentEntry?: { index: number } | null } }).navigation;
+    let veioDoSistema = (nav?.currentEntry?.index ?? 0) > 0;
+    if (!nav) {
+      try { veioDoSistema = !!document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1; } catch { /* referrer inválido */ }
+    }
+    const d = decidirVoltar({ pathname, logoHref: "/gestao", temHistoricoInterno: veioDoSistema });
+    if (d.acao === "back") router.back();
+    else router.push(d.destino);
+  }
   const tema = useTema((s) => s.tema);
   const toggleTema = useTema((s) => s.toggle);
   const [temaMontado, setTemaMontado] = useState(false);
@@ -845,6 +861,9 @@ export default function GestaoChabraPage() {
         <GestaoSidebar espacos={espacos} pastas={pastas} quadros={quadros} quadroId={inboxView || meuEspacoView || colabView || agendaView ? null : (quadro?.id_quadro ?? null)} onSelect={(id) => { setQuadroId(id); setInboxView(false); setMeuEspacoView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} podeEditar={souGestor} agendaAtiva={agendaView} onAgenda={() => { setAgendaView(true); setMeuEspacoView(false); setInboxView(false); setColabView(false); aoNavegar(); }} meuEspacoAtivo={meuEspacoView} onMeuEspaco={() => { setMeuEspacoView(true); setInboxView(false); setColabView(false); setAgendaView(false); aoNavegar(); }} mostrarColab={mostrarColab} colabAtivo={colabView} onColab={() => { setColabView(true); setInboxView(false); setMeuEspacoView(false); setAgendaView(false); aoNavegar(); }} onAcessos={souGestor ? () => { setMembrosFoco(null); setMembrosAba(undefined); setMembrosOpen(true); aoNavegar(); } : undefined} onPedirAcesso={meuPapelGestao && !souGestor ? () => { setPedirAcesso({ idQuadro: null }); aoNavegar(); } : undefined} pedidosPendentes={pedidosPendentes} onLixeira={() => { setLixeiraOpen(true); aoNavegar(); }} onProdutos={souGestor ? () => { setProdutosOpen(true); aoNavegar(); } : undefined} onCamposTarefa={souGestor ? (n) => { setCamposNivel(n); aoNavegar(); } : undefined} onCompartilhar={souGestor ? (tipo, id) => setCompartilhar({ tipo, id }) : undefined} />
       </div>
       <div className="space-y-0.5 border-t border-white/[0.09] p-2">
+        <Link href="/modulos" onClick={aoNavegar} className={ITEM_RODAPE}>
+          <Boxes className="size-[15px] shrink-0 text-white/40" /> Módulos
+        </Link>
         {user?.perfil === "Admin" && (
           <Link href="/usuarios" onClick={aoNavegar} className={ITEM_RODAPE}>
             <Settings className="size-[15px] shrink-0 text-white/40" /> Sistema
@@ -854,9 +873,9 @@ export default function GestaoChabraPage() {
           {escuro ? <Sun className="size-[15px] shrink-0 text-white/40" /> : <Moon className="size-[15px] shrink-0 text-white/40" />}
           {escuro ? "Modo claro" : "Modo escuro"}
         </button>
-        <Link href="/modulos" onClick={aoNavegar} className={ITEM_RODAPE}>
+        <button type="button" onClick={() => { aoNavegar(); voltar(); }} className={ITEM_RODAPE}>
           <ArrowLeft className="size-[15px] shrink-0 text-white/40" /> Voltar
-        </Link>
+        </button>
       </div>
     </>
   );
