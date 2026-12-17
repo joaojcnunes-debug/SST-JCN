@@ -96,7 +96,7 @@ export function useVersoesCustos(habilitado = true) {
     queryFn: async (): Promise<VersaoCustos[]> => {
       const { data, error } = await sb().from("comercial_custos_versoes").select("*").order("marca").order("vigente_desde", { ascending: false }).order("criado_em", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as VersaoCustos[]).map((v) => numeros(v, NUM_VERSAO));
+      return ((data ?? []) as VersaoCustos[]).map((v) => ({ ...numeros(v, NUM_VERSAO), margem_exames_pct: v.margem_exames_pct == null ? null : Number(v.margem_exames_pct) }));
     },
   });
 }
@@ -126,6 +126,8 @@ export function useSalvarVersao() {
     mutationFn: async (v: Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto) => {
       const campos: Record<string, unknown> = { status: v.status, observacao: v.observacao?.trim() || null, hora_tecnica_funcao: v.hora_tecnica_funcao?.trim() || null };
       for (const c of NUM_VERSAO) campos[c] = Number(v[c] ?? 0);
+      // 0.3.412 (v421): vazio = a mesma margem dos serviços
+      campos.margem_exames_pct = v.margem_exames_pct == null || Number.isNaN(Number(v.margem_exames_pct)) ? null : Number(v.margem_exames_pct);
       const { error } = await sb().from("comercial_custos_versoes").update(campos).eq("id_versao", v.id_versao);
       if (error) throw error;
       await atualizarValores(qc);

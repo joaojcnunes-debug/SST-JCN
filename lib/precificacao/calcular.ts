@@ -71,6 +71,8 @@ export interface ParametrosCusto {
   /** 0.3.410 (v419): quem faz a hora técnica avulsa e a visita extra (nome da função) e as horas de uma visita extra. */
   hora_tecnica_funcao?: string | null;
   horas_visita_extra?: number;
+  /** 0.3.412 (v421): a margem dos exames (clínicas e atendimento próprio). Nula = a mesma margem dos serviços. */
+  margem_exames_pct?: number | null;
 }
 
 /** O R$/km: do carro (preço do litro ÷ consumo + manutenção) quando há consumo; senão o digitado. Igual ao gatilho da v418. */

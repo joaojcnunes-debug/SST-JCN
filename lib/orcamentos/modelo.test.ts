@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  aplicarSugeridos,
+  examesAbaixoDoPiso,
+  sugeridoDoExame,
+  type ExamesSugeridos,
   dadosDoModelo,
   dadosParaModelo,
   modeloComNome,
@@ -563,4 +567,49 @@ test("planos: a semente da v420 é o Plano Essencial do código (os PDFs não mu
   assert.equal(json.length, 2);
   assert.deepEqual(json[0], SERVICOS_ESSENCIAL);
   assert.deepEqual(json[1], EXCLUSOES_ESSENCIAL);
+});
+
+// ── 0.3.412 (v421): clínicas e exames ──
+
+const SUG: ExamesSugeridos = {
+  idVersao: "CUS-1",
+  estimado: false,
+  exames: {
+    "PRC-AUD": { preco: 33.9, piso: 30.51, idPrestador: "PRE-1", prestador: "Clínica A", tipoPrestador: "credenciada" },
+    "PRC-ACU": { preco: 50, piso: 45, idPrestador: "PRE-2", prestador: "Próprio", tipoPrestador: "propria" },
+  },
+};
+const CAT = [
+  { id_preco: "PRC-AUD", nome: "Audiometria", tipo: "exame" },
+  { id_preco: "PRC-ACU", nome: "Acuidade visual", tipo: "exame" },
+  { id_preco: "PRC-SRV", nome: "Hemograma", tipo: "servico" },
+];
+
+test("sugeridoDoExame: pelo idPreco ou, nos antigos, pelo nome do catálogo (sem acento e caixa)", () => {
+  assert.equal(sugeridoDoExame({ nome: "qualquer", idPreco: "PRC-AUD" }, SUG, CAT)?.preco, 33.9);
+  assert.equal(sugeridoDoExame({ nome: "  ACUIDADE   visual " }, SUG, CAT)?.preco, 50);
+  assert.equal(sugeridoDoExame({ nome: "Acuidade Visual" }, SUG, CAT)?.prestador, "Próprio");
+  assert.equal(sugeridoDoExame({ nome: "Hemograma" }, SUG, CAT), null, "item que não é exame não conta");
+  assert.equal(sugeridoDoExame({ nome: "Audiometria" }, null, CAT), null);
+  assert.equal(sugeridoDoExame({ nome: "" }, SUG, CAT), null);
+});
+
+test("aplicarSugeridos troca o valor (menos dos isentos) e liga o idPreco", () => {
+  const r = aplicarSugeridos([
+    { id: "1", nome: "Audiometria", categoria: "Complementares", valor: 10, isento: false },
+    { id: "2", nome: "Acuidade visual", categoria: "Complementares", valor: 0, isento: true },
+    { id: "3", nome: "Raio X", categoria: "Imagem", valor: 80, isento: false },
+  ], SUG, CAT);
+  assert.deepEqual(r.map((e) => [e.valor, e.idPreco ?? null]), [[33.9, "PRC-AUD"], [0, "PRC-ACU"], [80, null]]);
+});
+
+test("examesAbaixoDoPiso: só os não isentos com valor (> 0) menor que o piso", () => {
+  const r = examesAbaixoDoPiso([
+    { id: "1", nome: "Audiometria", categoria: "C", valor: 30, isento: false },
+    { id: "2", nome: "Audiometria", categoria: "C", valor: 30.51, isento: false, idPreco: "PRC-AUD" },
+    { id: "3", nome: "Acuidade visual", categoria: "C", valor: 0, isento: true },
+    { id: "4", nome: "Raio X", categoria: "C", valor: 1, isento: false },
+    { id: "5", nome: "Audiometria", categoria: "C", valor: 0, isento: false },
+  ], SUG, CAT);
+  assert.deepEqual(r.map((e) => e.id), ["1"]);
 });
