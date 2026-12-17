@@ -60,5 +60,5 @@ export const DICAS_AET_PLANO = {
   quando: "Prazo. Escrito como \"30 dias\", vira data ao enviar ao PGR; outro texto vai para as observações.",
   quanto: "Custo estimado da ação. Grava ao sair do campo e sai no laudo.",
   prioridade: "De Baixa a Crítica, grava na hora. A IA só troca a prioridade se ela ainda estiver em Média.",
-  setor: "Move a ação para outro setor do laudo ou para as ações gerais. O plano sai agrupado assim no laudo.",
+  setor: "Marque os setores da ação: um, vários ou Todos os setores. Sem nenhum marcado, vale como geral do laudo.",
 } as const;

@@ -17,11 +17,16 @@ import {
 } from "@/lib/hooks/useAetAcoes";
 import {
   ACAO_PADRAO,
-  ROTULO_ACOES_GERAIS,
+  ROTULO_TODOS_SETORES,
   acoesEnviaveis,
-  agruparAcoesPorSetor,
+  camposSetoresDaAcao,
   contextoIaDaAcao,
+  idsSetoresDaAcao,
+  ordenarAcoesDoPlano,
   prazoIaParaTexto,
+  rotuloSetoresDaAcao,
+  setorCombinado,
+  setoresDaAcao,
 } from "@/lib/aet/acoes";
 import { formatarPrazoAcao } from "@/lib/acoes/prazo";
 import { htmlVazio } from "@/lib/texto-rico";
@@ -35,9 +40,10 @@ import type {
 
 // Plano de Ação 5W2H do laudo AET. Espelho do da Investigação de Acidente
 // (components/investigacao-acidente/PlanoAcaoTable), com três diferenças que
-// vêm do próprio AET: as ações são AGRUPADAS POR SETOR do laudo (o técnico
-// monta o plano setor a setor, e é assim que sai impresso); cada ação pode
-// ser rascunhada pelo assistente de IA a partir da recomendação do setor; e o
+// vêm do próprio AET: cada ação marca os SETORES do laudo a que se aplica
+// (vários, todos ou nenhum = geral — 0.3.407; antes era um setor por ação);
+// cada ação pode ser rascunhada pelo assistente de IA a partir das
+// recomendações dos setores marcados; e o
 // plano tem porta para o Plano de Ação do PGR (acoes_5w2h central, v208) —
 // a NR-17, item 17.3.6 "b", manda incorporar as medidas da AET lá.
 
@@ -128,13 +134,9 @@ export default function PlanoAcaoTable({
     }
   }
 
-  // A MESMA regra do PDF e da prévia (lib/aet/acoes). Aqui a tela mostra
-  // TODOS os setores, com ou sem ação — é onde o botão "Adicionar" mora.
-  const porGrupo = useMemo(() => {
-    const m = new Map<string | null, AetAcao[]>();
-    for (const g of agruparAcoesPorSetor(acoes, setores)) m.set(g.setor?.id ?? null, g.acoes);
-    return m;
-  }, [acoes, setores]);
+  // 0.3.407: lista ÚNICA, na MESMA ordem do PDF e da prévia (lib/aet/acoes). A ação não fica mais amarrada a um
+  // setor: cada uma marca os setores a que se aplica (ou "todos", ou nenhum = geral do laudo).
+  const ordenadas = useMemo(() => ordenarAcoesDoPlano(acoes, setores), [acoes, setores]);
 
   const totalPorStatus = useMemo(() => {
     const r: Record<StatusAcaoApreciacao, number> = {
@@ -149,12 +151,13 @@ export default function PlanoAcaoTable({
     return r;
   }, [acoes]);
 
-  async function handleAdicionar(idSetor: string | null) {
+  async function handleAdicionar() {
     try {
+      // Nasce geral; o técnico marca os setores na própria ação.
       const row = await criar.mutateAsync({
         id_relatorio: idRelatorio,
-        id_setor: idSetor,
-        ordem: acoes.length,
+        ...camposSetoresDaAcao([], false),
+        ordem: acoes.reduce((m, a) => Math.max(m, a.ordem + 1), acoes.length),
       });
       setExpandida(row.id_acao);
     } catch {
@@ -169,8 +172,6 @@ export default function PlanoAcaoTable({
       </div>
     );
   }
-
-  const gerais = porGrupo.get(null) ?? [];
 
   return (
     <div className="space-y-4">
@@ -216,141 +217,79 @@ export default function PlanoAcaoTable({
         onCancel={() => setConfirmarEnvio(false)}
       />
 
-      {setores.length === 0 && gerais.length === 0 && (
-        <div className="rounded-md border border-dashed border-gray-300 bg-gray-50 px-3 py-6 text-center text-xs text-gray-500">
-          Este laudo ainda não tem setores. Cadastre-os em <strong>Setores / Riscos</strong> — o plano é montado setor a setor.
-          {!readOnly && " Ações gerais do laudo podem ser adicionadas abaixo."}
-        </div>
-      )}
+      <RecomendacoesDosSetores setores={setores} />
 
-      {setores.map((setor, idx) => (
-        <GrupoSetor
-          key={setor.id}
-          titulo={`Setor ${idx + 1}: ${setor.nome_setor?.trim() || "(sem nome)"}`}
-          recomendacoes={setor.recomendacoes}
-          acoes={porGrupo.get(setor.id) ?? []}
-          onAdicionar={() => handleAdicionar(setor.id)}
-          adicionando={criar.isPending}
-          readOnly={readOnly}
-        >
-          {(porGrupo.get(setor.id) ?? []).map((a) => (
+      <section className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <header className="flex flex-wrap items-center gap-2 bg-gray-700 px-3 py-2">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-white">Ações do plano</h3>
+          <span className="text-[10px] text-gray-300">{acoes.length} ação(ões)</span>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={handleAdicionar}
+              disabled={criar.isPending}
+              className="ml-auto inline-flex items-center gap-1 rounded-md border border-marca-primary/40 bg-white px-2 py-1 text-[11px] font-semibold text-marca-primary hover:bg-marca-primary/5 disabled:opacity-50"
+            >
+              {criar.isPending ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}
+              Adicionar ação
+            </button>
+          )}
+        </header>
+        {ordenadas.length === 0 ? (
+          <p className="px-3 py-4 text-center text-xs text-gray-400">
+            Nenhuma ação ainda.{!readOnly && " Clique em “Adicionar ação” e marque os setores a que ela se aplica."}
+          </p>
+        ) : (
+          ordenadas.map((a) => (
             <AcaoRow
               key={a.id_acao}
               acao={a}
               setores={setores}
-              setorAtual={setor}
               empresa={empresa}
               noCentral={noCentral.has(a.id_acao)}
               expandida={expandida === a.id_acao}
               onToggle={() => setExpandida((cur) => (cur === a.id_acao ? null : a.id_acao))}
               readOnly={readOnly}
             />
-          ))}
-        </GrupoSetor>
-      ))}
-
-      {/* Ações sem setor — e as de setor que foi apagado do laudo depois. */}
-      {(gerais.length > 0 || !readOnly) && (
-        <GrupoSetor
-          titulo={ROTULO_ACOES_GERAIS}
-          recomendacoes={null}
-          acoes={gerais}
-          onAdicionar={() => handleAdicionar(null)}
-          adicionando={criar.isPending}
-          readOnly={readOnly}
-          discreto
-        >
-          {gerais.map((a) => (
-            <AcaoRow
-              key={a.id_acao}
-              acao={a}
-              setores={setores}
-              setorAtual={null}
-              empresa={empresa}
-              noCentral={noCentral.has(a.id_acao)}
-              expandida={expandida === a.id_acao}
-              onToggle={() => setExpandida((cur) => (cur === a.id_acao ? null : a.id_acao))}
-              readOnly={readOnly}
-            />
-          ))}
-        </GrupoSetor>
-      )}
+          ))
+        )}
+      </section>
     </div>
   );
 }
 
-function GrupoSetor({
-  titulo,
-  recomendacoes,
-  acoes,
-  onAdicionar,
-  adicionando,
-  readOnly,
-  discreto,
-  children,
-}: {
-  titulo: string;
-  recomendacoes: string | null | undefined;
-  acoes: AetAcao[];
-  onAdicionar: () => void;
-  adicionando: boolean;
-  readOnly: boolean;
-  discreto?: boolean;
-  children: React.ReactNode;
-}) {
-  const [verRecom, setVerRecom] = useState(false);
-  const temRecom = !htmlVazio(recomendacoes);
+/**
+ * As recomendações que o ergonomista escreveu em cada setor (Setores / Riscos), juntas num quadro recolhível — é a
+ * referência para escrever as ações, e o que a IA lê dos setores marcados.
+ */
+function RecomendacoesDosSetores({ setores }: { setores: AetSetor[] }) {
+  const [aberto, setAberto] = useState(false);
+  const comRecom = setores.filter((s) => !htmlVazio(s.recomendacoes));
+  if (comRecom.length === 0) return null;
   return (
-    <section className={cn("overflow-hidden rounded-lg border bg-white", discreto ? "border-dashed border-gray-300" : "border-gray-200")}>
-      <header className={cn("flex flex-wrap items-center gap-2 px-3 py-2", discreto ? "bg-gray-50/60" : "bg-gray-700")}>
-        <h3 className={cn("text-[11px] font-bold uppercase tracking-wider", discreto ? "text-gray-600" : "text-white")}>
-          {titulo}
-        </h3>
-        <span className={cn("text-[10px]", discreto ? "text-gray-500" : "text-gray-300")}>
-          {acoes.length} ação(ões)
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {temRecom && (
-            <button
-              type="button"
-              onClick={() => setVerRecom((v) => !v)}
-              className={cn("text-[10px] underline-offset-2 hover:underline", discreto ? "text-gray-600" : "text-gray-200")}
-            >
-              {verRecom ? "Ocultar recomendações" : "Ver recomendações do setor"}
-            </button>
-          )}
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={onAdicionar}
-              disabled={adicionando}
-              className="inline-flex items-center gap-1 rounded-md border border-marca-primary/40 bg-white px-2 py-1 text-[11px] font-semibold text-marca-primary hover:bg-marca-primary/5 disabled:opacity-50"
-            >
-              {adicionando ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}
-              Adicionar ação
-            </button>
-          )}
+    <section className="overflow-hidden rounded-lg border border-amber-200 bg-amber-50/40">
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] font-semibold text-gray-700 hover:bg-amber-50"
+      >
+        <ChevronRight className={cn("size-3.5 transition-transform", aberto && "rotate-90")} />
+        Recomendações registradas nos setores ({comRecom.length})
+      </button>
+      {aberto && (
+        <div className="space-y-2 border-t border-amber-100 px-3 py-2">
+          {comRecom.map((s) => (
+            <div key={s.id}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                Setor {setores.indexOf(s) + 1}: {s.nome_setor?.trim() || "(sem nome)"}
+              </p>
+              <div
+                className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_p]:my-1"
+                dangerouslySetInnerHTML={{ __html: s.recomendacoes ?? "" }}
+              />
+            </div>
+          ))}
         </div>
-      </header>
-
-      {verRecom && temRecom && (
-        // A recomendação que o ergonomista escreveu no setor (Setores / Riscos).
-        // É a referência para escrever as ações — e o que a IA lê.
-        <div className="border-b border-gray-100 bg-amber-50/40 px-3 py-2">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">Recomendações registradas no setor</p>
-          <div
-            className="prose prose-xs max-w-none text-xs leading-relaxed text-gray-700 [&_p]:my-1"
-            dangerouslySetInnerHTML={{ __html: recomendacoes ?? "" }}
-          />
-        </div>
-      )}
-
-      {acoes.length === 0 ? (
-        <p className="px-3 py-4 text-center text-xs text-gray-400">
-          Nenhuma ação {discreto ? "geral" : "neste setor"}.
-        </p>
-      ) : (
-        <div>{children}</div>
       )}
     </section>
   );
@@ -359,7 +298,6 @@ function GrupoSetor({
 function AcaoRow({
   acao,
   setores,
-  setorAtual,
   empresa,
   noCentral,
   expandida,
@@ -368,7 +306,6 @@ function AcaoRow({
 }: {
   acao: AetAcao;
   setores: AetSetor[];
-  setorAtual: AetSetor | null;
   empresa: EmpresaLike;
   /** Já foi copiada para o acoes_5w2h central (Plano de Ação do PGR). */
   noCentral: boolean;
@@ -411,18 +348,30 @@ function AcaoRow({
     });
   }
 
-  function moverParaSetor(idSetor: string) {
+  // 0.3.407: os setores marcados na ação (vários, todos ou nenhum = geral do laudo).
+  const todos = !!acao.todos_setores;
+  const idsMarcados = idsSetoresDaAcao(acao);
+  const setoresMarcados = setoresDaAcao(acao, setores);
+
+  function salvarSetores(ids: string[], marcarTodos: boolean) {
     atualizar.mutate({
       id_relatorio: acao.id_relatorio,
       id_acao: acao.id_acao,
-      id_setor: idSetor || null,
+      ...camposSetoresDaAcao(ids, marcarTodos),
     });
   }
 
+  function alternarSetor(id: string) {
+    // Ids de setor apagado do laudo saem na primeira mudança.
+    const validos = idsMarcados.filter((x) => setores.some((s) => s.id === x));
+    salvarSetores(validos.includes(id) ? validos.filter((x) => x !== id) : [...validos, id], false);
+  }
+
   // Mesmo assistente do /acoes central (gerar-acao-ia, Groq). A diferença é o
-  // contexto: aqui o "risco" é o setor do AET, e o que pesa é a recomendação
-  // do ergonomista. Preenche SÓ o que está vazio e grava na hora — se ficasse
-  // só no estado local, fechar a linha sem sair do campo perderia o texto.
+  // contexto: aqui o "risco" são os setores marcados do AET, e o que pesa é a
+  // recomendação do ergonomista em cada um. Preenche SÓ o que está vazio e grava
+  // na hora — se ficasse só no estado local, fechar a linha sem sair do campo
+  // perderia o texto.
   async function gerarComIA() {
     setGerandoIA(true);
     try {
@@ -431,7 +380,7 @@ function AcaoRow({
       const { data, error } = await supabase.functions.invoke("gerar-acao-ia", {
         body: contextoIaDaAcao({
           empresa: empresa ? { nome: empresa.nome_empresa, cnpj: empresa.cnpj } : null,
-          setor: setorAtual,
+          setor: setorCombinado(setoresMarcados),
           parcial: {
             what_acao: whatVazio ? "" : whatAcao,
             why_justificativa: whyJust,
@@ -450,7 +399,7 @@ function AcaoRow({
       const novo = {
         what: whatVazio ? str(ai.what_acao) || whatAcao : whatAcao,
         why: whyJust || str(ai.why_justificativa),
-        where: whereLocal || str(ai.where_local) || (setorAtual?.nome_setor ?? ""),
+        where: whereLocal || str(ai.where_local) || (todos || setoresMarcados.length ? rotuloSetoresDaAcao(acao, setores) : ""),
         who: whoResp || str(ai.who_responsavel),
         how: howMetodo || str(ai.how_metodo),
         howMuch: howMuch || str(ai.how_much_custo),
@@ -489,9 +438,9 @@ function AcaoRow({
   }
 
   const concluida = acao.status === "Concluida";
-  // Setor que não existe mais no laudo: a ação aparece nas gerais, e aqui
-  // dizemos por quê, em vez de deixar o seletor vazio em silêncio.
-  const setorSumiu = !!acao.id_setor && !setores.some((s) => s.id === acao.id_setor);
+  // Setor que não existe mais no laudo: some da lista da ação, e aqui dizemos
+  // por quê, em vez de deixar a marcação mudar em silêncio.
+  const setorSumiu = !todos && idsMarcados.some((id) => !setores.some((s) => s.id === id));
 
   return (
     <div className={cn("border-b border-gray-100 last:border-b-0", concluida && "bg-emerald-50/30")}>
@@ -519,8 +468,25 @@ function AcaoRow({
           <p className={cn("truncate text-sm font-medium text-gray-900", concluida && "line-through opacity-70")}>
             {acao.what_acao}
           </p>
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {todos ? (
+              <span className="rounded-full border border-marca-primary/30 bg-marca-primary/5 px-1.5 py-px text-[10px] font-medium text-marca-primary">
+                {ROTULO_TODOS_SETORES}
+              </span>
+            ) : setoresMarcados.length ? (
+              setoresMarcados.map((s) => (
+                <span key={s.id} className="rounded-full border border-gray-200 bg-gray-50 px-1.5 py-px text-[10px] text-gray-600">
+                  {s.nome_setor?.trim() || "(sem nome)"}
+                </span>
+              ))
+            ) : (
+              <span className="rounded-full border border-dashed border-gray-300 px-1.5 py-px text-[10px] text-gray-500">
+                Geral do laudo
+              </span>
+            )}
+          </div>
           {setorSumiu && (
-            <p className="text-[10px] text-amber-700">O setor desta ação foi removido do laudo — escolha outro abaixo.</p>
+            <p className="text-[10px] text-amber-700">Um setor desta ação foi removido do laudo — confira os setores marcados abaixo.</p>
           )}
         </div>
         <div className="hidden shrink-0 items-center gap-2 text-[11px] text-gray-500 sm:flex">
@@ -571,7 +537,7 @@ function AcaoRow({
                 type="button"
                 onClick={gerarComIA}
                 disabled={gerandoIA}
-                title="Rascunha os campos vazios a partir da recomendação do setor. Revise antes de usar."
+                title="Rascunha os campos vazios a partir das recomendações dos setores marcados. Revise antes de usar."
                 className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-white px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50"
               >
                 {gerandoIA ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3" />}
@@ -659,21 +625,6 @@ function AcaoRow({
                   ))}
                 </select>
               </Campo>
-              <Campo label="Setor" dica={DICAS_AET_PLANO.setor}>
-                <select
-                  value={setorSumiu ? "" : (acao.id_setor ?? "")}
-                  onChange={(e) => moverParaSetor(e.target.value)}
-                  disabled={readOnly}
-                  className={cn(inputClass, "w-auto max-w-[16rem]")}
-                >
-                  <option value="">{ROTULO_ACOES_GERAIS}</option>
-                  {setores.map((s, i) => (
-                    <option key={s.id} value={s.id}>
-                      Setor {i + 1}: {s.nome_setor?.trim() || "(sem nome)"}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
             </div>
             {!readOnly && (
               <button
@@ -684,6 +635,47 @@ function AcaoRow({
               >
                 <Trash2 className="size-3" /> Excluir
               </button>
+            )}
+          </div>
+          {/* 0.3.407: a ação vale para os setores marcados — nenhum marcado = geral do laudo. */}
+          <div>
+            <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-gray-600">
+              <Dica texto={DICAS_AET_PLANO.setor}>Setores</Dica>
+            </span>
+            {setores.length === 0 ? (
+              <p className="text-[11px] text-gray-500">
+                Este laudo ainda não tem setores (cadastre em <strong>Setores / Riscos</strong>). Sem setor, a ação vale como geral do laudo.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                <ChipSetor
+                  marcado={todos}
+                  onClick={() => salvarSetores([], !todos)}
+                  disabled={readOnly}
+                  destaque
+                >
+                  {ROTULO_TODOS_SETORES}
+                </ChipSetor>
+                {setores.map((s, i) => (
+                  <ChipSetor
+                    key={s.id}
+                    marcado={todos || idsMarcados.includes(s.id)}
+                    onClick={() => alternarSetor(s.id)}
+                    disabled={readOnly || todos}
+                  >
+                    Setor {i + 1}: {s.nome_setor?.trim() || "(sem nome)"}
+                  </ChipSetor>
+                ))}
+              </div>
+            )}
+            {setores.length > 0 && (
+              <p className="mt-1 text-[10px] text-gray-500">
+                {todos
+                  ? "Vale para todos os setores do laudo, inclusive os que forem criados depois."
+                  : setoresMarcados.length
+                    ? `Vale para: ${rotuloSetoresDaAcao(acao, setores)}.`
+                    : "Nenhum setor marcado: a ação vale como geral do laudo."}
+              </p>
             )}
           </div>
         </div>
@@ -705,6 +697,48 @@ function AcaoRow({
 
 const inputClass =
   "w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs focus:border-marca-primary focus:outline-none focus:ring-1 focus:ring-marca-primary/30 disabled:bg-gray-50";
+
+function ChipSetor({
+  marcado,
+  onClick,
+  disabled,
+  destaque,
+  children,
+}: {
+  marcado: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  destaque?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={marcado}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:cursor-default",
+        marcado
+          ? "border-marca-primary bg-marca-primary text-white"
+          : "border-gray-300 bg-white text-gray-700 hover:border-marca-primary/50 hover:bg-marca-primary/5",
+        destaque && !marcado && "font-semibold",
+        disabled && !marcado && "opacity-60",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-flex size-3 items-center justify-center rounded-sm border text-[9px] leading-none",
+          marcado ? "border-white bg-white text-marca-primary" : "border-gray-400",
+        )}
+      >
+        {marcado ? "✓" : ""}
+      </span>
+      {children}
+    </button>
+  );
+}
 
 function Campo({ label, dica, children }: { label: string; dica?: string; children: React.ReactNode }) {
   return (

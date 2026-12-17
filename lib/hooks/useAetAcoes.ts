@@ -42,6 +42,9 @@ export function useAetAcoes(id_relatorio: string | null | undefined) {
 export interface CriarAetAcaoInput {
   id_relatorio: string;
   id_setor?: string | null;
+  /** v417 (0.3.407): os setores marcados; `todos_setores` = vale para o laudo inteiro. */
+  id_setores?: string[];
+  todos_setores?: boolean;
   ordem: number;
   what_acao?: string;
   why_justificativa?: string | null;
@@ -62,7 +65,9 @@ export function useCriarAetAcao() {
       const row: AetAcao = {
         id_acao: gerarId("AAC"),
         id_relatorio: input.id_relatorio,
-        id_setor: input.id_setor ?? null,
+        id_setor: input.id_setor ?? input.id_setores?.[0] ?? null,
+        id_setores: input.id_setores ?? (input.id_setor ? [input.id_setor] : []),
+        todos_setores: input.todos_setores ?? false,
         ordem: input.ordem,
         what_acao: input.what_acao?.trim() || ACAO_PADRAO,
         why_justificativa: input.why_justificativa ?? null,
@@ -92,6 +97,8 @@ export interface AtualizarAetAcaoInput {
   id_relatorio: string;
   id_acao: string;
   id_setor?: string | null;
+  id_setores?: string[];
+  todos_setores?: boolean;
   what_acao?: string;
   why_justificativa?: string | null;
   where_local?: string | null;

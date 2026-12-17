@@ -4,7 +4,13 @@ import {
   acaoCentralDeAetAcao,
   acoesEnviaveis,
   agruparAcoesPorSetor,
+  camposSetoresDaAcao,
   contextoIaDaAcao,
+  idsSetoresDaAcao,
+  ordenarAcoesDoPlano,
+  rotuloSetoresDaAcao,
+  setorCombinado,
+  setoresDaAcao,
   prazoIaParaTexto,
   prazoTextoParaData,
 } from "./acoes";
@@ -258,5 +264,76 @@ describe("acaoCentralDeAetAcao", () => {
     const c = acaoCentralDeAetAcao(acao({ id_setor: "S-APAGADO" }), OPTS);
     assert.equal(c.where_local, null);
     assert.equal(c.observacoes, "Origem: AET 6d2ef44c de 02/09/2026");
+  });
+});
+
+describe("ação com vários setores (0.3.407 / v417)", () => {
+  const TRES = [...SETORES, { id: "S-HOS", nome_setor: "HOSPEDAGEM" }];
+
+  test("idsSetoresDaAcao lê id_setores e, sem ele, o id_setor antigo", () => {
+    assert.deepEqual(idsSetoresDaAcao(acao({ id_setores: ["S-ADM", "S-COZ", "S-ADM"] })), ["S-ADM", "S-COZ"]);
+    assert.deepEqual(idsSetoresDaAcao(acao({ id_setor: "S-COZ", id_setores: [] })), ["S-COZ"]);
+    assert.deepEqual(idsSetoresDaAcao(acao({ id_setor: "S-COZ" })), ["S-COZ"]);
+    assert.deepEqual(idsSetoresDaAcao(acao()), []);
+  });
+
+  test("setoresDaAcao segue a ordem do laudo, some o setor apagado e 'todos' traz todos", () => {
+    const a = acao({ id_setores: ["S-HOS", "S-APAGADO", "S-COZ"] });
+    assert.deepEqual(setoresDaAcao(a, TRES).map((s) => s.id), ["S-COZ", "S-HOS"]);
+    assert.equal(setoresDaAcao(acao({ todos_setores: true }), TRES).length, 3);
+  });
+
+  test("rotuloSetoresDaAcao: todos, lista de nomes ou geral", () => {
+    assert.equal(rotuloSetoresDaAcao(acao({ todos_setores: true, id_setores: ["S-COZ"] }), TRES), "Todos os setores");
+    assert.equal(rotuloSetoresDaAcao(acao({ id_setores: ["S-HOS", "S-COZ"] }), TRES), "COZINHA, HOSPEDAGEM");
+    assert.equal(rotuloSetoresDaAcao(acao(), TRES), "Geral do laudo");
+    assert.equal(rotuloSetoresDaAcao(acao({ id_setores: ["S-APAGADO"] }), TRES), "Geral do laudo");
+  });
+
+  test("camposSetoresDaAcao grava a lista e o id_setor antigo (1º marcado; null em todos)", () => {
+    assert.deepEqual(camposSetoresDaAcao(["S-ADM", "S-COZ", "S-ADM"], false), { id_setores: ["S-ADM", "S-COZ"], todos_setores: false, id_setor: "S-ADM" });
+    assert.deepEqual(camposSetoresDaAcao(["S-ADM"], true), { id_setores: [], todos_setores: true, id_setor: null });
+    assert.deepEqual(camposSetoresDaAcao([], false), { id_setores: [], todos_setores: false, id_setor: null });
+  });
+
+  test("ordenarAcoesDoPlano: todos primeiro, depois pelo 1º setor do laudo, gerais no fim", () => {
+    const ordem = ordenarAcoesDoPlano(
+      [
+        acao({ id_acao: "geral", ordem: 0 }),
+        acao({ id_acao: "hos", id_setores: ["S-HOS"], ordem: 1 }),
+        acao({ id_acao: "adm+hos", id_setores: ["S-HOS", "S-ADM"], ordem: 2 }),
+        acao({ id_acao: "todos", todos_setores: true, ordem: 3 }),
+        acao({ id_acao: "coz-antiga", id_setor: "S-COZ", ordem: 4 }),
+        acao({ id_acao: "coz", id_setores: ["S-COZ"], ordem: 5 }),
+      ],
+      TRES,
+    ).map((a) => a.id_acao);
+    assert.deepEqual(ordem, ["todos", "coz-antiga", "coz", "adm+hos", "hos", "geral"]);
+  });
+
+  test("setorCombinado junta nomes e recomendações para a IA", () => {
+    assert.equal(setorCombinado([]), null);
+    assert.equal(setorCombinado([TRES[0]])?.id, "S-COZ");
+    const c = setorCombinado([
+      { id: "S-COZ", nome_setor: "COZINHA", recomendacoes: "<p>Bancada mais alta</p>" },
+      { id: "S-ADM", nome_setor: "ADMINISTRATIVO", recomendacoes: null },
+      { id: "S-HOS", nome_setor: "HOSPEDAGEM", recomendacoes: "Carrinho leve" },
+    ]);
+    assert.equal(c?.nome_setor, "COZINHA, ADMINISTRATIVO, HOSPEDAGEM");
+    assert.equal(c?.recomendacoes, "COZINHA: Bancada mais alta | HOSPEDAGEM: Carrinho leve");
+    assert.equal(c?.parecer_tecnico, null);
+    const ctx = contextoIaDaAcao({ empresa: null, setor: c, parcial: {} });
+    assert.equal(ctx.risco?.medidasRecomendadas, "COZINHA: Bancada mais alta | HOSPEDAGEM: Carrinho leve");
+  });
+
+  test("envio ao PGR leva os vários setores nas observações e no 'onde'", () => {
+    const base = { idEmpresa: "E1", referencia: "AET x", setores: TRES, createdBy: null, hoje: "2026-12-17", gerarIdAcao: () => "ACA-1" };
+    const v = acaoCentralDeAetAcao(acao({ id_setores: ["S-HOS", "S-COZ"] }), base);
+    assert.equal(v.where_local, "COZINHA, HOSPEDAGEM");
+    assert.match(v.observacoes ?? "", /Setores: COZINHA, HOSPEDAGEM/);
+    const t = acaoCentralDeAetAcao(acao({ todos_setores: true }), base);
+    assert.equal(t.where_local, "Todos os setores do laudo");
+    const um = acaoCentralDeAetAcao(acao({ id_setor: "S-ADM" }), base);
+    assert.match(um.observacoes ?? "", /Setor: ADMINISTRATIVO/);
   });
 });

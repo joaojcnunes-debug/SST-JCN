@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "aet-plano-acao-varios-setores",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "AET: ação do plano com vários setores",
+    texto:
+      "No Plano de Ação da AET, a ação não fica mais presa a um setor: em cada uma você marca os setores a que ela se " +
+      "aplica (um, vários ou \"Todos os setores\"). Sem nenhum marcado, vale como geral do laudo. A tela virou uma lista " +
+      "única, com as recomendações dos setores num quadro no topo, e no laudo/PDF o plano sai numa tabela só com a coluna " +
+      "Setor(es). A IA lê as recomendações de todos os setores marcados.",
+    onde: "AET › Preencher laudo › Plano de Ação e AET › Laudo / Imprimir",
+    impacto: "As ações que já existiam continuam no setor delas. Ao enviar para o Plano de Ação do PGR, os setores vão no \"Onde\" e nas observações.",
+    versoes: ["0.3.407"],
+  },
+  {
     id: "comercial-por-tema-condicoes",
     data: "2026-12-17",
     tipo: "melhoria",
