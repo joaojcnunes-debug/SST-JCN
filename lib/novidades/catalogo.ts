@@ -41,6 +41,17 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-botao-modulos",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "Gestão: botão Módulos no menu",
+    texto:
+      "No rodapé da barra lateral da Gestão há o botão Módulos, que abre a tela com todos os módulos. " +
+      "O Voltar agora volta para a tela em que você estava antes da Gestão.",
+    onde: "Gestão › barra lateral (rodapé)",
+    versoes: ["0.3.404"],
+  },
+  {
     id: "aet-matriz-etapa2",
     data: "2026-12-16",
     tipo: "melhoria",

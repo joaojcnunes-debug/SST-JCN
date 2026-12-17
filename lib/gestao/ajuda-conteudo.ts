@@ -34,6 +34,7 @@ const BASE: TopicoAjuda[] = [
       { tipo: "p", texto: "Na barra lateral, em **Espaços**, passe o mouse sobre um espaço, pasta ou lista para ver os botões: Compartilhar, Nova pasta, Nova lista, Renomear e Excluir. **+ Lista** fica dentro do espaço e **+ Novo espaço** no fim do menu." },
       { tipo: "dica", texto: "Só os **gestores da Gestão** criam, renomeiam e excluem espaços, pastas e listas. Lista excluída vai para a **Lixeira** com status, campos, etiquetas, automações e formulários." },
       { tipo: "p", texto: "**Pesquisar listas…** procura no nome da lista, da pasta e do espaço, sem acento. Esc limpa." },
+      { tipo: "p", texto: "No rodapé da barra lateral: **Módulos** abre a tela com todos os módulos do sistema; **Voltar** volta para a tela em que você estava antes da Gestão." },
     ],
   },
   {
