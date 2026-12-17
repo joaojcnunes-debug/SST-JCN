@@ -411,3 +411,78 @@ test("grupo com a seção dos treinamentos: pendências dos itens, total à part
   assert.equal(mp.itens![0].mes, undefined);
   assert.equal(mp.itens![0].tema, itens[0].tema);
 });
+
+// ── 0.3.406: por tema com as condições; a troca refaz os itens; a tabela do PDF continua na página seguinte ─────────────────
+import { CAMPOS_CONDICAO, alturaItemPdf, condicoesComTexto, ehItemDeIntervencao, paginarItens, reorganizarIntervencoes, type ItemOrcamento } from "./modelo";
+
+const met = (forma: string, duracao: string | null = null) => ({ forma, duracao, avaliacao: "Lista de presença", certificado: "Emitido ao final" });
+const opCond: OportunidadeSugestao = {
+  produto: "Intervenção psicossocial", nomeProduto: "Intervenção psicossocial", detalhes: [], setores: [],
+  intervencoes: [
+    { idItem: "L1", setor: "Administrativo", risco: "Assédio", intervencao: "Treinamento Assédio", modalidade: "Presencial", idIntervencao: "INT-A", metodo: met("Encontro presencial") },
+    { idItem: "L2", setor: "Escritório", risco: "Assédio", intervencao: "Treinamento Assédio", modalidade: "Presencial", idIntervencao: "INT-A", metodo: met("Outro texto", "1 a 2 horas") },
+    { idItem: "L3", setor: "Obra", risco: "Assédio", intervencao: "Treinamento Assédio", modalidade: "EAD", idIntervencao: "INT-A", metodo: met("Curso gravado") },
+    { idItem: "L4", setor: "Obra", risco: "Sobrecarga", intervencao: "Pausas", modalidade: "Presencial", idIntervencao: "INT-B", metodo: null },
+  ],
+};
+
+test("0.3.406: o item por tema traz as condições de cada modalidade (o campo vazio é completado pela outra linha)", () => {
+  const itens = sugerirItens([opCond], catEncontro, "tema");
+  const ass = itens.find((i) => i.descricao === "Treinamento Assédio")!;
+  assert.deepEqual(ass.condicoes, [
+    { modalidade: "Presencial", forma: "Encontro presencial", avaliacao: "Lista de presença", duracao: "1 a 2 horas", certificado: "Emitido ao final" },
+    { modalidade: "EAD", forma: "Curso gravado", avaliacao: "Lista de presença", duracao: null, certificado: "Emitido ao final" },
+  ]);
+  assert.equal(ass.detalhe, "Setores: Administrativo, Escritório, Obra · Riscos: Assédio · Presencial + EAD");
+  // sem método descrito: sem condições (o PDF fica como antes)
+  assert.equal(itens.find((i) => i.descricao === "Pausas")!.condicoes, undefined);
+  assert.equal(CAMPOS_CONDICAO.length, 4);
+});
+
+test("0.3.406: por setor e por risco, cada linha leva a condição dela", () => {
+  const itens = sugerirItens([opCond], [], "setor");
+  assert.deepEqual(itens.find((i) => i.idItem === "L3")!.condicoes, [{ modalidade: "EAD", forma: "Curso gravado", avaliacao: "Lista de presença", duracao: null, certificado: "Emitido ao final" }]);
+  assert.equal(itens.find((i) => i.idItem === "L4")!.condicoes, undefined);
+  assert.deepEqual(condicoesComTexto({ condicoes: [{ modalidade: "X", forma: " ", avaliacao: null, duracao: null, certificado: null }] }), []);
+});
+
+test("0.3.406: trocar a organização refaz só os itens de intervenção, no lugar deles, e guarda o valor digitado", () => {
+  const nr: ItemOrcamento = { id: "NR", descricao: "NR-35", quantidade: 10, unidade: "por participante", valor: 80, produto: "Treinamentos NR" };
+  const livre: ItemOrcamento = { id: "LV", descricao: "Item livre", quantidade: 1, unidade: "unidade", valor: 5 };
+  const porSetor = sugerirItens([opCond], [], "setor").map((i) => (i.idItem === "L1" ? { ...i, valor: 300 } : i));
+  const itens = [nr, ...porSetor, livre];
+  assert.equal(itens.filter(ehItemDeIntervencao).length, 4);
+
+  const t = reorganizarIntervencoes(itens, [opCond], catEncontro, "tema");
+  assert.deepEqual(t.itens.map((i) => i.descricao), ["NR-35", "Pausas", "Treinamento Assédio", "Item livre"]);
+  assert.equal(t.novos.length, 2); // os temas são novos: recebem o preço sugerido
+  assert.ok(t.itens.find((i) => i.descricao === "Treinamento Assédio")!.condicoes?.length);
+
+  // de volta por risco: a linha L1 volta com o valor que foi digitado por setor
+  const tAjustado = t.itens.map((i) => (i.descricao === "Pausas" ? { ...i, valor: 999 } : i));
+  const r = reorganizarIntervencoes(porSetor.map((i) => i), [opCond], [], "risco");
+  assert.equal(r.itens.find((i) => i.idItem === "L1")!.valor, 300);
+  assert.equal(r.itens[0].grupo, "Risco: Assédio");
+  // tema → tema mantém o valor do tema
+  assert.equal(reorganizarIntervencoes(tAjustado, [opCond], catEncontro, "tema").itens.find((i) => i.descricao === "Pausas")!.valor, 999);
+  // sem itens de intervenção, nada muda
+  assert.deepEqual(reorganizarIntervencoes([nr, livre], [opCond], [], "tema").itens, [nr, livre]);
+});
+
+test("0.3.406: a tabela do PDF continua na página seguinte quando passa da altura; curta, fica numa parte só", () => {
+  const curto = sugerirItens([opCond], catEncontro, "tema");
+  const p1 = paginarItens(curto);
+  assert.equal(p1.partes.length, 1);
+  assert.equal(p1.rodapeSozinho, false);
+
+  const longo = Array.from({ length: 30 }, () => sugerirItens([opCond], catEncontro, "tema")).flat();
+  const p2 = paginarItens(longo);
+  assert.ok(p2.partes.length > 1);
+  assert.deepEqual(p2.partes.flat(), longo); // nenhum item some nem repete
+  assert.ok(alturaItemPdf(longo[1]) > alturaItemPdf({ descricao: "X" }));
+  // cada parte respeita a altura (com a faixa repetida no começo da parte)
+  for (const [k, parte] of p2.partes.entries()) {
+    const h = parte.reduce((s, i, n) => s + alturaItemPdf(i, !!i.grupo && n === 0), 0);
+    assert.ok(h <= (k === 0 ? 190 : 225), `parte ${k}: ${h}`);
+  }
+});

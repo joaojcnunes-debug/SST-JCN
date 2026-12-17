@@ -40,6 +40,10 @@ import {
   TITULO_CIPA,
   abreFaixa,
   aceitaAnexoExames,
+  CAMPOS_CONDICAO,
+  condicoesComTexto,
+  ehItemDeIntervencao,
+  reorganizarIntervencoes,
   cipaVazia,
   dadosDoModelo,
   modeloComNome,
@@ -148,14 +152,18 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
         nomeProduto: NOME_PRODUTO[o.produto],
         detalhes: o.detalhes,
         setores: o.setores,
-        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade, idIntervencao: i.idIntervencao ?? null })),
+        intervencoes: o.intervencoes?.filter((i) => (i.empresas ? empresasSemVenda(i).length > 0 : !i.venda)).map((i) => ({ idItem: i.idItem, setor: i.setor, risco: i.risco, intervencao: i.intervencao, modalidade: i.modalidade, idIntervencao: i.idIntervencao ?? null, metodo: i.metodo ?? null })),
         plano: o.plano ?? null,
       }));
   }, [comercial, idEmpresa, cartaoGrupo]);
 
   // 0.3.368: as intervenções psicossociais entram organizadas por setor ou por risco (escolha do cartão das Oportunidades).
   // 0.3.371: ou por tema (o padrão do cartão).
-  const [por, setPor] = useState<OrganizarItens>(porInicial ?? "setor");
+  // 0.3.406: num orçamento já gravado, a lista começa como os itens estão (tema, risco ou setor).
+  const [por, setPor] = useState<OrganizarItens>(
+    porInicial ??
+      (existente?.dados.itens?.some((i) => i.tema) ? "tema" : existente?.dados.itens?.some((i) => i.grupo?.startsWith("Risco:")) ? "risco" : "setor"),
+  );
   // 0.3.371: itens de tema recém-trazidos recebem o preço sugerido assim que a conta chega (o catálogo traz o do cliente de referência).
   const [preencher, setPreencher] = useState<string[]>([]);
   const [modelo, setModelo] = useState<ModeloOrcamento>(existente?.modelo ?? "essencial");
@@ -445,7 +453,17 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                 {oportunidades.length > 0 && (
                   <>
                     {oportunidades.some((o) => o.intervencoes?.length) && (
-                      <select value={por} onChange={(e) => setPor(e.target.value as OrganizarItens)} title="Como as intervenções psicossociais entram ao trazer das oportunidades"
+                      <select value={por} title="Como as intervenções psicossociais aparecem no orçamento: trocar refaz na hora os itens que vieram das oportunidades"
+                        onChange={(e) => {
+                          // 0.3.406 (pedido do usuário): a troca reorganiza os itens de intervenção já trazidos (os outros ficam).
+                          const v = e.target.value as OrganizarItens;
+                          setPor(v);
+                          if (!itens.some(ehItemDeIntervencao)) return;
+                          const r = reorganizarIntervencoes(itens, oportunidades, catalogo, v);
+                          setItens(r.itens);
+                          setPreencher((l) => [...l.filter((id) => r.itens.some((i) => i.id === id)), ...r.novos.filter((i) => i.tema && i.idPreco).map((i) => i.id)]);
+                          if (v === "tema" && !pagamento.trim()) setPagamento(PAGAMENTO_TEMAS);
+                        }}
                         className="rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-900">
                         <option value="tema">Intervenções por tema</option>
                         <option value="setor">Intervenções por setor</option>
@@ -522,6 +540,34 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                                 </select>
                               </label>
                             )}
+                          </div>
+                        )}
+                        {/* 0.3.406 (pedido do usuário): as condições da intervenção (o método do cartão), que saem no PDF. */}
+                        {condicoesComTexto(i).length > 0 && (
+                          <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50/80">
+                            <div className="flex items-center justify-between border-b border-gray-200 px-2 py-0.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Condições (saem no PDF)</span>
+                              {!somenteLeitura && (
+                                <button type="button" onClick={() => mudarItem(i.id, { condicoes: null })} className="text-[10px] text-gray-500 hover:text-red-700" title="Tirar as condições deste item (não saem no PDF)">
+                                  Tirar
+                                </button>
+                              )}
+                            </div>
+                            {condicoesComTexto(i).map((c, k) => (
+                              <div key={k} className="border-t border-dashed border-gray-200 first:border-t-0">
+                                {(condicoesComTexto(i).length > 1 || (i.tema && c.modalidade)) && c.modalidade && (
+                                  <p className="px-2 pt-1 text-[11px] font-semibold text-gray-700">{c.modalidade}</p>
+                                )}
+                                <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 px-2 py-1 text-[11px] lg:grid-cols-4">
+                                  {CAMPOS_CONDICAO.map((x) => (
+                                    <div key={x.campo}>
+                                      <dt className="text-[10px] font-bold uppercase tracking-wide text-gray-500">{x.rotulo}</dt>
+                                      <dd className="text-gray-800">{c[x.campo] || <span className="text-gray-400">—</span>}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </td>

@@ -140,3 +140,23 @@ test("0.3.368: por risco — a ordem, os grupos do PDF, a aba do Excel e o nome 
   assert.equal(int.getCell(1, 2).value, "Setor");
   assert.equal(int.getCell(2, 1).value, "Assédio");
 });
+
+test("0.3.406: por tema — a ordem, a faixa com setores e riscos, a aba do Excel e o nome do arquivo seguem o tema", async () => {
+  const t = dadosDoCartao(cartaoGrupo, "", new Date(), "tema");
+  assert.equal(t.organizarPor, "tema");
+  assert.deepEqual(t.intervencoes.map((x) => x.intervencao), ["Gestão de Estresse", "Treinamento Assédio"]);
+  assert.deepEqual(gruposDeIntervencoes(t).map((g) => [g.nome, g.outros, g.riscos]), [
+    ["Gestão de Estresse", ["Escritório"], ["Sobrecarga"]],
+    ["Treinamento Assédio", ["Obra"], ["Assédio"]],
+  ]);
+  assert.equal(validarCartao(JSON.parse(JSON.stringify(t)))!.organizarPor, "tema");
+  assert.equal(nomeArquivoCartao(t), "Oportunidades-Grupo-Teste-por-tema");
+
+  const Excel = (await import("exceljs")).default;
+  const wb = new Excel.Workbook();
+  await wb.xlsx.load(await planilhaDoCartao(t));
+  const int = wb.getWorksheet("Intervenções por tema")!;
+  assert.deepEqual([1, 2, 3].map((c) => int.getCell(1, c).value), ["Intervenção", "Setor", "Risco"]);
+  assert.equal(int.getCell(2, 1).value, "Gestão de Estresse");
+  assert.equal(wb.getWorksheet("Resumo")!.getRows(1, 20)!.some((r) => r.getCell(2).value === "Por tema"), true);
+});

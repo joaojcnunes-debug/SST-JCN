@@ -19,8 +19,25 @@ export const ROTULO_SITUACAO: Record<SituacaoOportunidade, string> = {
   vendida: "Vendida",
 };
 
-/** 0.3.368 (pedido do usuário): as intervenções organizadas por setor (setor › risco) ou por risco (risco › setor). */
-export type OrganizarPor = "setor" | "risco";
+/**
+ * 0.3.368 (pedido do usuário): as intervenções organizadas por setor (setor › risco) ou por risco (risco › setor).
+ * 0.3.406: ou por tema (a intervenção › setor), o mesmo "Por tema" do orçamento.
+ */
+export type OrganizarPor = "setor" | "risco" | "tema";
+
+/** 0.3.406: o nome do grupo e do "outro lado" em cada organização (Setor › Risco, Risco › Setor, Tema › Setor). */
+export const ROTULO_ORGANIZAR: Record<OrganizarPor, { grupo: string; lado: string; aba: string }> = {
+  setor: { grupo: "Setor", lado: "Risco", aba: "Por setor" },
+  risco: { grupo: "Risco", lado: "Setor", aba: "Por risco" },
+  tema: { grupo: "Tema", lado: "Setor", aba: "Por tema" },
+};
+
+/** 0.3.406: a chave de ordenação de uma linha: [grupo, outro lado, desempate]. */
+export function chavesDaLinha(l: { setor: string; risco: string; intervencao: string }, por: OrganizarPor): [string, string, string] {
+  if (por === "tema") return [l.intervencao, l.setor, l.risco];
+  if (por === "risco") return [l.risco, l.setor, l.intervencao];
+  return [l.setor, l.risco, l.intervencao];
+}
 
 export interface ServicoExportado {
   servico: string;
@@ -175,8 +192,9 @@ export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date 
   const intervencoes = psico
     .flatMap((o) => (o.intervencoes ?? []).map((l) => linhaIntervencao(o, l, totalEmpresas)))
     .sort((a, b) => {
-      const [g1, o1, g2, o2] = por === "risco" ? [a.risco, a.setor, b.risco, b.setor] : [a.setor, a.risco, b.setor, b.risco];
-      return g1.localeCompare(g2, "pt-BR") || o1.localeCompare(o2, "pt-BR") || a.intervencao.localeCompare(b.intervencao, "pt-BR");
+      const ka = chavesDaLinha(a, por);
+      const kb = chavesDaLinha(b, por);
+      return ka[0].localeCompare(kb[0], "pt-BR") || ka[1].localeCompare(kb[1], "pt-BR") || ka[2].localeCompare(kb[2], "pt-BR");
     });
 
   const p = psico.find((o) => o.plano)?.plano ?? null;
@@ -214,26 +232,26 @@ export function dadosDoCartao(c: EmpresaComercial, unidade: string, agora: Date 
   };
 }
 
-/** Nome do arquivo: "Oportunidades-<nome>" sem acento nem símbolo (0.3.368: "-por-risco" quando organizado por risco). */
+/** Nome do arquivo: "Oportunidades-<nome>" sem acento nem símbolo (0.3.368: "-por-risco"; 0.3.406: "-por-tema"). */
 export function nomeArquivoCartao(d: Pick<CartaoExportado, "nome"> & Partial<Pick<CartaoExportado, "organizarPor">>): string {
   const base = d.nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  return `Oportunidades-${base || "empresa"}${d.organizarPor === "risco" ? "-por-risco" : ""}`;
+  return `Oportunidades-${base || "empresa"}${d.organizarPor === "risco" ? "-por-risco" : d.organizarPor === "tema" ? "-por-tema" : ""}`;
 }
 
 /**
- * 0.3.368: as intervenções em grupos (o setor ou o risco, conforme `organizarPor`), na ordem em que já vêm de
- * `dadosDoCartao`. O PDF desenha uma faixa por grupo; `outros` são os riscos (ou setores) do grupo.
+ * 0.3.368: as intervenções em grupos (o setor, o risco ou — 0.3.406 — o tema, conforme `organizarPor`), na ordem em que já
+ * vêm de `dadosDoCartao`. O PDF desenha uma faixa por grupo; `outros` são os riscos (por setor) ou os setores (por risco e
+ * por tema); `riscos`, os riscos do grupo (a faixa do tema mostra os dois).
  */
-export function gruposDeIntervencoes(d: Pick<CartaoExportado, "intervencoes" | "organizarPor">): { nome: string; outros: string[]; linhas: IntervencaoExportada[] }[] {
-  const risco = d.organizarPor === "risco";
-  const out: { nome: string; outros: string[]; linhas: IntervencaoExportada[] }[] = [];
+export function gruposDeIntervencoes(d: Pick<CartaoExportado, "intervencoes" | "organizarPor">): { nome: string; outros: string[]; riscos: string[]; linhas: IntervencaoExportada[] }[] {
+  const out: { nome: string; outros: string[]; riscos: string[]; linhas: IntervencaoExportada[] }[] = [];
   for (const l of d.intervencoes) {
-    const nome = risco ? l.risco : l.setor;
-    const outro = risco ? l.setor : l.risco;
+    const [nome, outro] = chavesDaLinha(l, d.organizarPor);
     let g = out[out.length - 1];
-    if (!g || g.nome !== nome) out.push((g = { nome, outros: [], linhas: [] }));
+    if (!g || g.nome !== nome) out.push((g = { nome, outros: [], riscos: [], linhas: [] }));
     g.linhas.push(l);
     if (!g.outros.includes(outro)) g.outros.push(outro);
+    if (!g.riscos.includes(l.risco)) g.riscos.push(l.risco);
   }
   return out;
 }
@@ -261,7 +279,7 @@ export function validarCartao(x: unknown): CartaoExportado | null {
   const p = o.plano && typeof o.plano === "object" ? (o.plano as Record<string, unknown>) : null;
   return {
     tipo: o.tipo === "grupo" ? "grupo" : "empresa",
-    organizarPor: o.organizarPor === "risco" ? "risco" : "setor",
+    organizarPor: o.organizarPor === "risco" ? "risco" : o.organizarPor === "tema" ? "tema" : "setor",
     nome: s(o.nome),
     cnpj: sn(o.cnpj),
     unidade: s(o.unidade),
@@ -340,7 +358,7 @@ export async function planilhaDoCartao(d: CartaoExportado): Promise<ArrayBuffer>
   d.informacoes.forEach((x, i) => par(i === 0 ? "Informações" : "", x));
   par("Liberação", d.liberacao);
   par(`Parecer da equipe${d.liberacao ? " (grupo)" : ""}`, d.parecer);
-  if (d.intervencoes.length) par("Intervenções organizadas", d.organizarPor === "risco" ? "Por risco" : "Por setor");
+  if (d.intervencoes.length) par("Intervenções organizadas", ROTULO_ORGANIZAR[d.organizarPor].aba);
   par("Gerado em", d.geradoEm);
 
   tabela(
@@ -353,17 +371,19 @@ export async function planilhaDoCartao(d: CartaoExportado): Promise<ArrayBuffer>
 
   if (d.intervencoes.length) {
     const grupo = d.tipo === "grupo";
-    // 0.3.368: por risco, a coluna Risco vem primeiro (e a ordem das linhas segue o risco).
-    const risco = d.organizarPor === "risco";
+    // 0.3.368: por risco, a coluna Risco vem primeiro (e a ordem das linhas segue o risco). 0.3.406: por tema, a Intervenção.
+    const por = d.organizarPor;
+    const cols = (x: { setor: string; risco: string; intervencao: string }) =>
+      por === "tema" ? [x.intervencao, x.setor, x.risco] : por === "risco" ? [x.risco, x.setor, x.intervencao] : [x.setor, x.risco, x.intervencao];
     tabela(
       wb,
-      risco ? "Intervenções por risco" : "Intervenções por setor",
-      [...(risco ? ["Risco", "Setor"] : ["Setor", "Risco"]), "Intervenção", ...(grupo ? ["Empresas"] : []), "Modalidade", "Responsável", "Situação", "Venda", ...CAMPOS_METODO.map((c) => c.rotulo)],
+      `Intervenções ${ROTULO_ORGANIZAR[por].aba.toLowerCase()}`,
+      [...cols({ setor: "Setor", risco: "Risco", intervencao: "Intervenção" }), ...(grupo ? ["Empresas"] : []), "Modalidade", "Responsável", "Situação", "Venda", ...CAMPOS_METODO.map((c) => c.rotulo)],
       d.intervencoes.map((x) => [
-        ...(risco ? [x.risco, x.setor] : [x.setor, x.risco]), x.intervencao, ...(grupo ? [x.empresas] : []), x.modalidade, x.responsavel, x.situacao, x.venda,
+        ...cols(x), ...(grupo ? [x.empresas] : []), x.modalidade, x.responsavel, x.situacao, x.venda,
         ...CAMPOS_METODO.map((c) => x.metodo[c.campo]),
       ]),
-      [24, 24, 34, ...(grupo ? [22] : []), 14, 22, 20, 30, 40, 30, 40, 40],
+      [...(por === "tema" ? [34, 24, 24] : [24, 24, 34]), ...(grupo ? [22] : []), 14, 22, 20, 30, 40, 30, 40, 40],
     );
   }
 

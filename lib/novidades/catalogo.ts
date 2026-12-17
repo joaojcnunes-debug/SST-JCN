@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-por-tema-condicoes",
+    data: "2026-12-17",
+    tipo: "melhoria",
+    titulo: "Comercial: \"Por tema\" com os treinamentos e as condições, no cartão e no orçamento",
+    texto:
+      "No cartão das Oportunidades, as intervenções psicossociais ganharam o \"Por tema\": cada treinamento com os setores, " +
+      "os riscos, a modalidade, o responsável e a forma de realização, avaliação, duração e certificado (sai também no Excel " +
+      "e no PDF). No orçamento, trocar \"Intervenções por tema / setor / risco\" reorganiza os itens na hora, e cada item leva " +
+      "as condições do treinamento, que saem no PDF. Tabela longa continua na página seguinte.",
+    onde: "Comercial › Oportunidades (cartão aberto) e Orçamentos › Novo / editar",
+    impacto: "O valor digitado volta quando o mesmo item já estava no orçamento. As condições de um item podem ser tiradas (botão Tirar).",
+    versoes: ["0.3.406"],
+  },
+  {
     id: "aet-etapa3-owas-fatores",
     data: "2026-12-17",
     tipo: "melhoria",
