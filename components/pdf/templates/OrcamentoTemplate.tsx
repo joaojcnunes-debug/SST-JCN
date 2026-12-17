@@ -11,9 +11,12 @@ import { Fragment, type ReactNode } from "react";
 import type { Marca } from "@/lib/orcamentos/marcas";
 import {
   EXCLUSOES_ESSENCIAL,
+  CAMPOS_CONDICAO,
   abreFaixa,
   aceitaAnexoExames,
   centavos,
+  condicoesComTexto,
+  paginarItens,
   condicoesCipa,
   dataCurta,
   dataPorExtenso,
@@ -43,9 +46,35 @@ import {
   type Orcamento,
 } from "@/lib/orcamentos/modelo";
 
-/** A tabela de itens (Treinamentos, Avulso e, 0.3.371, a seção dos treinamentos do grupo). */
-function TabelaItens({ itens, treino, total }: { itens: ItemOrcamento[]; treino: boolean; total: number }) {
-  const temas = soTemas(itens);
+/**
+ * 0.3.406: as condições da intervenção (forma, avaliação, duração e certificado; por modalidade), embaixo do nome do item —
+ * as mesmas da tela do orçamento e do cartão das Oportunidades.
+ */
+function CondicoesDoItem({ i }: { i: ItemOrcamento }) {
+  const lista = condicoesComTexto(i);
+  if (!lista.length) return null;
+  return (
+    <>
+      {lista.map((c, k) => (
+        <div key={k} className="cond">
+          {c.modalidade && <b>{c.modalidade}</b>}
+          <div className="cg">
+            {CAMPOS_CONDICAO.map((x) => (
+              <div key={x.campo}><span>{x.rotulo}</span>{c[x.campo] || "—"}</div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * A tabela de itens (Treinamentos, Avulso e, 0.3.371, a seção dos treinamentos do grupo). 0.3.406: com `total` null, é uma
+ * parte que continua na página seguinte (sem a linha do total).
+ */
+function TabelaItens({ itens, treino, total, todos }: { itens: ItemOrcamento[]; treino: boolean; total: number | null; todos?: ItemOrcamento[] }) {
+  const temas = soTemas(todos ?? itens);
   return (
     <table className="it">
       <thead>
@@ -59,7 +88,7 @@ function TabelaItens({ itens, treino, total }: { itens: ItemOrcamento[]; treino:
             <Fragment key={i.id}>
               {faixa && <tr className="faixa"><td colSpan={4}>{faixa}</td></tr>}
               <tr>
-                <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}</td>
+                <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}<CondicoesDoItem i={i} /></td>
                 <td className="n">{i.quantidade}</td>
                 <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
                 <td className="n">R$ {fmtValor(subtotalItem(i))}</td>
@@ -67,7 +96,7 @@ function TabelaItens({ itens, treino, total }: { itens: ItemOrcamento[]; treino:
             </Fragment>
           );
         })}
-        <tr className="tot"><td colSpan={3}>Total</td><td className="n">R$ {fmtValor(total)}</td></tr>
+        {total != null && <tr className="tot"><td colSpan={3}>Total</td><td className="n">R$ {fmtValor(total)}</td></tr>}
       </tbody>
     </table>
   );
@@ -134,6 +163,11 @@ export function estiloOrcamento(m: Marca): string {
   table.it td small { display: block; color: ${c.cinza}; font-size: 7.4pt; margin-top: .6mm; }
   table.it tr.faixa td { background: ${c.fundo}; color: ${c.grafite}; font-weight: 700; font-size: 7.8pt; padding: 1.8mm 3mm; border-bottom: 0.8px solid ${c.borda}; }
   table.it tr.tot td { background: ${c.principal}; color: #fff; font-weight: 700; border: 0; }
+  table.it .cond { margin-top: 1.4mm; padding-top: 1mm; border-top: 0.6px dashed ${c.borda}; font-size: 7pt; line-height: 1.35; color: ${c.grafite}; }
+  table.it .cond > b { display: block; font-size: 7.2pt; font-weight: 600; color: ${c.escura}; }
+  table.it .cond .cg { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4mm; row-gap: 0.8mm; margin-top: 0.6mm; }
+  table.it .cond .cg span { display: block; font-size: 6pt; letter-spacing: .6px; text-transform: uppercase; color: ${c.cinza}; font-weight: 600; }
+  .continua { margin-top: 2mm; font-size: 7.6pt; color: ${c.cinza}; text-align: right; }
   .fim { margin-top: 12mm; padding-bottom: 18mm; break-inside: avoid; }
   .data { font-size: 9pt; color: ${c.cinza}; margin-bottom: 14mm; }
   .ass { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14mm; row-gap: 12mm; }
@@ -408,17 +442,30 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       // 0.3.371 (Fase 3): os treinamentos psicossociais (e serviços adicionais) do grupo, fora do valor mensal.
       if (d.itens?.length) {
         const temas = soTemas(d.itens);
-        out.push({
-          titulo: "Treinamentos", sub: o.cliente_nome, corpo: (
-            <>
-              {pill(temas ? "Treinamentos psicossociais" : "Treinamentos e serviços adicionais", temas ? "um tema por mês" : "fora do valor mensal")}
-              <div className="sec">{temas ? "TEMAS" : "ITENS DA PROPOSTA"}</div>
-              <TabelaItens itens={d.itens} treino={temas} total={totalItens(d.itens)} />
-              <div className="nota">Estes valores não fazem parte do valor mensal do grupo.</div>
-              {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
-            </>
-          ),
+        const todos = d.itens;
+        const fechamento = (
+          <>
+            <div className="nota">Estes valores não fazem parte do valor mensal do grupo.</div>
+            {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
+          </>
+        );
+        // 0.3.406: a tabela longa (ou com as condições das intervenções) continua nas páginas seguintes.
+        const { partes, rodapeSozinho } = paginarItens(todos, 225, 225, 35);
+        partes.forEach((parte, k) => {
+          const ultima = k === partes.length - 1;
+          out.push({
+            titulo: "Treinamentos", sub: k === 0 ? o.cliente_nome : `${o.cliente_nome} · continuação`, corpo: (
+              <>
+                {k === 0 && pill(temas ? "Treinamentos psicossociais" : "Treinamentos e serviços adicionais", temas ? "um tema por mês" : "fora do valor mensal")}
+                <div className="sec">{temas ? "TEMAS" : "ITENS DA PROPOSTA"}{k > 0 ? " (CONTINUAÇÃO)" : ""}</div>
+                <TabelaItens itens={parte} todos={todos} treino={temas} total={ultima ? totalItens(todos) : null} />
+                {!ultima && <div className="continua">Continua na próxima página.</div>}
+                {ultima && !rodapeSozinho && fechamento}
+              </>
+            ),
+          });
         });
+        if (rodapeSozinho) out.push({ titulo: "Treinamentos", sub: o.cliente_nome, corpo: fechamento });
       }
       out.push({
         titulo: "Investimento", sub: o.cliente_nome, corpo: (
@@ -554,19 +601,33 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       const total = totalOrcamento(o.modelo, d);
       const treino = o.modelo === "treinamentos";
       const temas = treino && soTemas(itens);
-      out.push({
-        titulo: "Orçamento", sub: emitido, corpo: (
-          <>
-            <Cliente cols={clientePadrao} />
-            {pill(treino ? (temas ? "Treinamentos psicossociais" : "Treinamentos de SST") : "Serviços", treino ? (temas ? "um tema por mês" : "valores por participante") : "serviço complementar ao contrato")}
-            <div className="sec">{treino ? (temas ? "TEMAS" : "TREINAMENTOS") : "ITENS DA PROPOSTA"}</div>
-            <TabelaItens itens={itens} treino={treino} total={total} />
-            {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
-            <Observacoes o={o} />
-            <Assinaturas m={m} o={o} />
-          </>
-        ),
+      const secao = treino ? (temas ? "TEMAS" : "TREINAMENTOS") : "ITENS DA PROPOSTA";
+      const fechamento = (
+        <>
+          {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
+          <Observacoes o={o} />
+          <Assinaturas m={m} o={o} />
+        </>
+      );
+      // 0.3.406: a tabela longa (ou com as condições das intervenções) continua nas páginas seguintes; com tudo numa página,
+      // sai como antes.
+      const { partes, rodapeSozinho } = paginarItens(itens);
+      partes.forEach((parte, k) => {
+        const ultima = k === partes.length - 1;
+        out.push({
+          titulo: "Orçamento", sub: k === 0 ? emitido : `${o.cliente_nome} · continuação`, corpo: (
+            <>
+              {k === 0 && <Cliente cols={clientePadrao} />}
+              {k === 0 && pill(treino ? (temas ? "Treinamentos psicossociais" : "Treinamentos de SST") : "Serviços", treino ? (temas ? "um tema por mês" : "valores por participante") : "serviço complementar ao contrato")}
+              <div className="sec">{secao}{k > 0 ? " (CONTINUAÇÃO)" : ""}</div>
+              <TabelaItens itens={parte} todos={itens} treino={treino} total={ultima ? total : null} />
+              {!ultima && <div className="continua">Continua na próxima página.</div>}
+              {ultima && !rodapeSozinho && fechamento}
+            </>
+          ),
+        });
       });
+      if (rodapeSozinho) out.push({ titulo: "Orçamento", sub: o.cliente_nome, corpo: fechamento });
     }
   }
 

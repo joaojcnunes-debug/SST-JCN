@@ -14,7 +14,7 @@ import PessoaComFoto from "@/components/ui/PessoaComFoto";
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 import { rotuloMes, type MetodoTexto, type PlanoDoVendedor } from "@/lib/comercial/plano";
 import toast from "react-hot-toast";
-import { dadosDoCartao, nomeArquivoCartao, planilhaDoCartao, type OrganizarPor } from "@/lib/comercial/exportar-cartao";
+import { ROTULO_ORGANIZAR, chavesDaLinha, dadosDoCartao, nomeArquivoCartao, planilhaDoCartao, type OrganizarPor } from "@/lib/comercial/exportar-cartao";
 import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileDown, FileSpreadsheet, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
 import { useComercial, useDesfazerVenda, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
@@ -399,9 +399,10 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
   const nVender = c.oportunidades.filter((o) => A_VENDER.includes(o.situacao)).length;
   // 0.3.368: o seletor Por setor / Por risco só aparece quando o cartão tem intervenções psicossociais.
   const temIntervencoes = c.oportunidades.some((o) => o.produto === "Intervenção psicossocial" && (o.intervencoes?.length ?? 0) > 0);
-  // 0.3.371 (Fase 3): "Por tema" (o padrão) vale para o orçamento; o Excel, o PDF e a tabela saem por setor nele.
-  const [porCartao, setPorCartao] = useState<OrganizarPor | "tema">("tema");
-  const porExportar: OrganizarPor = porCartao === "tema" ? "setor" : porCartao;
+  // 0.3.371 (Fase 3): "Por tema" (o padrão) vale para o orçamento. 0.3.406 (pedido do usuário): e também para a tabela das
+  // intervenções, o Excel e o PDF (um bloco por treinamento, com os setores, riscos e o método).
+  const [porCartao, setPorCartao] = useState<OrganizarPor>("tema");
+  const porExportar = porCartao;
   return (
     <li
       className={cn(
@@ -490,7 +491,7 @@ function CartaoEmpresa({ c, unidade, aberta, onAlternar }: { c: EmpresaComercial
               <div className="inline-flex items-center rounded-lg border border-gray-300 bg-white p-0.5 text-xs font-medium shadow-sm" role="group" aria-label="Organizar as intervenções do Excel, do PDF e do orçamento">
                 {(["tema", "setor", "risco"] as const).map((k) => (
                   <button key={k} type="button" onClick={() => setPorCartao(k)} aria-pressed={porCartao === k}
-                    title={k === "tema" ? "Orçamento com um item por tema (intervenção), com o preço do encontro mensal. O Excel e o PDF saem por setor." : "Como as intervenções psicossociais saem no Excel, no PDF e no orçamento"}
+                    title={k === "tema" ? "Um bloco por treinamento (tema), com os setores, riscos e o método; no orçamento, um item por tema com o preço do encontro mensal." : "Como as intervenções psicossociais saem na tabela, no Excel, no PDF e no orçamento"}
                     className={cn("rounded-md px-2.5 py-1", porCartao === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
                     {k === "tema" ? "Por tema" : k === "setor" ? "Por setor" : "Por risco"}
                   </button>
@@ -734,23 +735,28 @@ function ItemJustificativa({ texto }: { texto: string }) {
  * As intervenções que a Conciliação indicou: Setor, Risco, Intervenção, Modalidade, Responsável, Prazo e,
  * desde a 0.3.247, a Situação e a Venda de cada uma.
  */
-/** 0.3.329: as intervenções agrupadas pelo setor ou pelo risco; dentro do grupo, em blocos do outro lado (risco ou setor). */
-function agruparLinhas(linhas: readonly LinhaIntervencaoOferta[], por: "setor" | "risco") {
-  const grupo = (l: LinhaIntervencaoOferta) => (por === "setor" ? l.setor : l.risco);
-  const outro = (l: LinhaIntervencaoOferta) => (por === "setor" ? l.risco : l.setor);
+/**
+ * 0.3.329: as intervenções agrupadas pelo setor ou pelo risco; dentro do grupo, em blocos do outro lado (risco ou setor).
+ * 0.3.406 (pedido do usuário): ou pelo tema (a intervenção), com um bloco por setor; `riscos` são os riscos do grupo.
+ */
+function agruparLinhas(linhas: readonly LinhaIntervencaoOferta[], por: OrganizarPor) {
+  const grupo = (l: LinhaIntervencaoOferta) => chavesDaLinha(l, por)[0];
+  const outro = (l: LinhaIntervencaoOferta) => chavesDaLinha(l, por)[1];
+  const resto = (l: LinhaIntervencaoOferta) => chavesDaLinha(l, por)[2];
   const mapa = new Map<string, LinhaIntervencaoOferta[]>();
   for (const l of linhas) mapa.set(grupo(l), [...(mapa.get(grupo(l)) ?? []), l]);
   return [...mapa.entries()]
     .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
     .map(([nome, ls]) => {
-      const ordenadas = [...ls].sort((x, y) => outro(x).localeCompare(outro(y), "pt-BR") || x.intervencao.localeCompare(y.intervencao, "pt-BR"));
+      const ordenadas = [...ls].sort((x, y) => outro(x).localeCompare(outro(y), "pt-BR") || resto(x).localeCompare(resto(y), "pt-BR"));
       const blocos: { nome: string; linhas: LinhaIntervencaoOferta[] }[] = [];
       for (const l of ordenadas) {
         const ultimo = blocos[blocos.length - 1];
         if (ultimo && ultimo.nome === outro(l)) ultimo.linhas.push(l);
         else blocos.push({ nome: outro(l), linhas: [l] });
       }
-      return { nome, total: ls.length, blocos, outros: blocos.map((b) => b.nome) };
+      const riscos = [...new Set(ls.map((l) => l.risco))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      return { nome, total: ls.length, blocos, outros: blocos.map((b) => b.nome), riscos };
     });
 }
 
@@ -764,16 +770,19 @@ const COL_LADO = "w-44 shrink-0";
 function TabelaIntervencoes({ idEmpresa, o, por, setPor, nomesEmpresas }: { idEmpresa: string; o: Oportunidade; por: OrganizarPor; setPor: (p: OrganizarPor) => void; nomesEmpresas?: Map<string, string> }) {
   // 0.3.329 (pedido do João): ver por setor ou por risco, como na Conciliação por grupo; cada intervenção é um cartão com sombra
   // (efeito de profundidade) e o método no rodapé dele. 0.3.368: a escolha é a mesma do Excel, do PDF e do orçamento do cartão.
+  // 0.3.406: Por tema, um bloco por treinamento (a faixa com os setores e os riscos), um cartão por setor dentro dele.
   const grupos = agruparLinhas(o.intervencoes ?? [], por);
+  const porTema = por === "tema";
+  const rot = ROTULO_ORGANIZAR[por];
   return (
     <div className="overflow-x-auto rounded-xl border border-indigo-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50 px-3 py-2">
         <p className="text-xs font-bold uppercase tracking-wide text-indigo-900">Intervenções psicossociais</p>
         <div className="inline-flex rounded-lg border border-indigo-200 bg-white p-0.5 text-xs font-medium" role="group" aria-label="Mostrar as intervenções">
-          {(["setor", "risco"] as const).map((k) => (
+          {(["tema", "setor", "risco"] as const).map((k) => (
             <button key={k} type="button" onClick={() => setPor(k)} aria-pressed={por === k}
               className={cn("rounded-md px-2.5 py-1", por === k ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:text-gray-900")}>
-              {k === "setor" ? "Por setor" : "Por risco"}
+              {ROTULO_ORGANIZAR[k].aba}
             </button>
           ))}
         </div>
@@ -793,20 +802,21 @@ function TabelaIntervencoes({ idEmpresa, o, por, setPor, nomesEmpresas }: { idEm
           <section key={g.nome} className="border-t border-indigo-100 first:border-t-0">
             {/* A faixa do grupo vem primeiro: o setor (com quantas intervenções) ou o risco (com os setores em que aparece). */}
             <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 border-b-2 border-indigo-200 bg-indigo-50/70 px-3 py-2">
-              <span className="text-xs font-semibold text-indigo-700">{por === "setor" ? "Setor:" : "Risco:"}</span>
+              <span className="text-xs font-semibold text-indigo-700">{rot.grupo}:</span>
               <span className="font-bold text-gray-900">{g.nome}</span>
               <span className="text-xs text-gray-500">
                 ·{" "}
                 {por === "setor"
                   ? `${g.total} ${g.total === 1 ? "intervenção" : "intervenções"}`
                   : `${g.outros.length === 1 ? "Setor" : `Setores (${g.outros.length})`}: ${g.outros.join(", ")}`}
+                {porTema && ` · ${g.riscos.length === 1 ? "Risco" : `Riscos (${g.riscos.length})`}: ${g.riscos.join(", ")}`}
               </span>
             </div>
             {/* Os títulos das colunas, na mesma grade dos cartões. */}
             <div className="flex gap-3 px-3 pt-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">
-              <span className={cn(COL_LADO, "text-center")}>{por === "setor" ? "Risco" : "Setor"}</span>
+              <span className={cn(COL_LADO, "text-center")}>{rot.lado}</span>
               <div className={cn(COLS_CARTAO, "flex-1 text-center")}>
-                <span>Intervenção</span>
+                <span>{porTema ? "Risco" : "Intervenção"}</span>
                 <span>Modalidade</span>
                 <span>Responsável</span>
                 <span className="text-amber-800">Situação</span>
@@ -831,7 +841,7 @@ function TabelaIntervencoes({ idEmpresa, o, por, setPor, nomesEmpresas }: { idEm
                         className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-md ring-1 ring-black/5 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg">
                         <div className={cn(COLS_CARTAO, "items-center text-center text-sm text-gray-700")}>
                           <p className="px-3 py-2.5 font-semibold text-gray-900">
-                            {l.intervencao}
+                            {porTema ? l.risco : l.intervencao}
                             {l.empresas && nomesEmpresas && (
                               <span className="block text-[11px] font-normal text-gray-500" title={l.empresas.map((id) => nomesEmpresas.get(id) ?? id).join("\n")}>
                                 {l.empresas.length === nomesEmpresas.size ? "Todas as empresas do grupo" : `${l.empresas.length} de ${nomesEmpresas.size} empresas`}

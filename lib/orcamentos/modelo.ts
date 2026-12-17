@@ -10,7 +10,7 @@
 
 import type { MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { HORAS_ENCONTRO_PADRAO, type Direcionadores } from "@/lib/precificacao/calcular";
-import { chaveTema, rotuloModalidade, type PlanoDoVendedor } from "@/lib/comercial/plano";
+import { chaveTema, rotuloModalidade, type MetodoTexto, type PlanoDoVendedor } from "@/lib/comercial/plano";
 
 export type ModeloOrcamento = "essencial" | "grupo" | "vida" | "cipa" | "treinamentos" | "avulso" | "exames";
 /** 0.3.372 (v392): "aguardando_aprovacao" = pedido de aprovação do desconto aberto (só as funções do banco põem e tiram). */
@@ -94,6 +94,75 @@ export interface ItemOrcamento {
   horasEncontro?: number | null;
   /** 0.3.371: o mês do plano (1..N) em que o tema entra; só na tela (o PDF não muda nesta fase). */
   mes?: number | null;
+  /**
+   * 0.3.406 (pedido do usuário): as condições da intervenção psicossocial — por modalidade, a forma de realização, a avaliação
+   * de aprendizado, a duração e o certificado (o método da Conciliação, o mesmo do cartão das Oportunidades). Sai na tela e no PDF.
+   */
+  condicoes?: CondicaoItem[] | null;
+}
+
+/** 0.3.406: o método de uma modalidade da intervenção, como vai para o orçamento. */
+export interface CondicaoItem {
+  modalidade: string | null;
+  forma: string | null;
+  avaliacao: string | null;
+  duracao: string | null;
+  certificado: string | null;
+}
+
+/** 0.3.406: os campos das condições, na ordem do cartão das Oportunidades. */
+export const CAMPOS_CONDICAO: { campo: Exclude<keyof CondicaoItem, "modalidade">; rotulo: string }[] = [
+  { campo: "forma", rotulo: "Forma de realização" },
+  { campo: "avaliacao", rotulo: "Avaliação de aprendizado" },
+  { campo: "duracao", rotulo: "Duração" },
+  { campo: "certificado", rotulo: "Certificado" },
+];
+
+/** 0.3.406: as condições que têm algum texto (as vazias não aparecem na tela nem no PDF). */
+export const condicoesComTexto = (i: Pick<ItemOrcamento, "condicoes">) => (i.condicoes ?? []).filter((c) => CAMPOS_CONDICAO.some((x) => c[x.campo]?.trim()));
+
+/**
+ * 0.3.406: a altura aproximada (mm) de um item na tabela do PDF — a página do orçamento tem altura fixa, então a tabela
+ * longa continua na página seguinte. Conta as linhas da descrição, do detalhe e das condições (2 × 2 campos por modalidade).
+ */
+export function alturaItemPdf(i: Pick<ItemOrcamento, "descricao" | "detalhe" | "condicoes">, comFaixa = false): number {
+  const linhas = (t: string | null | undefined, porLinha: number) => Math.max(1, Math.ceil((t ?? "").length / porLinha));
+  // Medidas do PDF (Chromium, 17/12/2026): célula da descrição com ~118 mm; um tema com detalhe e uma condição ≈ 38 mm.
+  let h = 4.8 + 4.2 * linhas(i.descricao, 72);
+  if (i.detalhe) h += 0.6 + 3 * linhas(i.detalhe, 95);
+  for (const c of condicoesComTexto(i)) {
+    h += 3 + (c.modalidade ? 3.4 : 0);
+    // 2 linhas de 2 campos; cada linha tem a altura do campo mais longo.
+    for (const par of [[c.forma, c.avaliacao], [c.duracao, c.certificado]]) h += 2.8 + 3.3 * Math.max(linhas(par[0], 42), linhas(par[1], 42));
+  }
+  return h + (comFaixa ? 7.5 : 0);
+}
+
+/**
+ * 0.3.406: os itens repartidos nas páginas do PDF. `capPrimeira` e `capDemais` são os mm livres da 1ª página e das seguintes
+ * para a tabela (com o total) e o fechamento; `rodape` é o fechamento (pagamento, observações e assinaturas), que vai depois da
+ * última parte ou, se não couber, sozinho numa página nova. Com tudo numa página só, sai uma parte (o PDF fica como antes).
+ */
+export function paginarItens(itens: readonly ItemOrcamento[], capPrimeira = 190, capDemais = 225, rodape = 85): { partes: ItemOrcamento[][]; rodapeSozinho: boolean } {
+  const TOTAL = 9;
+  const partes: ItemOrcamento[][] = [[]];
+  let usado = 0;
+  itens.forEach((i, n) => {
+    const cap = partes.length === 1 ? capPrimeira : capDemais;
+    const atual = partes[partes.length - 1];
+    // A faixa do grupo abre na troca de grupo e, numa parte nova, de novo no primeiro item (a tabela repete o grupo).
+    const comFaixa = !!i.grupo && (atual.length === 0 || !!abreFaixa(itens, n));
+    const h = alturaItemPdf(i, comFaixa);
+    if (atual.length > 0 && usado + h + TOTAL > cap) {
+      partes.push([i]);
+      usado = alturaItemPdf(i, !!i.grupo);
+    } else {
+      atual.push(i);
+      usado += h;
+    }
+  });
+  const capUltima = partes.length === 1 ? capPrimeira : capDemais;
+  return { partes, rodapeSozinho: usado + TOTAL + rodape > capUltima };
 }
 
 /** 0.3.368: as faixas da tabela de itens — um item abre faixa quando tem grupo e o anterior não tinha o mesmo. */
@@ -720,7 +789,7 @@ export interface OportunidadeSugestao {
   nomeProduto: string;
   detalhes: string[];
   setores: { nome: string; expostos: number }[];
-  intervencoes?: { idItem: string; setor: string; risco: string; intervencao: string; modalidade: string | null; idIntervencao?: string | null }[];
+  intervencoes?: { idItem: string; setor: string; risco: string; intervencao: string; modalidade: string | null; idIntervencao?: string | null; metodo?: MetodoTexto | null }[];
   /** 0.3.371: o Plano de intervenções (meses e o mês de cada tema). */
   plano?: PlanoDoVendedor | null;
 }
@@ -783,6 +852,8 @@ export function sugerirItens(oportunidades: readonly OportunidadeSugestao[], cat
           produto: o.produto,
           idItem: i.idItem,
           idPreco: p?.id_preco ?? null,
+          // 0.3.406: o método da intervenção (forma, avaliação, duração e certificado) também por setor e por risco.
+          ...(condicaoDaLinha(i) ? { condicoes: [condicaoDaLinha(i)!] } : {}),
         });
       }
     } else if (o.produto === "AET" && o.setores.length) {
@@ -911,6 +982,15 @@ export interface TemaDaOportunidade {
   riscos: string[];
   modalidades: string[];
   idItens: string[];
+  /** 0.3.406: o método de cada modalidade do tema (o primeiro texto encontrado em cada campo). */
+  condicoes: CondicaoItem[];
+}
+
+/** 0.3.406: a condição (método) de uma linha da oportunidade, ou null quando a equipe não descreveu nada. */
+function condicaoDaLinha(i: { modalidade: string | null; metodo?: MetodoTexto | null }): CondicaoItem | null {
+  const t = (v: string | null | undefined) => v?.trim() || null;
+  const c: CondicaoItem = { modalidade: t(i.modalidade), forma: t(i.metodo?.forma), avaliacao: t(i.metodo?.avaliacao), duracao: t(i.metodo?.duracao), certificado: t(i.metodo?.certificado) };
+  return CAMPOS_CONDICAO.some((x) => c[x.campo]) ? c : null;
 }
 
 /** Os temas (intervenções juntas pela chave do tema) das linhas a vender, na ordem do nome. */
@@ -919,11 +999,18 @@ export function temasDaOportunidade(o: Pick<OportunidadeSugestao, "intervencoes"
   for (const i of o.intervencoes ?? []) {
     if (!i.intervencao.trim()) continue;
     const chave = chaveTema({ id_intervencao: i.idIntervencao ?? null, nome: i.intervencao });
-    const t = m.get(chave) ?? { chave, nome: i.intervencao.trim(), setores: [], riscos: [], modalidades: [], idItens: [] };
+    const t = m.get(chave) ?? { chave, nome: i.intervencao.trim(), setores: [], riscos: [], modalidades: [], idItens: [], condicoes: [] };
     juntar(t.setores, i.setor);
     juntar(t.riscos, i.risco);
     juntar(t.modalidades, i.modalidade);
     if (!t.idItens.includes(i.idItem)) t.idItens.push(i.idItem);
+    // 0.3.406: uma condição por modalidade; um campo vazio é completado pela próxima linha que o tiver.
+    const c = condicaoDaLinha(i);
+    if (c) {
+      const igual = t.condicoes.find((x) => norm(x.modalidade ?? "") === norm(c.modalidade ?? ""));
+      if (!igual) t.condicoes.push(c);
+      else for (const x of CAMPOS_CONDICAO) igual[x.campo] ??= c[x.campo];
+    }
     m.set(chave, t);
   }
   return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -949,7 +1036,44 @@ export function itemDoTema(t: TemaDaOportunidade, catalogo: readonly PrecoCatalo
     idItens: [...t.idItens],
     horasEncontro: HORAS_ENCONTRO_PADRAO,
     mes: mesDoTemaNoPlano(plano, t.nome),
+    ...(t.condicoes.length ? { condicoes: t.condicoes.map((c) => ({ ...c })) } : {}),
   };
+}
+
+/** 0.3.406: o item veio das intervenções psicossociais das oportunidades (por setor, por risco ou por tema). */
+export const ehItemDeIntervencao = (i: Pick<ItemOrcamento, "produto" | "idItem" | "tema" | "idItens">) =>
+  i.produto === "Intervenção psicossocial" && (!!i.idItem || !!i.tema || !!i.idItens?.length);
+
+/**
+ * 0.3.406 (pedido do usuário): trocar "Intervenções por tema / setor / risco" refaz os itens de intervenção que vieram das
+ * oportunidades, no lugar do primeiro deles; os outros itens ficam. O valor digitado volta quando a mesma linha (por setor ou
+ * risco) ou o mesmo tema já estava no orçamento; o tema novo fica com o preço do encontro (e a tela pede o sugerido).
+ */
+export function reorganizarIntervencoes(
+  itens: readonly ItemOrcamento[],
+  oportunidades: readonly OportunidadeSugestao[],
+  catalogo: readonly PrecoCatalogo[],
+  por: OrganizarItens,
+): { itens: ItemOrcamento[]; novos: ItemOrcamento[] } {
+  const primeiro = itens.findIndex(ehItemDeIntervencao);
+  if (primeiro < 0) return { itens: [...itens], novos: [] };
+  const antigos = itens.filter(ehItemDeIntervencao);
+  const valorDe = (n: ItemOrcamento) =>
+    antigos.find((a) => (n.tema ? a.tema === n.tema : !!n.idItem && a.idItem === n.idItem))?.valor;
+  const gerados = sugerirItens(oportunidades.filter((o) => o.produto === "Intervenção psicossocial"), catalogo, por);
+  const mantidos: ItemOrcamento[] = [];
+  const novos: ItemOrcamento[] = [];
+  for (const n of gerados) {
+    const v = valorDe(n);
+    if (v != null) mantidos.push({ ...n, valor: v });
+    else {
+      mantidos.push(n);
+      novos.push(n);
+    }
+  }
+  const antes = itens.slice(0, primeiro).filter((i) => !ehItemDeIntervencao(i));
+  const depois = itens.slice(primeiro).filter((i) => !ehItemDeIntervencao(i));
+  return { itens: [...antes, ...mantidos, ...depois], novos };
 }
 
 /** Um item por TEMA (no Gênesis, 71 linhas setor × risco viram 8 itens). */

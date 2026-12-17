@@ -1,6 +1,6 @@
 import React from "react";
 import { CAMPOS_METODO } from "@/lib/comercial/plano";
-import { gruposDeIntervencoes, type CartaoExportado } from "@/lib/comercial/exportar-cartao";
+import { ROTULO_ORGANIZAR, gruposDeIntervencoes, type CartaoExportado } from "@/lib/comercial/exportar-cartao";
 
 // Template server-side do cartão das Oportunidades (0.3.344): renderToStaticMarkup + Puppeteer, A4 retrato.
 // Sem "use client"; estilos num bloco <style>. Os dados vêm prontos de `dadosDoCartao` (lib/comercial/exportar-cartao.ts).
@@ -35,8 +35,10 @@ export function estiloOportunidade(): string {
 
 export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoUrl?: string | null }) {
   const grupo = d.tipo === "grupo";
-  // As intervenções agrupadas pelo setor ou pelo risco, como na tela (Por setor / Por risco; 0.3.368).
+  // As intervenções agrupadas pelo setor ou pelo risco, como na tela (Por setor / Por risco; 0.3.368) — 0.3.406: ou pelo tema.
   const porRisco = d.organizarPor === "risco";
+  const porTema = d.organizarPor === "tema";
+  const rot = ROTULO_ORGANIZAR[d.organizarPor];
   const setores = gruposDeIntervencoes(d);
   const colunas = grupo ? 6 : 5;
   return (
@@ -123,8 +125,8 @@ export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoU
           <table>
             <thead>
               <tr>
-                <th style={{ width: "17%" }}>{porRisco ? "Setor" : "Risco"}</th>
-                <th>Intervenção</th>
+                <th style={{ width: "17%" }}>{rot.lado}</th>
+                <th>{porTema ? "Risco" : "Intervenção"}</th>
                 {grupo && <th style={{ width: "13%" }}>Empresas</th>}
                 <th style={{ width: "11%" }}>Modalidade</th>
                 <th style={{ width: "15%" }}>Responsável</th>
@@ -136,9 +138,10 @@ export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoU
                 <React.Fragment key={s.nome}>
                   <tr>
                     <td colSpan={colunas} className="faixa">
-                      {porRisco ? "Risco" : "Setor"}: {s.nome}{" "}
+                      {rot.grupo}: {s.nome}{" "}
                       <span className="cinza" style={{ fontWeight: 400 }}>
-                        · {porRisco ? `${s.outros.length === 1 ? "Setor" : `Setores (${s.outros.length})`}: ${s.outros.join(", ")}` : `${s.linhas.length} ${s.linhas.length === 1 ? "intervenção" : "intervenções"}`}
+                        · {porRisco || porTema ? `${s.outros.length === 1 ? "Setor" : `Setores (${s.outros.length})`}: ${s.outros.join(", ")}` : `${s.linhas.length} ${s.linhas.length === 1 ? "intervenção" : "intervenções"}`}
+                        {porTema ? ` · ${s.riscos.length === 1 ? "Risco" : `Riscos (${s.riscos.length})`}: ${s.riscos.join(", ")}` : ""}
                       </span>
                     </td>
                   </tr>
@@ -147,8 +150,8 @@ export function OportunidadeTemplate({ d, logoUrl }: { d: CartaoExportado; logoU
                     return (
                       <React.Fragment key={`${l.risco}|${l.setor}|${l.intervencao}|${n}`}>
                         <tr>
-                          <td>{porRisco ? l.setor : l.risco}</td>
-                          <td className="forte">{l.intervencao}</td>
+                          <td>{porRisco || porTema ? l.setor : l.risco}</td>
+                          <td className="forte">{porTema ? l.risco : l.intervencao}</td>
                           {grupo && <td>{l.empresas || "—"}</td>}
                           <td>{l.modalidade}</td>
                           <td>{l.responsavel}</td>
