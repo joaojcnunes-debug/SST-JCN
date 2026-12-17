@@ -48,11 +48,11 @@ function cor(nivel: string) {
 
 export default function MatrizRiscoAet({
   matriz,
-  temNivelAntigo,
+  temRiscoSemPxS,
 }: {
   matriz: MatrizRisco | null;
-  /** O laudo tem risco com a escala antiga ("De Atenção"/"Crítico")? Então explica. */
-  temNivelAntigo: boolean;
+  /** O laudo tem risco sem Probabilidade e Severidade (avaliado antes da matriz)? Então explica. */
+  temRiscoSemPxS: boolean;
 }) {
   if (!matriz) {
     return (
@@ -187,26 +187,29 @@ export default function MatrizRiscoAet({
         </tbody>
       </table>
 
-      <p style={subtitulo}>Fatores psicossociais (QPS)</p>
-      <p style={{ fontSize: 11, color: "#374151", margin: "0 0 6px" }}>
-        A zona da média de cada fator corresponde a um nível da mesma escala:
-      </p>
-      <table style={tabela}>
-        <tbody>
-          <tr>
-            {(Object.entries(NIVEL_DA_ZONA) as [string, string][]).map(([zona, nivel]) => {
-              const c = cor(nivel);
-              return (
-                <td key={zona} style={{ ...td, textAlign: "center", background: c.fundo, color: c.texto }}>
-                  Zona {zona} → <strong>{nivel}</strong>
-                </td>
-              );
-            })}
-          </tr>
-        </tbody>
-      </table>
+      {/* Título e tabela juntos: no PDF a tabela ia sozinha para a página seguinte. */}
+      <div style={{ breakInside: "avoid" }}>
+        <p style={subtitulo}>Fatores psicossociais (QPS)</p>
+        <p style={{ fontSize: 11, color: "#374151", margin: "0 0 6px" }}>
+          A zona da média de cada fator corresponde a um nível da mesma escala:
+        </p>
+        <table style={tabela}>
+          <tbody>
+            <tr>
+              {(Object.entries(NIVEL_DA_ZONA) as [string, string][]).map(([zona, nivel]) => {
+                const c = cor(nivel);
+                return (
+                  <td key={zona} style={{ ...td, textAlign: "center", background: c.fundo, color: c.texto }}>
+                    Zona {zona} → <strong>{nivel}</strong>
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      {temNivelAntigo && (
+      {temRiscoSemPxS && (
         <p style={{ fontSize: 10, fontStyle: "italic", color: "#6b7280", margin: "4px 0 0" }}>
           Riscos avaliados antes da adoção desta matriz mantêm a classificação registrada à época (escala anterior:
           Trivial, De Atenção, Moderado, Alto e Crítico) até serem reavaliados com Probabilidade e Severidade.

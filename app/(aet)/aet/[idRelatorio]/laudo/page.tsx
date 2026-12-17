@@ -72,7 +72,7 @@ import { useEmpresa } from "@/lib/hooks/useEmpresas";
 import EmpresaInfoPanel from "@/components/empresas/EmpresaInfoPanel";
 import RichTextEditor from "@/components/drps/RichTextEditor";
 import { cn } from "@/lib/utils";
-import { COR_NIVEL, ehNivelAntigo, nivelMaximo } from "@/lib/aet/nivel-risco";
+import { COR_NIVEL, nivelMaximo, semPxS } from "@/lib/aet/nivel-risco";
 import { useMatrizAtiva } from "@/lib/hooks/useV3";
 import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
 import {
@@ -922,7 +922,7 @@ export default function AetLaudoPage({
                         {introFixo}
                         <MatrizRiscoAet
                           matriz={matrizAtiva}
-                          temNivelAntigo={todasClassif.some((c) => ehNivelAntigo(c))}
+                          temRiscoSemPxS={rel.setores.some((s) => s.riscos.some(semPxS))}
                         />
                       </Section>
                     );

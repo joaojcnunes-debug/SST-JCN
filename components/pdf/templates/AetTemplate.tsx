@@ -22,7 +22,7 @@ import {
   zonaFromMedia,
 } from "@/lib/aet/consolidar-psi";
 import { ROTULO_ACOES_GERAIS, agruparAcoesPorSetor } from "@/lib/aet/acoes";
-import { COR_NIVEL_PDF, NIVEL_DA_ZONA, ehNivelAntigo } from "@/lib/aet/nivel-risco";
+import { COR_NIVEL_PDF, NIVEL_DA_ZONA, semPxS } from "@/lib/aet/nivel-risco";
 import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
 import type { MatrizRisco } from "@/lib/supabase/types";
 import { formatarPrazoAcao } from "@/lib/acoes/prazo";
@@ -1061,7 +1061,7 @@ export default function AetTemplate({
             )}
             <MatrizRiscoAet
               matriz={matriz}
-              temNivelAntigo={rel.setores.some((s) => (s.riscos ?? []).some((r) => ehNivelAntigo(r.classificacao_risco)))}
+              temRiscoSemPxS={rel.setores.some((s) => (s.riscos ?? []).some(semPxS))}
             />
           </>
         );

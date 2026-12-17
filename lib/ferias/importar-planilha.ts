@@ -30,6 +30,24 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 const chaveCab = (v: unknown) => semAcento(String(v ?? "")).toUpperCase().replace(/\s+/g, " ").trim();
 export const chaveNome = (s: string) => semAcento(s).toLowerCase().replace(/\s+/g, " ").trim();
 
+const partesDoNome = (s: string) => chaveNome(s).split(/[^a-z]+/).filter((x) => x.length > 1 && !["de", "da", "do", "das", "dos"].includes(x));
+
+/**
+ * Alguém do cadastro que parece ser a mesma pessoa com o nome mais curto ou mais comprido ("Phelipe Klein" e
+ * "Phelipe Klein da Silva"). A importação só reconhece o nome igual: sem este aviso, a pessoa entraria em dobro.
+ */
+export function nomeParecido(nome: string, cadastrados: string[]): string | null {
+  const a = partesDoNome(nome);
+  for (const c of cadastrados) {
+    if (chaveNome(c) === chaveNome(nome)) return null;
+  }
+  return cadastrados.find((c) => {
+    const b = partesDoNome(c);
+    const [menor, maior] = a.length <= b.length ? [a, b] : [b, a];
+    return menor.length >= 2 && menor.every((x) => maior.includes(x));
+  }) ?? null;
+}
+
 function doisDigitos(n: number) {
   return String(n).padStart(2, "0");
 }

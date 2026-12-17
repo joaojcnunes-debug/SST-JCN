@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MatrizRisco } from "@/lib/supabase/types";
-import { NIVEL_DA_ZONA, ehNivelAntigo, nivelDoRisco, nivelMaximo, pontuacao, pxsPadrao, temPxS } from "./nivel-risco";
+import { NIVEL_DA_ZONA, ehNivelAntigo, nivelDoRisco, nivelMaximo, pontuacao, pxsPadrao, semPxS, temPxS } from "./nivel-risco";
 
 // A matriz AIHA ativa do sistema (matrizes_risco, 16/12/2026).
 const AIHA = {
@@ -58,6 +58,11 @@ test("risco novo começa no meio da matriz (Moderado, o padrão de antes)", () =
   const p = pxsPadrao(AIHA);
   assert.deepEqual(p, { probabilidade: "Exposição moderada", severidade: "Severos" });
   assert.equal(nivelDoRisco(p, AIHA), "Moderado");
+});
+
+test("risco avaliado antes da matriz: qualquer nível sem P e S, não só os da escala antiga", () => {
+  assert.equal(semPxS({ classificacao_risco: "Moderado" }), true);
+  assert.equal(semPxS({ probabilidade: "Exposição moderada", severidade: "Severos" }), false);
 });
 
 test("zona dos fatores psicossociais na mesma escala", () => {

@@ -26,7 +26,8 @@ export default function EscalaColaboradorModal({ colab, onClose }: { colab: Cola
     [escalas, colab.id_colaborador],
   );
   const vigente = escalaVigente(minhas, hoje);
-  const gestorAtual = colabs.find((c) => c.id_colaborador === colab.id_colaborador)?.id_gestor ?? colab.id_gestor ?? "";
+  // `colab` é a foto de quando a janela abriu: se a lista já tem a pessoa, vale a lista (inclusive "sem gestor").
+  const gestorAtual = (colabs.find((c) => c.id_colaborador === colab.id_colaborador) ?? colab).id_gestor ?? "";
   const opcoesGestor = colabs
     .filter((c) => c.ativo && c.id_colaborador !== colab.id_colaborador && c.id_unidade === colab.id_unidade)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -67,6 +68,9 @@ export default function EscalaColaboradorModal({ colab, onClose }: { colab: Cola
             className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
           >
             <option value="">Sem gestor</option>
+            {gestorAtual && !opcoesGestor.some((c) => c.id_colaborador === gestorAtual) && (
+              <option value={gestorAtual}>{colabs.find((c) => c.id_colaborador === gestorAtual)?.nome ?? "Gestor fora da lista"}</option>
+            )}
             {opcoesGestor.map((c) => <option key={c.id_colaborador} value={c.id_colaborador}>{c.nome}</option>)}
           </select>
         </label>

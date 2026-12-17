@@ -3,9 +3,11 @@
 begin;
 
 do $$ begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron')
-     and exists (select 1 from cron.job where jobname = 'rh-ferias-avisos') then
-    perform cron.unschedule('rh-ferias-avisos');
+  -- Dois if: sem pg_cron a tabela cron.job nem existe (o "and" não garante a ordem e dá erro).
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    if exists (select 1 from cron.job where jobname = 'rh-ferias-avisos') then
+      perform cron.unschedule('rh-ferias-avisos');
+    end if;
   end if;
 end $$;
 drop function if exists public.rh_ferias_avisos_diario();
