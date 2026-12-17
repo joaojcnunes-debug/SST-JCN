@@ -5,6 +5,7 @@
 // diretos, e vê ao vivo horas, custo, impostos, comissão, margem, preço e piso (lib/precificacao/calcular.ts com a base vigente).
 // Vendedora: só o preço e o piso, calculados pelo banco (comercial_calcular_preco), para o cliente de referência ou outro.
 // 0.3.409 (v418): o quadro "Visitas ao cliente" (fixas, por unidade, por turma e quem vai) e o deslocamento no resultado.
+// 0.3.410 (v419): etapa de função paga por produção (ex.: médico por ASO) conta atendimentos, não horas.
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import {
   ErroPreco,
   ROTULO_COMPLEXIDADE,
   calcular,
+  formaDaFuncao,
   type ComposicaoCusto,
   type Complexidade,
   type Direcionadores,
@@ -172,7 +174,9 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
           <tbody>
             {etapas.map((e, i) => {
               const c = calc?.etapas[i];
-              const funcaoExiste = funcoes.some((f) => f.nome.trim().toLowerCase() === e.funcao.trim().toLowerCase());
+              const fn = funcoes.find((f) => f.nome.trim().toLowerCase() === e.funcao.trim().toLowerCase());
+              const funcaoExiste = !!fn;
+              const producao = !!fn && formaDaFuncao(fn) === "producao";
               return (
                 <tr key={e.id_etapa ?? `n${i}`} className="border-t border-gray-100 align-top">
                   <td className="py-1 pr-2"><input value={e.nome} onChange={(x) => mudar(i, { nome: x.target.value })} className={inp} aria-label="Nome da etapa" placeholder="Ex.: Visita técnica" /></td>
@@ -181,6 +185,11 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
                       {!funcaoExiste && <option value={e.funcao}>{e.funcao || "Escolha"} (não está na base)</option>}
                       {funcoes.map((f) => <option key={f.id_funcao} value={f.nome}>{f.nome}</option>)}
                     </select>
+                    {producao && (
+                      <span className="mt-0.5 block text-[11px] text-sky-700" title="A função é paga por produção: os números desta linha são atendimentos (sem a complexidade), não horas.">
+                        conta {fn?.unidade_producao?.trim() || "atendimentos"}, não horas
+                      </span>
+                    )}
                   </td>
                   {(["horas_fixas", "horas_por_trabalhador", "horas_por_setor", "horas_por_unidade"] as const).map((k) => (
                     <td key={k} className="py-1 pr-2">
@@ -193,7 +202,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
                       <input type="checkbox" checked={!!e.soma_horas_encontro} onChange={(x) => mudar(i, { soma_horas_encontro: x.target.checked })} /> + encontro
                     </label>
                   </td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums text-gray-700">{c ? fmtH(c.horas) : "—"}</td>
+                  <td className="py-1.5 pr-2 text-right tabular-nums text-gray-700">{c ? (c.producao != null ? `${fmtNum(c.producao)} ${c.unidade}` : fmtH(c.horas)) : "—"}</td>
                   <td className="py-1.5 pr-2 text-right font-medium tabular-nums">{c ? fmtBRL(c.custo) : "—"}</td>
                   <td className="py-1 text-right whitespace-nowrap">
                     <button type="button" onClick={() => mover(i, -1)} aria-label="Subir" className="rounded p-1 text-gray-400 hover:bg-gray-100"><ArrowUp className="size-3.5" /></button>
@@ -281,7 +290,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
           <Numero rotulo="Impostos" valor={fmtBRL(calc.impostos)} />
           <Numero rotulo="Comissão" valor={fmtBRL(calc.comissao)} />
           <Numero rotulo="Margem (lucro)" valor={fmtBRL(calc.margem)} />
-          <Numero rotulo="Custo da hora média" valor={calc.horas ? fmtBRL((calc.etapas.reduce((s, x) => s + x.custo, 0)) / calc.horas) : "—"} />
+          <Numero rotulo="Custo da hora média" valor={calc.horas ? fmtBRL((calc.etapas.filter((x) => x.producao == null).reduce((s, x) => s + x.custo, 0)) / calc.horas) : "—"} />
           <div className="col-span-2 sm:col-span-4">
             <Numero rotulo="Deslocamento (dentro do custo)"
               valor={`${fmtBRL(calc.deslocamento.custo)} · ${fmtNum(calc.deslocamento.visitas)} visita(s) · ${fmtNum(calc.deslocamento.km)} km · ${fmtH(calc.deslocamento.horas_viagem)} de viagem`} />

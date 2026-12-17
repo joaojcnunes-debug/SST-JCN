@@ -11,6 +11,9 @@
  *     deslocamento = visitas por unidade × Σ ida(unidade) + (visitas fixas + visitas por turma × turmas) × média das idas
  *     ida(u) = km × R$/km + pedágio + extras por visita + diária (km > limite) + km ÷ velocidade × custo da hora de quem vai
  *     (sem `locais`, todas as unidades com o km por unidade; × fator_visitas quando o orçamento junta visitas)
+ *   0.3.410 (v419): a função tem `forma` — clt (salário…), pj (valor/hora) ou producao (valor por atendimento). Na etapa de uma
+ *     função por produção, a conta das horas vira a QUANTIDADE (sem a complexidade): custo = quantidade × valor × (1 + overhead),
+ *     fora das horas do item. Na produção, o valor/hora (opcional) é só o do tempo de viagem.
  *   custo da hora = PJ > 0 ? PJ × (1 + overhead) : (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead)
  *
  * Função pura, sem banco. É a mesma conta de `comercial_calculo_interno` (banco v389), que a vendedora usa sem ver os custos;
@@ -23,6 +26,11 @@ export const FATOR_COMPLEXIDADE: Record<Complexidade, number> = { baixa: 1, medi
 
 export const ROTULO_COMPLEXIDADE: Record<Complexidade, string> = { baixa: "Baixa", media: "Média", alta: "Alta" };
 
+/** 0.3.410 (v419): como a função é paga. */
+export type FormaPagamento = "clt" | "pj" | "producao";
+
+export const ROTULO_FORMA: Record<FormaPagamento, string> = { clt: "CLT (salário)", pj: "PJ por hora", producao: "Por produção" };
+
 export interface FuncaoCusto {
   nome: string;
   salario: number;
@@ -30,7 +38,15 @@ export interface FuncaoCusto {
   beneficios: number;
   horas_produtivas_mes: number;
   valor_hora_pj: number;
+  /** Ausente (dado antigo): PJ quando há valor/hora, senão CLT — a regra de antes. */
+  forma?: FormaPagamento;
+  /** Na produção: o valor por atendimento e o nome dele (ASO, consulta…). */
+  valor_por_producao?: number;
+  unidade_producao?: string | null;
 }
+
+export const formaDaFuncao = (f: Pick<FuncaoCusto, "forma" | "valor_hora_pj">): FormaPagamento =>
+  f.forma ?? (num(f.valor_hora_pj) > 0 ? "pj" : "clt");
 
 export interface ParametrosCusto {
   impostos_pct: number;
@@ -52,6 +68,9 @@ export interface ParametrosCusto {
   /** Acima desta distância (km ida e volta) cada visita soma a diária. 0 = sem diária. */
   diaria_acima_km?: number;
   valor_diaria?: number;
+  /** 0.3.410 (v419): quem faz a hora técnica avulsa e a visita extra (nome da função) e as horas de uma visita extra. */
+  hora_tecnica_funcao?: string | null;
+  horas_visita_extra?: number;
 }
 
 /** O R$/km: do carro (preço do litro ÷ consumo + manutenção) quando há consumo; senão o digitado. Igual ao gatilho da v418. */
@@ -123,6 +142,9 @@ export const CLIENTE_REFERENCIA: Direcionadores = { trabalhadores: 50, setores: 
 export interface EtapaCalculada {
   nome: string;
   funcao: string;
+  /** 0.3.410: etapa de função por produção — a quantidade de atendimentos e o nome deles (horas = 0; custo_hora = valor por atendimento). */
+  producao?: number;
+  unidade?: string;
   horas: number;
   custo_hora: number;
   custo: number;
@@ -153,9 +175,9 @@ const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const r3 = (v: number) => Math.round((v + Number.EPSILON) * 1000) / 1000;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 
-/** O custo de 1 hora da função (com o overhead da versão). 0 = função sem custo. */
+/** O custo de 1 hora da função (com o overhead da versão). 0 = função sem custo. Na produção: o valor/hora (só da viagem). */
 export function custoHora(f: FuncaoCusto, overhead: number): number {
-  if (num(f.valor_hora_pj) > 0) return num(f.valor_hora_pj) * (1 + num(overhead));
+  if (formaDaFuncao(f) !== "clt") return Math.max(0, num(f.valor_hora_pj)) * (1 + num(overhead));
   const horas = num(f.horas_produtivas_mes);
   if (horas <= 0 || (num(f.salario) <= 0 && num(f.beneficios) <= 0)) return 0;
   // Multiplica antes de dividir: 17.100 × 1,3 ÷ 130 = 171 exato (dividir antes deixa uma dízima e o centavo muda).
@@ -192,12 +214,21 @@ export function calcular(entrada: {
   let custo = 0;
   const calculadas: EtapaCalculada[] = [];
   for (const e of etapas) {
-    const h =
-      (num(e.horas_fixas) + num(e.horas_por_trabalhador) * trab + num(e.horas_por_setor) * setores + num(e.horas_por_unidade) * unidades +
-        (num(e.horas_por_turma) + (e.soma_horas_encontro ? encontro : 0)) * nTurmas) *
-      fator;
+    const q =
+      num(e.horas_fixas) + num(e.horas_por_trabalhador) * trab + num(e.horas_por_setor) * setores + num(e.horas_por_unidade) * unidades +
+      (num(e.horas_por_turma) + (e.soma_horas_encontro ? encontro : 0)) * nTurmas;
     const f = funcoes.find((x) => norm(x.nome) === norm(e.funcao));
     if (!f) throw new ErroPreco(`A etapa "${e.nome}" usa a função "${e.funcao}", que não existe na base de custos da marca.`);
+    if (formaDaFuncao(f) === "producao") {
+      // 0.3.410: por produção — a quantidade de atendimentos, sem a complexidade, fora das horas.
+      const unidade = (f.unidade_producao ?? "").trim() || "atendimento";
+      if (num(f.valor_por_producao) <= 0 && q > 0) throw new ErroPreco(`A função "${f.nome}" é paga por produção e está sem o valor por ${unidade} na base de custos.`);
+      const vu = num(f.valor_por_producao) * (1 + num(p.overhead_pct));
+      custo += q * vu;
+      calculadas.push({ nome: e.nome, funcao: f.nome, producao: r2(q), unidade, horas: 0, custo_hora: r2(vu), custo: r2(q * vu) });
+      continue;
+    }
+    const h = q * fator;
     const ch = custoHora(f, p.overhead_pct);
     if (ch <= 0 && h > 0) throw new ErroPreco(`A função "${f.nome}" está sem custo na base de custos: preencha o salário ou o valor/hora PJ.`);
     horas += h;
@@ -270,6 +301,13 @@ export function deslocamento(x: {
     horas_viagem: r2((vpu * somaH + (outras * somaH) / n) * fv),
     custo: (vpu * somaIda + (outras * somaIda) / n) * fv,
   };
+}
+
+/** 0.3.410 (v419): o preço da hora técnica avulsa (custo da hora ÷ divisor). Igual a comercial_fora_do_escopo. */
+export function precoHoraTecnica(f: FuncaoCusto | undefined, p: ParametrosCusto): number {
+  const divisor = 1 - num(p.impostos_pct) - num(p.comissao_pct) - num(p.margem_pct);
+  if (!f || divisor <= 0.2) return 0;
+  return r2(custoHora(f, p.overhead_pct) / divisor);
 }
 
 /** "11%" ↔ 0,11: os percentuais ficam em fração no banco e em % na tela. */
