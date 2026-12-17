@@ -21,7 +21,7 @@ import {
   recalcularDasRespostas,
   zonaFromMedia,
 } from "@/lib/aet/consolidar-psi";
-import { ROTULO_ACOES_GERAIS, agruparAcoesPorSetor } from "@/lib/aet/acoes";
+import { ordenarAcoesDoPlano, rotuloSetoresDaAcao } from "@/lib/aet/acoes";
 import { COR_NIVEL_PDF, NIVEL_DA_ZONA, semPxS } from "@/lib/aet/nivel-risco";
 import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
 import CategoriaOwasAet from "@/components/aet/CategoriaOwasAet";
@@ -967,12 +967,12 @@ export default function AetTemplate({
     );
   }
 
-  // Plano de Ação 5W2H — agrupado pelos setores do laudo, na ordem deles
-  // (lib/aet/acoes: a MESMA função da tela e da prévia).
+  // Plano de Ação 5W2H — lista única com a coluna Setor(es) (0.3.407: a ação pode valer para vários setores),
+  // na ordem de lib/aet/acoes (a MESMA da tela e da prévia).
   function secaoPlanoAcao(intro: string | null) {
-    const grupos = agruparAcoesPorSetor(acoes, rel.setores);
-    const heads = ["Prior.", "O quê", "Por quê", "Como", "Onde", "Quem", "Quando", "Quanto", "Status"];
-    const cols = ["6%", "16%", "14%", "13%", "9%", "10%", "13%", "9%", "10%"];
+    const ordenadas = ordenarAcoesDoPlano(acoes, rel.setores);
+    const heads = ["Prior.", "Setor(es)", "O quê", "Por quê", "Como", "Onde", "Quem", "Quando", "Quanto", "Status"];
+    const cols = ["6%", "10%", "15%", "12%", "12%", "8%", "9%", "11%", "8%", "9%"];
     const PRIO_COR: Record<string, string> = { Critica: "#b91c1c", Alta: "#c2410c", Media: "#b45309", Baixa: "#047857" };
     const STATUS_COR: Record<string, string> = { Pendente: "#b45309", "Em Andamento": "#1d4ed8", Concluida: "#047857", Cancelada: "#6b7280" };
     return (
@@ -987,18 +987,10 @@ export default function AetTemplate({
             <tr>{heads.map((h) => <th key={h}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {grupos.map((g) => (
-              <React.Fragment key={g.setor?.id ?? "__gerais"}>
-                <tr className="grupo">
-                  <td className="grupo" colSpan={heads.length}>
-                    {g.setor
-                      ? `Setor ${rel.setores.indexOf(g.setor) + 1}: ${g.setor.nome_setor?.trim() || "—"}`
-                      : ROTULO_ACOES_GERAIS}
-                  </td>
-                </tr>
-                {g.acoes.map((a) => (
+            {ordenadas.map((a) => (
                   <tr key={a.id_acao}>
                     <td style={{ color: PRIO_COR[a.prioridade] ?? PRIO_COR.Media, fontWeight: 700 }}>{a.prioridade}</td>
+                    <td>{rotuloSetoresDaAcao(a, rel.setores)}</td>
                     <td style={{ fontWeight: 600 }}>{a.what_acao}</td>
                     <td>{a.why_justificativa || "—"}</td>
                     <td>{a.how_metodo || "—"}</td>
@@ -1008,8 +1000,6 @@ export default function AetTemplate({
                     <td>{a.how_much_custo || "—"}</td>
                     <td style={{ color: STATUS_COR[a.status] ?? STATUS_COR.Pendente, fontWeight: 700 }}>{a.status}</td>
                   </tr>
-                ))}
-              </React.Fragment>
             ))}
           </tbody>
         </table>

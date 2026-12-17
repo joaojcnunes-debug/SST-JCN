@@ -30,8 +30,10 @@ export default function AetPlanoAcaoPage({ idRelatorio }: { idRelatorio: string 
       <div>
         <h1 className="text-lg font-semibold text-gray-900">Plano de Ação (5W2H)</h1>
         <p className="mt-1 text-xs text-gray-500">
-          Uma linha por ação, agrupadas pelos setores do laudo. As recomendações que você escreveu em
-          cada setor ficam à mão como referência — e é delas que o assistente de IA parte. O plano só
+          Uma linha por ação. Em cada ação, marque os setores a que ela se aplica — um, vários ou
+          &quot;Todos os setores&quot; (sem nenhum marcado, vale como geral do laudo). As recomendações que você
+          escreveu nos setores ficam à mão como referência — e é delas, nos setores marcados, que o
+          assistente de IA parte. O plano só
           entra no laudo impresso quando tem pelo menos uma ação. Quando estiver pronto, envie as ações
           para o Plano de Ação do PGR da empresa (NR-17, item 17.3.6, alínea &quot;b&quot;).
         </p>

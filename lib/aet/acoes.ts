@@ -49,6 +49,75 @@ export function agruparAcoesPorSetor<S extends SetorPlanoLike>(
   return grupos;
 }
 
+// ─── 0.3.407 (v417): uma ação para VÁRIOS setores ────────────────────────────
+
+/** Rótulo de quem vale para o laudo inteiro. */
+export const ROTULO_TODOS_SETORES = "Todos os setores";
+
+/**
+ * Os ids de setor marcados na ação. Lê `id_setores` (v417) e, sem ele, o `id_setor` antigo — ação gravada antes da
+ * v417 (ou por uma tela que ainda não conhece a coluna) continua no setor dela.
+ */
+export function idsSetoresDaAcao(a: Pick<AetAcao, "id_setor"> & { id_setores?: string[] | null }): string[] {
+  if (a.id_setores?.length) return [...new Set(a.id_setores)];
+  return a.id_setor ? [a.id_setor] : [];
+}
+
+/** Os setores do laudo a que a ação se aplica, na ordem do laudo. Setor apagado do laudo some daqui. */
+export function setoresDaAcao<S extends SetorPlanoLike>(a: Pick<AetAcao, "id_setor"> & { id_setores?: string[] | null; todos_setores?: boolean | null }, setores: S[]): S[] {
+  if (a.todos_setores) return [...setores];
+  const ids = new Set(idsSetoresDaAcao(a));
+  return setores.filter((s) => ids.has(s.id));
+}
+
+/** "Todos os setores", "COZINHA, HOSPEDAGEM" ou, sem setor (ou só setor apagado), "Geral do laudo". */
+export function rotuloSetoresDaAcao(a: Pick<AetAcao, "id_setor"> & { id_setores?: string[] | null; todos_setores?: boolean | null }, setores: SetorPlanoLike[]): string {
+  if (a.todos_setores) return ROTULO_TODOS_SETORES;
+  const lista = setoresDaAcao(a, setores);
+  return lista.length ? lista.map((s) => s.nome_setor?.trim() || "(sem nome)").join(", ") : "Geral do laudo";
+}
+
+/**
+ * O que gravar quando o técnico marca os setores: a lista, a marca de "todos" e o `id_setor` antigo (o primeiro
+ * marcado; null em "todos" e na geral) para quem ainda lê só ele.
+ */
+export function camposSetoresDaAcao(ids: string[], todos: boolean): { id_setores: string[]; todos_setores: boolean; id_setor: string | null } {
+  const unicos = todos ? [] : [...new Set(ids)];
+  return { id_setores: unicos, todos_setores: todos, id_setor: unicos[0] ?? null };
+}
+
+/**
+ * A ordem do plano em lista única (tela, prévia e PDF): as de todos os setores primeiro, depois pela posição do
+ * primeiro setor marcado no laudo, e as gerais no fim; empate pela `ordem` de criação.
+ */
+export function ordenarAcoesDoPlano(acoes: AetAcao[], setores: SetorPlanoLike[]): AetAcao[] {
+  const pos = new Map(setores.map((s, i) => [s.id, i]));
+  const chave = (a: AetAcao) => {
+    if (a.todos_setores) return -1;
+    const idx = idsSetoresDaAcao(a).map((id) => pos.get(id)).filter((n): n is number => n != null);
+    return idx.length ? Math.min(...idx) : Number.MAX_SAFE_INTEGER;
+  };
+  return [...acoes].sort((a, b) => chave(a) - chave(b) || a.ordem - b.ordem);
+}
+
+/**
+ * Para a IA: vários setores viram UM contexto (nomes juntos e as recomendações/pareceres de cada um, com o nome do
+ * setor na frente). Um setor só passa direto; nenhum = ação geral (null).
+ */
+export function setorCombinado(lista: SetorPlanoLike[]): SetorPlanoLike | null {
+  if (lista.length <= 1) return lista[0] ?? null;
+  const nome = (s: SetorPlanoLike) => s.nome_setor?.trim() || "(sem nome)";
+  const juntar = (campo: "descricao_atividade" | "parecer_tecnico" | "recomendacoes") =>
+    lista.map((s) => (htmlParaTexto(s[campo]) ? `${nome(s)}: ${htmlParaTexto(s[campo])}` : "")).filter(Boolean).join(" | ") || null;
+  return {
+    id: lista.map((s) => s.id).join(","),
+    nome_setor: lista.map(nome).join(", "),
+    descricao_atividade: juntar("descricao_atividade"),
+    parecer_tecnico: juntar("parecer_tecnico"),
+    recomendacoes: juntar("recomendacoes"),
+  };
+}
+
 /** Ação do plano quando ela não tem texto — usada na criação e no `onBlur`. */
 export const ACAO_PADRAO = "Nova ação";
 
@@ -164,14 +233,17 @@ export interface OpcoesEnvioCentral {
  * (quando o técnico não preencheu) e nas observações.
  */
 export function acaoCentralDeAetAcao(a: AetAcao, opts: OpcoesEnvioCentral): Acao5W2H {
-  const setor = a.id_setor ? opts.setores.find((s) => s.id === a.id_setor) ?? null : null;
-  const nomeSetor = setor?.nome_setor?.trim() || null;
+  // 0.3.407: a ação pode ter vários setores (ou todos); o nome deles vai para as observações e para o "onde".
+  const lista = setoresDaAcao(a, opts.setores);
+  const nomeSetor = a.todos_setores
+    ? "Todos os setores do laudo"
+    : lista.map((s) => s.nome_setor?.trim()).filter(Boolean).join(", ") || null;
   const prazoTexto = (a.when_prazo ?? "").trim();
   const prazoData = prazoTextoParaData(prazoTexto, opts.hoje);
   const prazoEraData = !!prazoTexto && /^(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})$/.test(prazoTexto);
 
   const obs: string[] = [`Origem: ${opts.referencia}`];
-  if (nomeSetor) obs.push(`Setor: ${nomeSetor}`);
+  if (nomeSetor) obs.push(`${a.todos_setores || lista.length > 1 ? "Setores" : "Setor"}: ${nomeSetor}`);
   if (prazoTexto && !prazoEraData) {
     obs.push(
       prazoData

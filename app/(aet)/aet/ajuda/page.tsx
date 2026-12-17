@@ -366,10 +366,11 @@ const PASSOS = [
     icone: ListChecks,
     cor: "emerald",
     descricao:
-      "Na aba Plano de Ação, transforme as recomendações em ações: uma linha por ação, agrupadas pelos setores do laudo, com o quê, por quê, onde, quem, quando, como e quanto. O plano entra no laudo impresso quando tem pelo menos uma ação.",
+      "Na aba Plano de Ação, transforme as recomendações em ações: uma linha por ação, em lista única, com os setores a que ela se aplica e o quê, por quê, onde, quem, quando, como e quanto. O plano entra no laudo impresso quando tem pelo menos uma ação.",
     dicas: [
-      "A recomendação do setor fica à mão na própria tela — abra \"Ver recomendações do setor\" antes de escrever.",
-      "\"Gerar com IA\" rascunha só os campos vazios a partir da recomendação; revise o texto antes de deixar no laudo.",
+      "Em cada ação, marque os setores: um, vários ou \"Todos os setores\". Sem nenhum marcado, a ação vale como geral do laudo. No PDF sai na coluna Setor(es).",
+      "As recomendações dos setores ficam à mão no topo da tela — abra \"Recomendações registradas nos setores\" antes de escrever.",
+      "\"Gerar com IA\" rascunha só os campos vazios a partir das recomendações dos setores marcados; revise o texto antes de deixar no laudo.",
       "O prazo é texto livre: \"imediato\", \"na próxima parada de manutenção\", \"30 dias após a entrega das cadeiras\".",
       "Com o plano pronto, use \"Enviar para o Plano de Ação do PGR\": as ações são copiadas para o plano central da empresa (NR-17, item 17.3.6, alínea \"b\"). O que já foi não duplica.",
     ],

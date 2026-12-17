@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, use } from "react";
+import { use } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -58,7 +58,7 @@ import {
   recalcularDasRespostas,
 } from "@/lib/aet/consolidar-psi";
 import { useAetAcoes } from "@/lib/hooks/useAetAcoes";
-import { ROTULO_ACOES_GERAIS, agruparAcoesPorSetor } from "@/lib/aet/acoes";
+import { ordenarAcoesDoPlano, rotuloSetoresDaAcao } from "@/lib/aet/acoes";
 import { formatarPrazoAcao } from "@/lib/acoes/prazo";
 import type { AetAcao } from "@/lib/supabase/types";
 // A MESMA numeração do PDF (components/pdf/templates/AetTemplate). Antes a
@@ -2143,9 +2143,10 @@ function PlanoAcaoSection({
   /** Texto do capítulo fixo (textos_padrao.conteudo) — no PDF sai entre o título e a tabela. */
   intro?: React.ReactNode;
 }) {
-  const grupos = agruparAcoesPorSetor(acoes, setores);
-  const heads = ["Prior.", "O quê", "Por quê", "Como", "Onde", "Quem", "Quando", "Quanto", "Status"];
-  const cols = ["6%", "16%", "14%", "13%", "9%", "10%", "13%", "9%", "10%"];
+  // 0.3.407: lista única (a ação pode valer para vários setores), na MESMA ordem da tela e do PDF.
+  const ordenadas = ordenarAcoesDoPlano(acoes, setores);
+  const heads = ["Prior.", "Setor(es)", "O quê", "Por quê", "Como", "Onde", "Quem", "Quando", "Quanto", "Status"];
+  const cols = ["6%", "10%", "15%", "12%", "12%", "8%", "9%", "11%", "8%", "9%"];
   return (
     <Section num={numero ? String(numero) : ""} title={titulo?.trim() || "Plano de Ação (5W2H)"}>
       {intro}
@@ -2161,18 +2162,10 @@ function PlanoAcaoSection({
           </tr>
         </thead>
         <tbody>
-          {grupos.map((g) => (
-            <Fragment key={g.setor?.id ?? "__gerais"}>
-              <tr>
-                <td colSpan={heads.length} className="bg-gray-700 px-1.5 py-1 text-[8.5px] font-bold uppercase tracking-wider text-white">
-                  {g.setor
-                    ? `Setor ${setores.indexOf(g.setor) + 1}: ${g.setor.nome_setor?.trim() || "—"}`
-                    : ROTULO_ACOES_GERAIS}
-                </td>
-              </tr>
-              {g.acoes.map((a) => (
+          {ordenadas.map((a) => (
                 <tr key={a.id_acao} className="break-inside-avoid">
                   <td className={cn(tdPlano, "font-bold", PLANO_PRIO_COR[a.prioridade] ?? PLANO_PRIO_COR.Media)}>{a.prioridade}</td>
+                  <td className={tdPlano}>{rotuloSetoresDaAcao(a, setores)}</td>
                   <td className={cn(tdPlano, "font-semibold")}>{a.what_acao}</td>
                   <td className={tdPlano}>{a.why_justificativa || "—"}</td>
                   <td className={tdPlano}>{a.how_metodo || "—"}</td>
@@ -2182,8 +2175,6 @@ function PlanoAcaoSection({
                   <td className={tdPlano}>{a.how_much_custo || "—"}</td>
                   <td className={cn(tdPlano, "font-bold", PLANO_STATUS_COR[a.status] ?? PLANO_STATUS_COR.Pendente)}>{a.status}</td>
                 </tr>
-              ))}
-            </Fragment>
           ))}
         </tbody>
       </table>

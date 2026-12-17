@@ -1979,7 +1979,11 @@ export interface InvestigacaoAcao {
 export interface AetAcao {
   id_acao: string;
   id_relatorio: string;
-  /** Setor do AET (aet_relatorios.setores[].id, JSONB, sem FK). NULL = ação geral. */
+  /** v417 (0.3.407): todos os setores marcados na ação (vazio + todos_setores=false = ação geral). */
+  id_setores?: string[] | null;
+  /** v417: a ação vale para todos os setores do laudo, inclusive os criados depois. */
+  todos_setores?: boolean | null;
+  /** Setor do AET (aet_relatorios.setores[].id, JSONB, sem FK). NULL = ação geral. 0.3.407: o 1º de `id_setores`. */
   id_setor: string | null;
   ordem: number;
   what_acao: string;
