@@ -1646,13 +1646,18 @@ function RiscoCard({ risco, epis, perguntasMap }: { risco: Risco; epis: EpiEpc[]
 
         {/* Foto FDS química */}
         {risco.foto_quim_url && (
-          <div>
+          <button
+            type="button"
+            onClick={() => abrirMidiaAssinada(risco.foto_quim_url)}
+            title="Clique para ampliar"
+            className="block cursor-pointer print:cursor-default"
+          >
             <StorageImg
               stored={risco.foto_quim_url}
               alt="FDS"
-              className="max-h-24 rounded border border-gray-200"
+              className="max-h-24 rounded border border-gray-200 hover:opacity-80"
             />
-          </div>
+          </button>
         )}
 
         {/* Medidas adotadas */}
@@ -1816,13 +1821,21 @@ function MaquinasGrid({ maquinas }: { maquinas: InspecaoMaquina[] }) {
 
             {m.foto_urls.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
+                {/* 0.3.408 (pedido do usuário): clicar na foto da máquina abre a imagem inteira, como nas outras fotos. */}
                 {m.foto_urls.map((url, i) => (
-                  <StorageImg
+                  <button
                     key={i}
-                    stored={m.foto_storage_paths?.[i] || url}
-                    alt={`${m.nome} foto ${i + 1}`}
-                    className="h-16 w-16 rounded border border-gray-200 object-cover"
-                  />
+                    type="button"
+                    onClick={() => abrirMidiaAssinada(m.foto_storage_paths?.[i] || url)}
+                    title="Clique para ampliar"
+                    className="cursor-pointer print:cursor-default"
+                  >
+                    <StorageImg
+                      stored={m.foto_storage_paths?.[i] || url}
+                      alt={`${m.nome} foto ${i + 1}`}
+                      className="h-16 w-16 rounded border border-gray-200 object-cover hover:opacity-80"
+                    />
+                  </button>
                 ))}
               </div>
             )}
@@ -2022,12 +2035,19 @@ function ExtintoresGrid({ extintores }: { extintores: Extintor[] }) {
                 <div className="shrink-0">
                   <div className="grid grid-cols-2 gap-1">
                     {e.fotos_urls!.slice(0, 4).map((url, i) => (
-                      <StorageImg
+                      <button
                         key={i}
-                        stored={e.fotos_storage_paths?.[i] || url}
-                        alt={`Extintor foto ${i + 1}`}
-                        className="h-[60px] w-[60px] rounded border border-gray-200 object-cover"
-                      />
+                        type="button"
+                        onClick={() => abrirMidiaAssinada(e.fotos_storage_paths?.[i] || url)}
+                        title="Clique para ampliar"
+                        className="cursor-pointer print:cursor-default"
+                      >
+                        <StorageImg
+                          stored={e.fotos_storage_paths?.[i] || url}
+                          alt={`Extintor foto ${i + 1}`}
+                          className="h-[60px] w-[60px] rounded border border-gray-200 object-cover hover:opacity-80"
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
