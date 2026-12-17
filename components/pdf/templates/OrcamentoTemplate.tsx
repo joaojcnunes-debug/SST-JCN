@@ -41,6 +41,7 @@ import {
   totalItens,
   totalOrcamento,
   valorPorColaborador,
+  projecaoPcmso,
   vidasInformadas,
   type DadosEssencial,
   type DadosExames,
@@ -338,7 +339,7 @@ function SetoresExames({ t }: { t: DadosExames }) {
           const lista = s.exames.map((id) => porId.get(id)).filter((e): e is ExameTabela => !!e);
           return (
             <tr key={s.id}>
-              <td style={{ width: "28%" }}><b>{s.setor}</b></td>
+              <td style={{ width: "28%" }}><b>{s.setor}</b>{s.colaboradores ? <><br /><small>{s.colaboradores} {s.colaboradores === 1 ? "colaborador" : "colaboradores"}</small></> : null}</td>
               <td>{lista.map((e) => <span key={e.id} className="chip">{e.nome}</span>)}</td>
               <td className="n">{v > 0 ? brl(v) : <span className="isento">Isento</span>}</td>
             </tr>
@@ -377,7 +378,9 @@ interface Pagina {
 function paginasExames(t: DadosExames, inicio: ReactNode, fim: ReactNode, base: Omit<Pagina, "corpo">, baseDemais: Omit<Pagina, "corpo">): Pagina[] {
   // ~5,2 mm por linha; a 1ª página perde o quadro do cliente (ou o título do anexo) e o quadro por setor.
   const linhasSetores = t.setores.length ? 4 + t.setores.reduce((s, x) => s + 1.6 + Math.floor(x.exames.length / 6) * 0.9, 0) : 0;
-  const capPrimeira = Math.max(6, Math.floor(30 - linhasSetores));
+  // 0.3.413 (v422): na venda por vida, o quadro do valor por vida.
+  const vida = t.cobranca === "vida" && Number(t.valorPorVida) > 0 ? projecaoPcmso(t) : null;
+  const capPrimeira = Math.max(6, Math.floor(30 - linhasSetores - (vida ? 4 : 0)));
   const paginas = paginarExames(examesPorCategoria(t.exames), capPrimeira, 36);
   return paginas.map((colunas, k) => ({
     ...(k === 0 ? base : baseDemais),
@@ -385,6 +388,14 @@ function paginasExames(t: DadosExames, inicio: ReactNode, fim: ReactNode, base: 
       <>
         {k === 0 && inicio}
         {k === 0 && t.setores.length > 0 && (<><div className="sec">EXAMES POR SETOR</div><SetoresExames t={t} /></>)}
+        {k === 0 && vida && (
+          <div className="alerta"><i>!</i><span>
+            <b>Exames por vida: {brl(Number(t.valorPorVida))} por colaborador/mês.</b>{" "}
+            Cobre os exames ocupacionais previstos no PCMSO (admissionais, periódicos e demissionais) dos setores acima
+            {vida.vidas > 0 ? ` — ${vida.vidas} ${vida.vidas === 1 ? "colaborador" : "colaboradores"} = ${brl(Number(t.valorPorVida) * vida.vidas)}/mês` : ""}.
+            Os valores unitários abaixo valem para os exames fora dessa previsão.
+          </span></div>
+        )}
         <div className="sec">VALORES UNITÁRIOS{k > 0 ? " (CONTINUAÇÃO)" : ""}</div>
         <ColunasExames colunas={colunas} />
         {k === paginas.length - 1 && fim}
@@ -652,7 +663,9 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       d.tabelaExames,
       <>
         <div className="anexo"><span className="pill">ANEXO</span><b>Tabela de exames complementares</b></div>
-        <p className="ap">Valores unitários dos exames complementares, cobrados por exame realizado conforme o PCMSO (fora da mensalidade).</p>
+        <p className="ap">{d.tabelaExames.cobranca === "vida" && Number(d.tabelaExames.valorPorVida) > 0
+          ? "Exames do PCMSO cobrados por vida (valor mensal por colaborador, à parte da mensalidade); os valores unitários valem para os exames fora da previsão."
+          : "Valores unitários dos exames complementares, cobrados por exame realizado conforme o PCMSO (fora da mensalidade)."}</p>
       </>,
       null,
       { titulo: "Anexo", sub: "Tabela de exames" },

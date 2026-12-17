@@ -6,7 +6,7 @@
 // mexe nos orçamentos já feitos.
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Loader2, Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Loader2, Pencil, Plus, Star, Stethoscope, Trash2, X } from "lucide-react";
 import { useExcluirPlano, usePlanos, useSalvarPlano, type PlanoParaGravar } from "@/lib/hooks/usePlanos";
 import { useCatalogoPrecos } from "@/lib/hooks/useOrcamentos";
 import {
@@ -14,8 +14,10 @@ import {
   errosDoPlano,
   fmtBRL,
   fraseExclusoes,
+  limparInclusos,
   limparLista,
   servicosDosPlanos,
+  type ExameIncluso,
   type PlanoCadastrado,
   type ServicoPadrao,
 } from "@/lib/orcamentos/modelo";
@@ -45,9 +47,9 @@ export default function CadastroPlanos() {
   const [forma, setForma] = useState<PlanoParaGravar | null>(null);
 
   const proximaOrdem = planos.reduce((m, p) => Math.max(m, p.ordem), 0) + 1;
-  const editar = (p: PlanoCadastrado) => setForma({ ...p, descricao: p.descricao ?? "", servicos: p.servicos.map((s) => ({ ...s })), exclusoes: p.exclusoes.map((s) => ({ ...s })) });
+  const editar = (p: PlanoCadastrado) => setForma({ ...p, descricao: p.descricao ?? "", servicos: p.servicos.map((s) => ({ ...s })), exclusoes: p.exclusoes.map((s) => ({ ...s })), exames_inclusos: limparInclusos(p.exames_inclusos) });
   const duplicar = (p: PlanoCadastrado) =>
-    setForma({ ...p, id_plano: null, nome: `${p.nome} (cópia)`, padrao: false, ativo: true, ordem: proximaOrdem, descricao: p.descricao ?? "", servicos: p.servicos.map((s) => ({ ...s })), exclusoes: p.exclusoes.map((s) => ({ ...s })) });
+    setForma({ ...p, id_plano: null, nome: `${p.nome} (cópia)`, padrao: false, ativo: true, ordem: proximaOrdem, descricao: p.descricao ?? "", servicos: p.servicos.map((s) => ({ ...s })), exclusoes: p.exclusoes.map((s) => ({ ...s })), exames_inclusos: limparInclusos(p.exames_inclusos) });
 
   // O item do catálogo que dá o preço do serviço (o mesmo que o orçamento usa: servico_padrao = título, calculado e ativo).
   const precoDo = (titulo: string) => precos.find((x) => x.servico_padrao === titulo.trim() && x.ativo && x.modo === "calculado");
@@ -104,7 +106,10 @@ export default function CadastroPlanos() {
                     )}
                     {p.descricao && <span className="block text-xs text-gray-500">{p.descricao}</span>}
                   </td>
-                  <td className="px-3 py-2 text-center tabular-nums">{p.servicos.length}</td>
+                  <td className="px-3 py-2 text-center tabular-nums">
+                    {p.servicos.length}
+                    {(p.exames_inclusos?.length ?? 0) > 0 && <span className="block text-[11px] text-gray-500">+ {p.exames_inclusos!.length} {p.exames_inclusos!.length === 1 ? "exame" : "exames"}</span>}
+                  </td>
                   <td className={cn("px-3 py-2 text-center tabular-nums", comPreco < p.servicos.length && "text-amber-700")}>{comPreco} de {p.servicos.length}</td>
                   <td className="px-3 py-2 text-xs text-gray-600">
                     {p.limite_funcionarios ? <>até {p.limite_funcionarios} funcionários · + {fmtBRL(p.valor_excedente)} por excedente</> : "Sem limite"}
@@ -131,6 +136,7 @@ export default function CadastroPlanos() {
           outros={planos.filter((p) => p.id_plano !== forma.id_plano)}
           sugestoes={servicosDosPlanos(planos)}
           precoDo={(t) => precoDo(t)?.nome ?? null}
+          exames={precos.filter((x) => x.tipo === "exame" && x.ativo).map((x) => ({ idPreco: x.id_preco, nome: x.nome }))}
           gravando={salvar.isPending}
           onCancelar={() => setForma(null)}
           onSalvar={async (p) => {
@@ -143,11 +149,13 @@ export default function CadastroPlanos() {
   );
 }
 
-function EditorPlano({ inicial, outros, sugestoes, precoDo, gravando, onCancelar, onSalvar }: {
+function EditorPlano({ inicial, outros, sugestoes, precoDo, exames, gravando, onCancelar, onSalvar }: {
   inicial: PlanoParaGravar;
   outros: PlanoCadastrado[];
   sugestoes: string[];
   precoDo: (titulo: string) => string | null;
+  /** 0.3.413 (v422): os exames do catálogo (para os inclusos no plano). */
+  exames: ExameIncluso[];
   gravando: boolean;
   onCancelar: () => void;
   onSalvar: (p: PlanoParaGravar) => void;
@@ -215,6 +223,8 @@ function EditorPlano({ inicial, outros, sugestoes, precoDo, gravando, onCancelar
         sugestoes={sugestoes.filter((t) => !jaTem.has(t))}
         onSugestao={(t) => m({ servicos: [...f.servicos.filter((s) => s.titulo.trim() || s.descricao.trim()), { titulo: t, descricao: descricaoDe(t) }] })}
       />
+
+      <ExamesInclusos exames={exames} inclusos={f.exames_inclusos ?? []} onMudar={(exames_inclusos) => m({ exames_inclusos })} />
 
       <ListaEditavel
         titulo="O que o valor mensal não inclui (página de investimento)"
@@ -290,6 +300,41 @@ function ListaEditavel({ titulo, ajuda, itens, onMudar, rotuloNovo, placeholderT
           </select>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * 0.3.413 (v422): os exames inclusos no valor mensal. No orçamento, saem "Isento" na tabela de exames anexada e o custo
+ * deles (pela projeção do ano e pelas clínicas) entra no preço sugerido do plano.
+ */
+function ExamesInclusos({ exames, inclusos, onMudar }: { exames: ExameIncluso[]; inclusos: ExameIncluso[]; onMudar: (l: ExameIncluso[]) => void }) {
+  const marcados = new Set(inclusos.map((x) => x.idPreco));
+  // Exame incluso que saiu do catálogo (desativado) continua aparecendo para poder tirar.
+  const todos = [...exames, ...inclusos.filter((x) => !exames.some((e) => e.idPreco === x.idPreco))];
+  return (
+    <div className="space-y-1.5">
+      <p className={cn(rot, "flex items-center gap-1.5")}><Stethoscope className="size-3.5" /> Exames inclusos no valor mensal</p>
+      <p className="text-xs text-gray-500">
+        No orçamento, eles saem como &quot;Isento&quot; na tabela de exames anexada, e o custo de cada um (quantos no ano pela projeção do PCMSO × o preço
+        das clínicas) entra no preço sugerido do plano. Sem nenhum, o plano não inclui exames.
+      </p>
+      {todos.length === 0 ? (
+        <p className="text-xs text-gray-400">Nenhum exame no catálogo (cadastre em Clínicas e exames ou no Catálogo de preços).</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {todos.map((e) => {
+            const tem = marcados.has(e.idPreco);
+            return (
+              <button key={e.idPreco} type="button" aria-pressed={tem}
+                onClick={() => onMudar(tem ? inclusos.filter((x) => x.idPreco !== e.idPreco) : [...inclusos, e])}
+                className={cn("rounded-full border px-2.5 py-0.5 text-xs", tem ? "border-marca-primary bg-marca-light font-medium text-gray-900" : "border-gray-300 text-gray-500 hover:bg-gray-50")}>
+                {e.nome}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
