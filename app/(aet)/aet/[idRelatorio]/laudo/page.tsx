@@ -75,6 +75,8 @@ import { cn } from "@/lib/utils";
 import { COR_NIVEL, nivelMaximo, semPxS } from "@/lib/aet/nivel-risco";
 import { useMatrizAtiva } from "@/lib/hooks/useV3";
 import MatrizRiscoAet from "@/components/aet/MatrizRiscoAet";
+import CategoriaOwasAet from "@/components/aet/CategoriaOwasAet";
+import FatoresPsicossociaisAet from "@/components/aet/FatoresPsicossociaisAet";
 import {
   montarEnderecoEmpresa,
   substituirVariaveis,
@@ -1542,6 +1544,7 @@ function SetorAnaliseBlock({
                 );
               })}
             </div>
+            <CategoriaOwasAet owas={owas} />
           </div>
         )}
 
@@ -1958,8 +1961,10 @@ function PsicossocialSections({
           (Questionário de Fatores Psicossociais no Trabalho), desenvolvido pelos institutos
           nórdicos de saúde ocupacional e adaptado à realidade brasileira. O instrumento contempla
           13 fatores relacionados às condições psicossociais do trabalho, classificados em zonas
-          de risco: verde (baixo), amarela (moderado), laranja (elevado) e vermelha (crítico).
+          de risco: verde (Trivial), amarela (Moderado), laranja (Alto) e vermelha (Muito Alto).
         </p>
+        {/* 0.3.405: o que cada fator avalia e como a nota vira zona — o mesmo componente do PDF. */}
+        <FatoresPsicossociaisAet fatores={[...fatoresConfig].sort((a, b) => a.codigo.localeCompare(b.codigo))} perguntas={fatoresPerguntas} />
 
       {qpsMeta && (qpsMeta.n_respondentes || qpsMeta.periodo_inicio || qpsMeta.modo_aplicacao || qpsMeta.tecnico_aplicador) && (
         <SubSection title="Dados da Aplicação">

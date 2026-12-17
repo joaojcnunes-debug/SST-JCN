@@ -6,6 +6,7 @@ import {
   Brain,
   ClipboardCheck,
   ClipboardPen,
+  Grid3x3,
   HelpCircle,
   LayoutDashboard,
   List,
@@ -36,7 +37,7 @@ export default function AetLayout({ children }: { children: ReactNode }) {
   // 0.3.347: o editor é /aet/<id> (sem barra no fim); o laudo continua em /aet/<id>/laudo.
   const match = pathname.match(/^\/aet\/([^/]+)/);
   const idRelatorio = match?.[1];
-  const isConfigPage = ["dashboard", "novo", "formulario-branco", "texto-padrao", "owas-config", "perfis-owas", "13fatores-config", "ajuda"].includes(idRelatorio ?? "");
+  const isConfigPage = ["dashboard", "novo", "formulario-branco", "texto-padrao", "owas-config", "perfis-owas", "13fatores-config", "ajuda", "matriz-risco"].includes(idRelatorio ?? "");
 
   const sections = useMemo<NavSection[]>(() => {
     const base: NavSection[] = [
@@ -47,6 +48,7 @@ export default function AetLayout({ children }: { children: ReactNode }) {
           { href: "/aet", label: "Laudos", icon: List },
           { href: "/aet/novo", label: "Novo Laudo", icon: Plus, variant: "action" },
           { href: "/aet/formulario-branco", label: "Formulário em Branco", icon: ClipboardPen },
+          { href: "/aet/matriz-risco", label: "Matriz de Risco", icon: Grid3x3 },
           { href: "/aet/ajuda", label: "Ajuda", icon: HelpCircle },
         ],
       },
