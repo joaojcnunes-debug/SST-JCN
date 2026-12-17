@@ -18,7 +18,7 @@ import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import { useExcluirOrcamento, useMudarSituacao, useNovaVersao, useOrcamento, useOrcamentos } from "@/lib/hooks/useOrcamentos";
 import { useComercial, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { MARCAS } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, ROTULO_SITUACAO, bloqueadoPeloPiso, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
+import { rotuloDoModelo, ROTULO_SITUACAO, bloqueadoPeloPiso, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
 import { cn, fmtData } from "@/lib/utils";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 
@@ -89,7 +89,7 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
         <div>
           <h1 className="text-xl font-bold text-gray-900">{o.cliente_nome}</h1>
           <p className="text-sm text-gray-500">
-            {rotuloNumero(o)} · {ROTULO_MODELO[o.modelo]} · {MARCAS[o.marca]?.nome} · {dataCurta(o.dados.data)}
+            {rotuloNumero(o)} · {rotuloDoModelo(o.modelo, o.dados)} · {MARCAS[o.marca]?.nome} · {dataCurta(o.dados.data)}
             {o.criado_por ? ` · por ${o.criado_por}` : ""}
             {o.enviado_em ? ` · enviado em ${fmtData(o.enviado_em)}` : ""}
             {o.decidido_em ? ` · ${o.situacao} em ${fmtData(o.decidido_em)}` : ""}

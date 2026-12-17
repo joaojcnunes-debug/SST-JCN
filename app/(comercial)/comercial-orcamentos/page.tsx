@@ -14,7 +14,7 @@ import { COR_SITUACAO } from "@/components/orcamentos/estilos";
 import { useOrcamentos } from "@/lib/hooks/useOrcamentos";
 import { buscar } from "@/lib/busca/texto";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, ROTULO_SITUACAO, dataCurta, ehMensal, fmtBRL, rotuloNumero, type SituacaoOrcamento } from "@/lib/orcamentos/modelo";
+import { rotuloDoModelo, ROTULO_SITUACAO, dataCurta, ehMensal, fmtBRL, rotuloNumero, type SituacaoOrcamento } from "@/lib/orcamentos/modelo";
 import { cn } from "@/lib/utils";
 
 
@@ -100,7 +100,7 @@ function Lista({ situacaoInicial }: { situacaoInicial: "" | SituacaoOrcamento })
               <Link href={`/comercial-orcamentos/${encodeURIComponent(o.id_orcamento)}`} className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-gray-900">{o.cliente_nome}</span>
                 <span className="text-xs text-gray-500">
-                  {rotuloNumero(o)} · {ROTULO_MODELO[o.modelo]} · {MARCAS[o.marca]?.nome ?? o.marca} · {dataCurta(o.dados.data ?? o.criado_em)}
+                  {rotuloNumero(o)} · {rotuloDoModelo(o.modelo, o.dados)} · {MARCAS[o.marca]?.nome ?? o.marca} · {dataCurta(o.dados.data ?? o.criado_em)}
                   {o.criado_por ? ` · ${o.criado_por}` : ""}
                 </span>
               </Link>

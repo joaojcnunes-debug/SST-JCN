@@ -486,3 +486,81 @@ test("0.3.406: a tabela do PDF continua na página seguinte quando passa da altu
     assert.ok(h <= (k === 0 ? 190 : 225), `parte ${k}: ${h}`);
   }
 });
+
+// ── 0.3.411 (banco v420): planos cadastrados ──────────────────────────────────────────────────────────────────────────────
+import { readFileSync } from "node:fs";
+import {
+  EXCLUSOES_ESSENCIAL,
+  aplicarPlano,
+  errosDoPlano,
+  exclusoesDoPlano,
+  fraseExclusoes,
+  nomeDoPlano,
+  planoTemCipa,
+  rotuloDoModelo,
+  servicosDosPlanos,
+  type PlanoCadastrado,
+} from "./modelo";
+
+const PLANO_COMPLETO: PlanoCadastrado = {
+  id_plano: "PLA-1", nome: " Plano Completo ", descricao: null, padrao: false, ativo: true, ordem: 1,
+  servicos: [{ titulo: "PGR", descricao: "Programa" }, { titulo: " ", descricao: "linha vazia" }, { titulo: "Visita técnica mensal", descricao: "1 vez ao mês" }],
+  exclusoes: [{ titulo: "Exames complementares", descricao: "à parte" }],
+  limite_funcionarios: 50, valor_excedente: 15,
+};
+
+test("planos: sem cópia do plano, o orçamento segue o Plano Essencial de antes", () => {
+  const e = essencialVazio();
+  assert.equal(nomeDoPlano(e), "Plano Essencial");
+  assert.equal(servicosDoEssencial(e).length, 20);
+  assert.deepEqual(exclusoesDoPlano(e), EXCLUSOES_ESSENCIAL);
+  assert.ok(planoTemCipa(e));
+  assert.equal(rotuloDoModelo("essencial", { essencial: e }), "Plano Essencial");
+  assert.equal(rotuloDoModelo("avulso", null), "Avulso");
+});
+
+test("planos: a frase das exclusões repete a de antes (3 do Essencial; no grupo, 'do grupo … de cada empresa')", () => {
+  assert.equal(fraseExclusoes(EXCLUSOES_ESSENCIAL), "O valor mensal não inclui exames complementares, avaliações ambientais e intervenções psicossociais.");
+  assert.equal(fraseExclusoes(EXCLUSOES_ESSENCIAL, true), "O valor mensal do grupo não inclui exames complementares, avaliações ambientais e intervenções psicossociais de cada empresa.");
+  assert.equal(fraseExclusoes([{ titulo: "Exames complementares", descricao: "" }]), "O valor mensal não inclui exames complementares.");
+  assert.equal(fraseExclusoes([]), "");
+});
+
+test("planos: escolher o plano traz a cópia (sem linhas vazias), os serviços todos marcados, o limite e o excedente", () => {
+  const e = aplicarPlano({ ...essencialVazio(), valorMensal: 900, servicosRemovidos: ["PPP"] }, PLANO_COMPLETO);
+  assert.deepEqual(e.plano, { id: "PLA-1", nome: "Plano Completo", servicos: [{ titulo: "PGR", descricao: "Programa" }, { titulo: "Visita técnica mensal", descricao: "1 vez ao mês" }], exclusoes: [{ titulo: "Exames complementares", descricao: "à parte" }] });
+  assert.equal(e.valorMensal, 900);
+  assert.deepEqual(e.servicosRemovidos, []);
+  assert.equal(e.limiteFuncionarios, 50);
+  assert.equal(e.valorExcedente, 15);
+  assert.equal(nomeDoPlano(e), "Plano Completo");
+  assert.ok(!planoTemCipa(e));
+  assert.equal(rotuloDoModelo("essencial", { essencial: e }), "Plano Completo");
+  // Removidos e extras continuam valendo sobre a lista do plano.
+  const f = { ...e, servicosRemovidos: ["PGR"], servicosExtras: [{ titulo: "Treinamento NR-35", descricao: "anual" }] };
+  assert.deepEqual(servicosDoEssencial(f).map((s) => s.titulo), ["Visita técnica mensal", "Treinamento NR-35"]);
+});
+
+test("planos: o que impede de gravar", () => {
+  const ok = { nome: "Plano Básico", servicos: [{ titulo: "PGR", descricao: "" }], exclusoes: [], limite_funcionarios: null, valor_excedente: 20 };
+  assert.deepEqual(errosDoPlano(ok, [{ nome: "Plano Essencial" }]), []);
+  assert.deepEqual(errosDoPlano({ ...ok, nome: " plano essencial " }, [{ nome: "Plano Essencial" }]), ["Já existe um plano com esse nome."]);
+  assert.deepEqual(errosDoPlano({ ...ok, nome: "" }), ["Dê um nome ao plano."]);
+  assert.deepEqual(errosDoPlano({ ...ok, servicos: [{ titulo: " ", descricao: "x" }] }), ["O plano precisa de ao menos um serviço."]);
+  assert.deepEqual(errosDoPlano({ ...ok, servicos: [{ titulo: "PGR", descricao: "" }, { titulo: "pgr", descricao: "" }] }), ['O serviço "pgr" está repetido.']);
+  assert.equal(errosDoPlano({ ...ok, limite_funcionarios: 0 }).length, 1);
+});
+
+test("planos: os serviços de todos os planos para o Catálogo de preços (sem repetir; os 20 de antes sempre)", () => {
+  const l = servicosDosPlanos([PLANO_COMPLETO]);
+  assert.deepEqual(l.slice(0, 2), ["PGR", "Visita técnica mensal"]);
+  assert.equal(l.length, 21);
+});
+
+test("planos: a semente da v420 é o Plano Essencial do código (os PDFs não mudam)", () => {
+  const sql = readFileSync("supabase/historico/v420_comercial_planos.sql", "utf8");
+  const json = [...sql.matchAll(/'(\[\{"titulo".*?\])'::jsonb/g)].map((m) => JSON.parse(m[1].replace(/''/g, "'")));
+  assert.equal(json.length, 2);
+  assert.deepEqual(json[0], SERVICOS_ESSENCIAL);
+  assert.deepEqual(json[1], EXCLUSOES_ESSENCIAL);
+});

@@ -61,3 +61,18 @@ test("HTML da tabela: faixas, valores e serviços fora", async () => {
   assert.match(html, /base de custos ESTIMADA/);
   assert.match(html, /Fora do preço \(1/);
 });
+
+// 0.3.411 (v420): a tabela segue o plano padrão do cadastro.
+import { nomePlanoDoPorte, servicosDoPorte } from "./porte";
+
+test("porte: com o plano padrão do cadastro, a conta leva a cópia dele e lista os serviços dele (sem o CIPA)", () => {
+  const plano = { id: "PLA-1", nome: "Plano Completo", servicos: [{ titulo: "PGR", descricao: "" }, { titulo: "Designado CIPA – NR-5", descricao: "" }, { titulo: "Visita", descricao: "" }], exclusoes: [] };
+  assert.deepEqual(dadosDaFaixa(FAIXAS_PORTE[0], plano).essencial?.plano, plano);
+  assert.equal(dadosDaFaixa(FAIXAS_PORTE[0]).essencial?.plano, undefined);
+  assert.deepEqual(servicosDoPorte(plano), ["PGR", "Visita"]);
+  assert.deepEqual(servicosDoPorte(null), [...SERVICOS_DO_PORTE]);
+  assert.equal(nomePlanoDoPorte(plano), "Plano Completo");
+  assert.equal(nomePlanoDoPorte(null), "Plano Essencial");
+  const p = { mensal: { sugerido: 0, piso: 0, implantacao: 0, pisoImplantacao: 0, porVida: 0, pisoPorVida: 0 }, semPreco: ["Visita"], erros: [] };
+  assert.deepEqual(servicosDaTabela(p as never, servicosDoPorte(plano)), { dentro: ["PGR"], fora: ["Visita"] });
+});

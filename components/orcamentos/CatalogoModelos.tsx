@@ -10,7 +10,7 @@ import { Check, FilePlus2, LayoutTemplate, Loader2, Pencil, Search, Trash2, X } 
 import { useExcluirModeloPronto, useModelosProntos, useSalvarModeloPronto } from "@/lib/hooks/useOrcamentos";
 import { buscar } from "@/lib/busca/texto";
 import { MARCAS } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, ehMensal, fmtBRL, totalOrcamento, type ModeloPronto } from "@/lib/orcamentos/modelo";
+import { rotuloDoModelo, ehMensal, fmtBRL, totalOrcamento, type ModeloPronto } from "@/lib/orcamentos/modelo";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ export default function CatalogoModelos() {
   const [editando, setEditando] = useState<{ id: string; nome: string; descricao: string } | null>(null);
 
   const visiveis = useMemo(
-    () => (busca.trim() ? buscar(modelos, busca, (m) => [m.nome, m.descricao ?? "", ROTULO_MODELO[m.modelo]]).itens : modelos),
+    () => (busca.trim() ? buscar(modelos, busca, (m) => [m.nome, m.descricao ?? "", rotuloDoModelo(m.modelo, m.dados)]).itens : modelos),
     [modelos, busca],
   );
 
@@ -79,7 +79,7 @@ export default function CatalogoModelos() {
                       </>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-gray-700">{ROTULO_MODELO[m.modelo]}</td>
+                  <td className="px-3 py-2 text-gray-700">{rotuloDoModelo(m.modelo, m.dados)}</td>
                   <td className="px-3 py-2 text-gray-700">{MARCAS[m.marca]?.nome ?? m.marca}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-gray-900">{valor(m)}</td>
                   <td className="px-3 py-2 text-center">

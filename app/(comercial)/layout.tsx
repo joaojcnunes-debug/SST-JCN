@@ -8,7 +8,7 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, Sparkles, Table2, Tags } from "lucide-react";
+import { BarChart3, Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Table2, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -35,6 +35,8 @@ const ORCAMENTOS: NavSection[] = [
     items: [
       { href: "/comercial-orcamentos", label: "Orçamentos", icon: FileText },
       { href: "/comercial-orcamentos/catalogo", label: "Catálogo de preços", icon: Tags },
+      // 0.3.411 (v420): os planos do orçamento (o Plano Essencial e os que a equipe criar).
+      { href: "/comercial-orcamentos/planos", label: "Planos", icon: ListChecks },
       // 0.3.342 (pedido do João): modelos prontos para reaproveitar, como o catálogo de preços.
       { href: "/comercial-orcamentos/modelos", label: "Catálogo de modelos", icon: LayoutTemplate },
       // 0.3.372 (precificação, Fase 4): o Plano Essencial por faixa de vidas, com a base de custos vigente.

@@ -10,7 +10,7 @@
  */
 
 import type { Direcionadores } from "@/lib/precificacao/calcular";
-import { SERVICOS_ESSENCIAL, type DadosOrcamento, type PrecificacaoOrcamento } from "@/lib/orcamentos/modelo";
+import { NOME_PLANO_PADRAO, SERVICOS_ESSENCIAL, TITULO_CIPA, type DadosOrcamento, type PlanoDoOrcamento, type PrecificacaoOrcamento } from "@/lib/orcamentos/modelo";
 
 export interface FaixaPorte {
   id: string;
@@ -37,18 +37,25 @@ export function direcionadoresDaFaixa(f: FaixaPorte): Direcionadores {
   return { trabalhadores: f.trabalhadores, setores: setoresDaFaixa(f.trabalhadores), unidades: f.locais, km_por_unidade: KM_PORTE, complexidade: "media" };
 }
 
-/** Os dados de um orçamento do Plano Essencial padrão para a faixa (o que vai para comercial_precificar). */
-export function dadosDaFaixa(f: FaixaPorte): DadosOrcamento {
+/**
+ * Os dados de um orçamento do plano padrão para a faixa (o que vai para comercial_precificar). 0.3.411 (v420): com o plano
+ * padrão do cadastro (Comercial › Planos); sem ele, o Plano Essencial fixo.
+ */
+export function dadosDaFaixa(f: FaixaPorte, plano?: PlanoDoOrcamento | null): DadosOrcamento {
   return {
     data: "",
-    essencial: { valorMensal: 0, limiteFuncionarios: null, valorExcedente: 0, cipa: "quando", servicosRemovidos: [], servicosExtras: [] },
+    essencial: { valorMensal: 0, limiteFuncionarios: null, valorExcedente: 0, cipa: "quando", servicosRemovidos: [], servicosExtras: [], ...(plano ? { plano } : {}) },
     funcionarios: f.trabalhadores,
     direcionadores: direcionadoresDaFaixa(f),
   };
 }
 
-/** Os serviços que a tabela precifica: os padrão do Essencial, menos o Designado CIPA (só entra quando incluído no plano). */
-export const SERVICOS_DO_PORTE: readonly string[] = SERVICOS_ESSENCIAL.map((s) => s.titulo).filter((t) => !t.startsWith("Designado CIPA"));
+/** Os serviços que a tabela precifica: os do plano (padrão: o Essencial), menos o Designado CIPA (só entra quando incluído no plano). */
+export const servicosDoPorte = (plano?: PlanoDoOrcamento | null): string[] =>
+  (plano?.servicos ?? SERVICOS_ESSENCIAL).map((s) => s.titulo).filter((t) => t !== TITULO_CIPA);
+export const SERVICOS_DO_PORTE: readonly string[] = servicosDoPorte();
+/** O nome que a tabela mostra. */
+export const nomePlanoDoPorte = (plano?: PlanoDoOrcamento | null) => plano?.nome?.trim() || NOME_PLANO_PADRAO;
 
 export interface LinhaPorte {
   faixa: FaixaPorte;
@@ -80,11 +87,11 @@ export function linhaPorte(f: FaixaPorte, p: PrecificacaoOrcamento | null | unde
 }
 
 /** Quais serviços entraram no preço e quais ficaram de fora (sem item calculado ligado no catálogo, ou com erro na conta). */
-export function servicosDaTabela(p: PrecificacaoOrcamento | null | undefined): { dentro: string[]; fora: string[] } {
+export function servicosDaTabela(p: PrecificacaoOrcamento | null | undefined, servicos: readonly string[] = SERVICOS_DO_PORTE): { dentro: string[]; fora: string[] } {
   const semPreco = new Set(p?.semPreco ?? []);
   const comErro = new Set((p?.erros ?? []).map((e) => e.split(":")[0].trim()));
-  const fora = SERVICOS_DO_PORTE.filter((t) => semPreco.has(t) || comErro.has(t));
-  return { dentro: SERVICOS_DO_PORTE.filter((t) => !fora.includes(t)), fora };
+  const fora = servicos.filter((t) => semPreco.has(t) || comErro.has(t));
+  return { dentro: servicos.filter((t) => !fora.includes(t)), fora };
 }
 
 // ── PDF da tabela (HTML puro, usado pela rota /api/pdf/orcamento-porte) ──
@@ -100,7 +107,7 @@ export interface MarcaDoPdf {
 }
 
 /** O documento da tabela por porte de uma marca (A4 deitado, uma página). */
-export function htmlTabelaPorte(marca: MarcaDoPdf, linhas: LinhaPorte[], servicos: { dentro: string[]; fora: string[] }, extra: { estimado: boolean; data: string; logo: string | null }): string {
+export function htmlTabelaPorte(marca: MarcaDoPdf, linhas: LinhaPorte[], servicos: { dentro: string[]; fora: string[] }, extra: { estimado: boolean; data: string; logo: string | null; plano?: string }): string {
   const c = marca.cores;
   const corpo = linhas
     .map(
@@ -125,7 +132,7 @@ th.num { text-align: right; }
 .topo { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid ${c.principal}; padding-bottom: 8px; }
 .nota { margin-top: 10px; font-size: 10px; color: ${c.cinza}; line-height: 1.5; }
 </style></head><body>
-<div class="topo"><div><h1>Tabela de preços por porte</h1><div class="cinza">Plano Essencial · valores mensais sugeridos · ${esc(extra.data)}${extra.estimado ? " · base de custos ESTIMADA" : ""}</div></div>
+<div class="topo"><div><h1>Tabela de preços por porte</h1><div class="cinza">${esc(extra.plano || NOME_PLANO_PADRAO)} · valores mensais sugeridos · ${esc(extra.data)}${extra.estimado ? " · base de custos ESTIMADA" : ""}</div></div>
 ${extra.logo ? `<img src="${extra.logo}" alt="${esc(marca.nome)}" style="height:38px">` : `<strong style="font-size:18px;color:${c.principal}">${esc(marca.nome)}</strong>`}</div>
 <table><thead><tr><th>Faixa de vidas</th><th class="num">Mensal sugerido</th><th class="num">Piso mensal</th><th class="num">Por vida</th><th class="num">Piso por vida</th><th class="num">Implantação</th></tr></thead>
 <tbody>${corpo}</tbody></table>

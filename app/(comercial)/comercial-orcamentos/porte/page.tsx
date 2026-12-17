@@ -13,14 +13,17 @@ import SeloEstimado from "@/components/orcamentos/SeloEstimado";
 import { useTabelaPorte } from "@/lib/hooks/usePrecificacao";
 import { LISTA_MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { fmtBRL } from "@/lib/orcamentos/modelo";
-import { FAIXAS_PORTE, KM_PORTE, linhaPorte, servicosDaTabela } from "@/lib/orcamentos/porte";
+import { FAIXAS_PORTE, KM_PORTE, linhaPorte, nomePlanoDoPorte, servicosDaTabela, servicosDoPorte } from "@/lib/orcamentos/porte";
 import { cn } from "@/lib/utils";
 
 export default function TabelaPortePage() {
   const [marca, setMarca] = useState<MarcaOrcamento>("jcn");
-  const { data: resultados, isLoading, error } = useTabelaPorte(marca);
+  const { data: tabela, isLoading, error } = useTabelaPorte(marca);
+  // 0.3.411 (v420): a tabela segue o plano padrão do cadastro (Comercial › Planos).
+  const resultados = tabela?.resultados;
+  const nomePlano = nomePlanoDoPorte(tabela?.plano);
   const linhas = resultados ? FAIXAS_PORTE.map((f, i) => linhaPorte(f, resultados[i])) : [];
-  const servicos = servicosDaTabela(resultados?.[0]);
+  const servicos = servicosDaTabela(resultados?.[0], servicosDoPorte(tabela?.plano));
   const estimado = resultados?.some((r) => r?.estimado) ?? false;
   const erroConta = resultados?.find((r) => r?.erro)?.erro ?? null;
   const vazio = linhas.length > 0 && linhas.every((l) => l.mensal === 0 && l.implantacao === 0);
@@ -34,7 +37,7 @@ export default function TabelaPortePage() {
             Tabela por porte
           </h1>
           <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
-            O Plano Essencial por faixa de vidas, com a base de custos vigente da marca: a mesma conta do preço sugerido do orçamento, para um cliente
+            O {nomePlano} (o plano padrão) por faixa de vidas, com a base de custos vigente da marca: a mesma conta do preço sugerido do orçamento, para um cliente
             de referência de cada faixa (complexidade média, {KM_PORTE} km por local). O orçamento de cada cliente usa os dados dele.
           </p>
         </div>
@@ -56,7 +59,7 @@ export default function TabelaPortePage() {
           {erroConta && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erroConta}</p>}
           {vazio && !erroConta && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <strong>Nenhum serviço do Plano Essencial tem preço calculado ainda</strong>, por isso a tabela está em R$ 0. Ela se preenche sozinha à
+              <strong>Nenhum serviço do {nomePlano} tem preço calculado ainda</strong>, por isso a tabela está em R$ 0. Ela se preenche sozinha à
               medida que o gestor de preços liga os itens do catálogo aos serviços do plano e monta a composição de cada um
               (<Link href="/comercial-orcamentos/catalogo" className="underline">Catálogo de preços</Link>).
             </div>

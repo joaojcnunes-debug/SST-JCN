@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { abrirSessao } from "@/lib/pdf/psicossocial-empresa";
 import { LOGO_JCN_DATA_URI } from "@/lib/pdf/logo-jcn";
 import { MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
-import type { PrecificacaoOrcamento } from "@/lib/orcamentos/modelo";
-import { FAIXAS_PORTE, dadosDaFaixa, htmlTabelaPorte, linhaPorte, servicosDaTabela } from "@/lib/orcamentos/porte";
+import { planoParaOrcamento, type PrecificacaoOrcamento } from "@/lib/orcamentos/modelo";
+import { FAIXAS_PORTE, dadosDaFaixa, htmlTabelaPorte, linhaPorte, nomePlanoDoPorte, servicosDaTabela, servicosDoPorte } from "@/lib/orcamentos/porte";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,15 +21,19 @@ export async function GET(req: NextRequest) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = sessao.supabase as any;
   try {
+    // 0.3.411 (v420): o plano padrão do cadastro (sem ele, o Plano Essencial fixo).
+    const pp = await sb.from("comercial_planos_orcamento").select("*").eq("padrao", true).maybeSingle();
+    const plano = pp.data ? planoParaOrcamento(pp.data) : null;
     const resultados = await Promise.all(
       FAIXAS_PORTE.map(async (f) => {
-        const { data, error } = await sb.rpc("comercial_precificar", { p_marca: marcaId, p_modelo: "essencial", p_dados: dadosDaFaixa(f) });
+        const { data, error } = await sb.rpc("comercial_precificar", { p_marca: marcaId, p_modelo: "essencial", p_dados: dadosDaFaixa(f, plano) });
         if (error) throw new Error(error.message);
         return (data ?? null) as PrecificacaoOrcamento | null;
       }),
     );
     const linhas = FAIXAS_PORTE.map((f, i) => linhaPorte(f, resultados[i]));
-    const html = htmlTabelaPorte(marca, linhas, servicosDaTabela(resultados[0]), {
+    const html = htmlTabelaPorte(marca, linhas, servicosDaTabela(resultados[0], servicosDoPorte(plano)), {
+      plano: nomePlanoDoPorte(plano),
       estimado: resultados.some((r) => r?.estimado),
       data: new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
       logo: marcaId === "jcn" ? LOGO_JCN_DATA_URI : null,

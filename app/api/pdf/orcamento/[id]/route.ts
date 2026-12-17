@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { abrirSessao } from "@/lib/pdf/psicossocial-empresa";
 import { LOGO_JCN_DATA_URI } from "@/lib/pdf/logo-jcn";
 import { MARCAS } from "@/lib/orcamentos/marcas";
-import { ROTULO_MODELO, bloqueadoPeloPiso, rotuloNumero, type Orcamento } from "@/lib/orcamentos/modelo";
+import { rotuloDoModelo, bloqueadoPeloPiso, rotuloNumero, type Orcamento } from "@/lib/orcamentos/modelo";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
     const { gerarPdf } = await import("@/lib/pdf/gerar-pdf");
     const pdf = await gerarPdf(html, { margens: { top: "0", bottom: "0", left: "0", right: "0" } });
-    const nome = `Orcamento-${String(o.numero).padStart(4, "0")}${o.versao > 1 ? `-v${o.versao}` : ""}-${ROTULO_MODELO[o.modelo]}-${o.cliente_nome}`
+    const nome = `Orcamento-${String(o.numero).padStart(4, "0")}${o.versao > 1 ? `-v${o.versao}` : ""}-${rotuloDoModelo(o.modelo, o.dados)}-${o.cliente_nome}`
       .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
     return new NextResponse(new Uint8Array(pdf), {
       status: 200,
