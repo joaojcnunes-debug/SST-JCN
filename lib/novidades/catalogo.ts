@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relatorio-inspecao-foto-ampliar",
+    data: "2026-12-17",
+    tipo: "correcao",
+    titulo: "Relatório da inspeção: clicar na foto da máquina abre a imagem",
+    texto:
+      "No relatório da inspeção, as fotos das máquinas (NR-12), dos extintores e da FDS do produto químico eram só " +
+      "miniaturas, sem como ver a imagem inteira. Agora, clicando na foto, ela abre numa aba nova, como as outras fotos do relatório.",
+    onde: "Inspeções › abrir a inspeção › Relatório",
+    impacto: "Só a tela. O PDF não muda.",
+    versoes: ["0.3.408"],
+  },
+  {
     id: "aet-plano-acao-varios-setores",
     data: "2026-12-17",
     tipo: "melhoria",
