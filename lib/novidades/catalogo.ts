@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-pcmso-projecao",
+    data: "2026-12-17",
+    tipo: "novidade",
+    titulo: "Orçamentos: projeção do PCMSO, exames por vida e exames inclusos no plano",
+    texto:
+      "Na Tabela de exames, informe os colaboradores de cada setor e a rotatividade: o quadro \"Projeção do ano (PCMSO)\" conta " +
+      "quantos exames saem no ano (periódicos pela periodicidade de cada exame, admissionais e demissionais pela rotatividade) e quanto dá " +
+      "por mês e por colaborador. Os exames podem ser vendidos por exame (a tabela) ou por vida, com valor sugerido e piso. " +
+      "No cadastro de Planos, marque os exames inclusos no valor mensal: no orçamento eles saem \"Isento\" e o custo deles entra no preço sugerido do plano.",
+    onde: "Comercial › Orçamentos: a Tabela de exames (e o anexo dos planos) e Planos",
+    impacto: "Os orçamentos, os preços sugeridos e os PDFs de antes não mudam. A Tabela por porte não conta os exames inclusos.",
+    versoes: ["0.3.413"],
+  },
+  {
     id: "orcamento-clinicas-exames",
     data: "2026-12-17",
     tipo: "novidade",

@@ -294,6 +294,18 @@ export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrca
     e: dados.essencial
       ? { r: dados.essencial.servicosRemovidos, x: dados.essencial.servicosExtras.map((s) => s.titulo), c: dados.essencial.cipa, p: dados.essencial.plano?.servicos.map((s) => s.titulo) ?? null }
       : null,
+    // 0.3.413 (v422): com exames inclusos no plano, a tabela de exames anexada (projeção) também muda a conta.
+    x: dados.essencial?.plano?.examesInclusos?.length
+      ? {
+          a: !!dados.anexarExames,
+          inc: dados.essencial.plano.examesInclusos.map((e) => e.idPreco),
+          t: dados.tabelaExames
+            ? [dados.tabelaExames.idPrestador ?? null, dados.tabelaExames.rotatividadePct ?? 0,
+               dados.tabelaExames.exames.map((e) => [e.id, e.idPreco ?? null, e.isento, e.categoria, e.periodicidadeMeses ?? null, e.admissional ?? null, e.demissional ?? null]),
+               dados.tabelaExames.setores.map((s) => [s.exames, s.colaboradores ?? 0])]
+            : null,
+        }
+      : null,
     // 0.3.371: a duração do encontro de cada tema muda o preço do item.
     i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null]),
   });

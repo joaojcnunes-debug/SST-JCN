@@ -4,7 +4,7 @@
 // com desconto, valor por vida, inclusão do Designado CIPA e a tabela de exames (documento próprio ou anexo). As contas
 // estão em lib/orcamentos/modelo.ts (testadas); aqui só os campos e as prévias.
 
-import { AlertTriangle, Plus, Sparkles, Trash2, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, Plus, Sparkles, Trash2, Users, Wand2 } from "lucide-react";
 import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useGruposEmpresas } from "@/lib/hooks/useGruposEmpresas";
@@ -14,6 +14,11 @@ import {
   CATEGORIAS_EXAME,
   ROTULO_TIPO_PRESTADOR,
   aplicarSugeridos,
+  fazAdmissional,
+  fazDemissional,
+  periodicidadeDoExame,
+  porVidaDosExames,
+  projecaoPcmso,
   categoriaDoExame,
   centavos,
   descontoGrupo,
@@ -32,6 +37,7 @@ import {
   vidasInformadas,
   type DadosCipa,
   type DadosExames,
+  type ExamesSugeridos,
   type DadosGrupo,
   type DadosVida,
   type EmpresaDoGrupo,
@@ -369,6 +375,11 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
               <li key={s.id} className="rounded-lg border border-gray-200 p-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <input value={s.setor} disabled={somenteLeitura} onChange={(x) => mudar({ setor: x.target.value })} placeholder="Setor (ex.: Motoristas)" className={cn(inp, "w-64")} />
+                  {/* 0.3.413 (v422): os colaboradores do setor (a projeção do PCMSO) */}
+                  <label className="flex items-center gap-1.5 text-xs text-gray-600">
+                    <input type="number" min={0} step={1} value={s.colaboradores || ""} disabled={somenteLeitura} onChange={(x) => mudar({ colaboradores: Math.max(0, Math.round(num(x.target.value))) })} placeholder="0" aria-label="Colaboradores do setor" className={cn(inp, "w-20")} />
+                    colaboradores
+                  </label>
                   <span className="text-sm text-gray-600">Por colaborador: <strong className="tabular-nums text-gray-900">{v > 0 ? fmtBRL(v) : "Isento"}</strong></span>
                   {!somenteLeitura && <button type="button" onClick={() => m({ setores: t.setores.filter((x) => x.id !== s.id) })} aria-label="Tirar o setor" className="ml-auto rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"><Trash2 className="size-4" /></button>}
                 </div>
@@ -394,6 +405,131 @@ export function TabelaExamesEditor({ t, onMudar, catalogo, somenteLeitura, comPl
           </button>
         )}
       </div>
+
+      {t.setores.length > 0 && t.exames.length > 0 && (
+        <ProjecaoPcmsoEditor t={t} m={m} somenteLeitura={somenteLeitura} sugeridos={sugeridos} catalogo={catalogo} />
+      )}
+    </div>
+  );
+}
+
+const PERIODICIDADES_EXAME = [0, 3, 6, 12, 24];
+const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+/**
+ * 0.3.413 (v422): a projeção anual do PCMSO — por exame, a periodicidade e se entra no admissional/demissional;
+ * com os colaboradores de cada setor e a rotatividade, quantos exames no ano e quanto dá. E a venda por vida.
+ */
+function ProjecaoPcmsoEditor({ t, m, somenteLeitura, sugeridos, catalogo }: {
+  t: DadosExames; m: (c: Partial<DadosExames>) => void; somenteLeitura: boolean;
+  sugeridos: ExamesSugeridos | undefined; catalogo: readonly PrecoCatalogo[];
+}) {
+  const pr = projecaoPcmso(t);
+  const pv = porVidaDosExames(t, sugeridos, catalogo);
+  const porVida = t.cobranca === "vida";
+  const mudarExame = (id: string, c: Partial<DadosExames["exames"][number]>) => m({ exames: t.exames.map((x) => (x.id === id ? { ...x, ...c } : x)) });
+  const valorVida = Number(t.valorPorVida) || 0;
+  const abaixo = porVida && pv?.piso != null && valorVida > 0 && valorVida < pv.piso - 0.005;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><CalendarRange className="size-4 text-gray-500" /> Projeção do ano (PCMSO)</h3>
+          <p className="max-w-2xl text-xs text-gray-500">
+            Com os colaboradores de cada setor: periódicos = colaboradores × 12 ÷ periodicidade; admissionais e demissionais = colaboradores × rotatividade.
+            Retorno ao trabalho e mudança de função ficam fora da conta.
+          </p>
+        </div>
+        <label className="block w-40">
+          <span className={rot}>Rotatividade no ano (%)</span>
+          <input type="number" min={0} max={300} step={1} value={t.rotatividadePct ? Math.round(t.rotatividadePct * 1000) / 10 : ""} disabled={somenteLeitura} placeholder="0"
+            onChange={(x) => m({ rotatividadePct: Math.max(0, num(x.target.value)) / 100 })} className={cn(inp, "mt-1")} />
+        </label>
+      </div>
+      {!(pr.vidas > 0) ? (
+        <p className="text-xs text-amber-800">Informe quantos colaboradores tem cada setor para ver a projeção.</p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead className="text-left text-xs font-semibold text-gray-500">
+                <tr><th className="pb-1 pr-2">Exame</th><th className="w-40 pb-1 pr-2">Periódico</th><th className="w-24 pb-1 pr-2 text-center">Admissional</th><th className="w-24 pb-1 pr-2 text-center">Demissional</th><th className="w-24 pb-1 pr-2 text-right">No ano</th><th className="w-28 pb-1 text-right">Valor no ano</th></tr>
+              </thead>
+              <tbody>
+                {t.exames.map((e) => {
+                  const p = pr.exames.find((x) => x.id === e.id)!;
+                  return (
+                    <tr key={e.id} className="border-t border-gray-100">
+                      <td className="py-1 pr-2 text-gray-900">{e.nome || "—"}</td>
+                      <td className="py-1 pr-2">
+                        <select value={periodicidadeDoExame(e)} disabled={somenteLeitura} onChange={(x) => mudarExame(e.id, { periodicidadeMeses: Number(x.target.value) })} className={cn(inp, "py-1 text-xs")} aria-label={`Periódico de ${e.nome}`}>
+                          {[...new Set([...PERIODICIDADES_EXAME, periodicidadeDoExame(e)])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? "Sem periódico" : n === 12 ? "Anual" : n === 24 ? "A cada 2 anos" : `A cada ${n} meses`}</option>)}
+                        </select>
+                      </td>
+                      <td className="py-1 pr-2 text-center"><input type="checkbox" checked={fazAdmissional(e)} disabled={somenteLeitura} onChange={(x) => mudarExame(e.id, { admissional: x.target.checked })} aria-label={`${e.nome} no admissional`} /></td>
+                      <td className="py-1 pr-2 text-center"><input type="checkbox" checked={fazDemissional(e)} disabled={somenteLeitura} onChange={(x) => mudarExame(e.id, { demissional: x.target.checked })} aria-label={`${e.nome} no demissional`} /></td>
+                      <td className="py-1 pr-2 text-right tabular-nums" title={`${qtd(p.periodicos)} periódicos · ${qtd(p.admissionais)} admissionais · ${qtd(p.demissionais)} demissionais`}>{qtd(p.quantidade)}</td>
+                      <td className="py-1 text-right tabular-nums">{e.isento ? <span className="text-xs text-gray-400">Isento</span> : fmtBRL(p.valorAno)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Resumo itens={[
+            ["Colaboradores", String(pr.vidas)],
+            ["Exames no ano", qtd(pr.quantidade)],
+            ["Valor no ano (tabela)", fmtBRL(pr.valorAno)],
+            ["Por mês", fmtBRL(pr.valorAno / 12)],
+            ["Por colaborador/mês", pv ? fmtBRL(pv.pelaTabela) : "—", true],
+          ]} />
+
+          <div className="space-y-2 border-t border-gray-200 pt-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block w-72">
+                <span className={rot}>Como vender os exames</span>
+                <select value={t.cobranca ?? "exame"} disabled={somenteLeitura} onChange={(x) => m({ cobranca: x.target.value as DadosExames["cobranca"] })} className={cn(inp, "mt-1")}>
+                  <option value="exame">Por exame (a tabela de valores)</option>
+                  <option value="vida">Por vida (valor mensal por colaborador)</option>
+                </select>
+              </label>
+              {porVida && (
+                <>
+                  <label className="block w-44">
+                    <span className={rot}>Valor por vida (R$/mês)</span>
+                    <input type="number" min={0} step="0.01" value={t.valorPorVida || ""} disabled={somenteLeitura} onChange={(x) => m({ valorPorVida: num(x.target.value) })}
+                      className={cn(inp, "mt-1", !(valorVida > 0) && "border-amber-400 bg-amber-50", abaixo && "border-red-400 bg-red-50")} />
+                  </label>
+                  {pv && (
+                    <div className="pb-1 text-xs text-gray-600">
+                      Pela tabela: <strong className="tabular-nums">{fmtBRL(pv.pelaTabela)}</strong>
+                      {pv.sugerido != null && <> · sugerido <strong className="tabular-nums">{fmtBRL(pv.sugerido)}</strong> · piso {fmtBRL(pv.piso ?? 0)}</>}
+                      {pv.vidas > 0 && valorVida > 0 && <> · {pv.vidas} colaboradores = <strong className="tabular-nums">{fmtBRL(valorVida * pv.vidas)}/mês</strong></>}
+                    </div>
+                  )}
+                  {!somenteLeitura && pv && (
+                    <button type="button" className={btn} onClick={() => m({ valorPorVida: pv.sugerido ?? pv.pelaTabela })}>
+                      <Wand2 className="size-3.5" /> Usar o {pv.sugerido != null ? "sugerido" : "valor da tabela"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+            {porVida && (
+              <p className="text-xs text-gray-500">
+                No PDF sai o valor por vida, que cobre os exames previstos; a tabela continua como valor dos exames fora da previsão.
+                {pv && pv.semSugerido.length > 0 && pv.sugerido != null && ` Sem preço das clínicas (fora do sugerido): ${pv.semSugerido.join(", ")}.`}
+              </p>
+            )}
+            {abaixo && (
+              <p className="flex items-start gap-1.5 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> O valor por vida está abaixo do piso ({fmtBRL(pv?.piso ?? 0)}).
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

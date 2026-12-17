@@ -124,3 +124,21 @@ test("PDF da Tabela de exames: idêntico com e sem o prestador e o idPreco dos e
   assert.equal(html(base("exames", tab(true))), a);
   assert.ok(a.includes("Audiometria"));
 });
+
+// 0.3.413 (v422): a venda por vida sai como quadro; sem ela (ou sem valor), a tabela é a de antes.
+test("PDF da Tabela de exames por vida: o quadro do valor por vida; sem valor, igual ao por exame", () => {
+  const tab = (extra: Partial<NonNullable<DadosOrcamento["tabelaExames"]>>): DadosOrcamento => ({
+    data: "2026-12-17",
+    tabelaExames: {
+      exames: [{ id: "e1", nome: "Audiometria", categoria: "Complementares", valor: 33.9, isento: false }],
+      setores: [{ id: "s1", setor: "Motoristas", exames: ["e1"] }],
+      ...extra,
+    },
+  });
+  const antes = html(base("exames", tab({})));
+  assert.equal(html(base("exames", tab({ cobranca: "vida", valorPorVida: 0, rotatividadePct: 0.2 }))), antes);
+  const vida = html(base("exames", tab({ cobranca: "vida", valorPorVida: 4.5, setores: [{ id: "s1", setor: "Motoristas", exames: ["e1"], colaboradores: 10 }] })));
+  assert.ok(vida.includes("Exames por vida:"));
+  assert.ok(vida.includes("10 colaboradores"));
+  assert.ok(!antes.includes("Exames por vida"));
+});

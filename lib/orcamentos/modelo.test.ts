@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  planoParaOrcamento,
+  marcarExamesInclusos,
+  porVidaDosExames,
+  projecaoPcmso,
+  limparInclusos,
   aplicarSugeridos,
   examesAbaixoDoPiso,
   sugeridoDoExame,
@@ -612,4 +617,76 @@ test("examesAbaixoDoPiso: só os não isentos com valor (> 0) menor que o piso",
     { id: "5", nome: "Audiometria", categoria: "C", valor: 0, isento: false },
   ], SUG, CAT);
   assert.deepEqual(r.map((e) => e.id), ["1"]);
+});
+
+// ── 0.3.413 (v422): projeção do PCMSO ──
+
+const TAB = {
+  rotatividadePct: 0.2,
+  exames: [
+    { id: "cli", nome: "Exame clínico", categoria: "Clínicos", valor: 50, isento: false },
+    { id: "aud", nome: "Audiometria", categoria: "Complementares", valor: 40, isento: false, periodicidadeMeses: 6, idPreco: "PRC-AUD" },
+    { id: "acu", nome: "Acuidade visual", categoria: "Complementares", valor: 30, isento: true, admissional: false },
+  ],
+  setores: [
+    { id: "s1", setor: "Produção", exames: ["cli", "aud", "acu"], colaboradores: 10 },
+    { id: "s2", setor: "Escritório", exames: ["cli"], colaboradores: 5 },
+    { id: "s3", setor: "Sem gente", exames: ["cli", "aud"] },
+  ],
+};
+
+test("projecaoPcmso: periódicos pela periodicidade, admissional/demissional pela rotatividade", () => {
+  const p = projecaoPcmso(TAB);
+  assert.equal(p.vidas, 15);
+  const [cli, aud, acu] = p.exames;
+  // clínico: 15 periódicos + 15×0,2 admissionais + 15×0,2 demissionais (clínico entra no demissional)
+  assert.deepEqual([cli.periodicos, cli.admissionais, cli.demissionais, cli.quantidade], [15, 3, 3, 21]);
+  assert.equal(cli.valorAno, 1050);
+  // audiometria semestral: 10 × 2 = 20 periódicos + 2 admissionais; complementar não entra no demissional
+  assert.deepEqual([aud.periodicos, aud.admissionais, aud.demissionais, aud.quantidade], [20, 2, 0, 22]);
+  assert.equal(aud.valorAno, 880);
+  // acuidade: isenta, sem admissional
+  assert.deepEqual([acu.quantidade, acu.valorAno], [10, 0]);
+  assert.equal(p.valorAno, 1930);
+  assert.equal(p.quantidade, 53);
+});
+
+test("projecaoPcmso: sem colaboradores nos setores, nada; periodicidade 0 = sem periódico", () => {
+  assert.equal(projecaoPcmso({ ...TAB, setores: TAB.setores.map((s) => ({ ...s, colaboradores: 0 })) }).quantidade, 0);
+  const p = projecaoPcmso({ ...TAB, rotatividadePct: 0, exames: TAB.exames.map((e) => ({ ...e, periodicidadeMeses: 0 })) });
+  assert.equal(p.quantidade, 0);
+});
+
+test("porVidaDosExames: tabela e sugerido por colaborador por mês; isentos fora", () => {
+  const sug: ExamesSugeridos = { idVersao: "C", estimado: false, exames: { "PRC-AUD": { preco: 36, piso: 32.4, idPrestador: "P", prestador: "A", tipoPrestador: "credenciada" } } };
+  const r = porVidaDosExames(TAB, sug, [{ id_preco: "PRC-AUD", nome: "Audiometria", tipo: "exame" }])!;
+  assert.equal(r.vidas, 15);
+  assert.equal(r.pelaTabela, 10.72); // 1930 ÷ 12 ÷ 15
+  assert.equal(r.sugerido, 4.4); // 22 × 36 ÷ 12 ÷ 15
+  assert.equal(r.piso, 3.96);
+  assert.deepEqual(r.semSugerido, ["Exame clínico"]);
+  assert.equal(porVidaDosExames({ ...TAB, setores: [] }, sug, []), null);
+  assert.equal(porVidaDosExames(TAB, null, [])!.sugerido, null);
+});
+
+test("marcarExamesInclusos: marca isento o que já está e inclui o que falta", () => {
+  let n = 0;
+  const t = marcarExamesInclusos({ exames: TAB.exames, setores: [] }, [{ idPreco: "PRC-AUD", nome: "Audiometria" }, { idPreco: "PRC-EEG", nome: "Eletroencefalograma" }], () => `novo${++n}`);
+  assert.equal(t.exames.find((e) => e.id === "aud")!.isento, true);
+  const novo = t.exames.find((e) => e.id === "novo1")!;
+  assert.deepEqual([novo.nome, novo.isento, novo.idPreco, novo.valor], ["Eletroencefalograma", true, "PRC-EEG", 0]);
+  assert.equal(t.exames.length, 4);
+  assert.equal(marcarExamesInclusos({ exames: [], setores: [] }, [], () => "x").exames.length, 0);
+});
+
+test("limparInclusos e a cópia do plano: sem exames, a cópia fica igual à de antes", () => {
+  assert.deepEqual(limparInclusos([{ idPreco: "A", nome: " X " }, { idPreco: "A", nome: "X" }, { idPreco: "", nome: "Y" }] as never), [{ idPreco: "A", nome: "X" }]);
+  assert.deepEqual(limparInclusos(null), []);
+});
+
+test("planoParaOrcamento: os exames inclusos vão na cópia só quando há", () => {
+  const base = { id_plano: "PLA-1", nome: "Completo", descricao: null, servicos: [{ titulo: "PGR", descricao: "x" }], exclusoes: [], limite_funcionarios: null, valor_excedente: 20, padrao: false, ativo: true, ordem: 1 };
+  assert.equal("examesInclusos" in planoParaOrcamento(base), false);
+  assert.equal("examesInclusos" in planoParaOrcamento({ ...base, exames_inclusos: [] }), false);
+  assert.deepEqual(planoParaOrcamento({ ...base, exames_inclusos: [{ idPreco: "PRC-AUD", nome: "Audiometria" }] }).examesInclusos, [{ idPreco: "PRC-AUD", nome: "Audiometria" }]);
 });

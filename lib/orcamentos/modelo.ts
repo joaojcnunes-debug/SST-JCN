@@ -194,6 +194,8 @@ export interface PlanoDoOrcamento {
   nome: string;
   servicos: ServicoPadrao[];
   exclusoes: ServicoPadrao[];
+  /** 0.3.413 (v422): exames inclusos no valor mensal (só quando há). */
+  examesInclusos?: ExameIncluso[];
 }
 
 /** Uma empresa do orçamento de grupo. */
@@ -244,6 +246,12 @@ export interface ExameTabela {
   isento: boolean;
   /** 0.3.412 (v421): o item do catálogo (tipo exame) de onde veio; liga o exame ao preço sugerido das clínicas. */
   idPreco?: string | null;
+  /** 0.3.413 (v422), projeção do PCMSO: de quantos em quantos meses o periódico (padrão 12; 0 = sem periódico). */
+  periodicidadeMeses?: number;
+  /** Entra no admissional (padrão: sim). */
+  admissional?: boolean;
+  /** Entra no demissional (padrão: só os clínicos). */
+  demissional?: boolean;
 }
 
 export interface SetorExames {
@@ -251,6 +259,8 @@ export interface SetorExames {
   setor: string;
   /** Os ids dos exames (ExameTabela.id) do setor. */
   exames: string[];
+  /** 0.3.413 (v422): quantos colaboradores no setor (a projeção do PCMSO). */
+  colaboradores?: number;
 }
 
 export interface DadosExames {
@@ -260,6 +270,116 @@ export interface DadosExames {
   plano?: string;
   /** 0.3.412 (v421): quem faz os exames (comercial_prestadores.id_prestador). Vazio = a mais barata de cada exame. */
   idPrestador?: string | null;
+  /** 0.3.413 (v422): rotatividade do ano (fração: 0,2 = 20% entram e 20% saem). Gera os admissionais e os demissionais. */
+  rotatividadePct?: number;
+  /** Como os exames são vendidos: por exame (a tabela, padrão) ou por vida (um valor mensal por colaborador que cobre a projeção). */
+  cobranca?: CobrancaExames;
+  /** Na venda por vida: o valor mensal por colaborador. */
+  valorPorVida?: number;
+}
+
+export type CobrancaExames = "exame" | "vida";
+
+/** 0.3.413 (v422): um exame incluso no plano (sai como "Isento"; o custo entra no preço do plano). */
+export interface ExameIncluso {
+  idPreco: string;
+  nome: string;
+}
+
+// ── 0.3.413 (v422): projeção anual do PCMSO ──
+
+export const periodicidadeDoExame = (e: Pick<ExameTabela, "periodicidadeMeses">): number =>
+  e.periodicidadeMeses == null || Number.isNaN(Number(e.periodicidadeMeses)) ? 12 : Math.max(0, Number(e.periodicidadeMeses));
+export const fazAdmissional = (e: Pick<ExameTabela, "admissional">): boolean => e.admissional ?? true;
+export const fazDemissional = (e: Pick<ExameTabela, "demissional" | "categoria">): boolean => e.demissional ?? e.categoria === "Clínicos";
+
+export interface ProjecaoExame {
+  id: string;
+  nome: string;
+  isento: boolean;
+  periodicos: number;
+  admissionais: number;
+  demissionais: number;
+  /** Exames no ano. */
+  quantidade: number;
+  /** Quantidade × valor da tabela (isentos = 0). */
+  valorAno: number;
+}
+
+export interface ProjecaoPcmso {
+  /** Colaboradores dos setores. */
+  vidas: number;
+  exames: ProjecaoExame[];
+  quantidade: number;
+  /** O ano pelos valores da tabela (sem os isentos). */
+  valorAno: number;
+}
+
+/**
+ * Exames no ano por setor: periódicos = colaboradores × 12 ÷ periodicidade; admissionais e demissionais =
+ * colaboradores × rotatividade (se o exame entra neles). Igual à `comercial_exames_projecao` (v422).
+ */
+export function projecaoPcmso(t: Pick<DadosExames, "exames" | "setores" | "rotatividadePct">): ProjecaoPcmso {
+  const rot = Math.max(0, Number(t.rotatividadePct) || 0);
+  const exames = t.exames.map((e): ProjecaoExame => {
+    let periodicos = 0, admissionais = 0, demissionais = 0;
+    const per = periodicidadeDoExame(e);
+    for (const s of t.setores) {
+      const n = Math.max(0, Number(s.colaboradores) || 0);
+      if (!n || !s.exames.includes(e.id)) continue;
+      if (per > 0) periodicos += (n * 12) / per;
+      if (fazAdmissional(e)) admissionais += n * rot;
+      if (fazDemissional(e)) demissionais += n * rot;
+    }
+    const quantidade = periodicos + admissionais + demissionais;
+    return { id: e.id, nome: e.nome, isento: e.isento, periodicos, admissionais, demissionais, quantidade, valorAno: e.isento ? 0 : centavos(quantidade * (Number(e.valor) || 0)) };
+  });
+  return {
+    vidas: t.setores.reduce((a, s) => a + Math.max(0, Number(s.colaboradores) || 0), 0),
+    exames,
+    quantidade: exames.reduce((a, e) => a + e.quantidade, 0),
+    valorAno: centavos(exames.reduce((a, e) => a + e.valorAno, 0)),
+  };
+}
+
+/** Venda por vida: o mensal por colaborador pela tabela digitada e o sugerido/piso (preço das clínicas). Sem vidas = null. */
+export function porVidaDosExames(
+  t: Pick<DadosExames, "exames" | "setores" | "rotatividadePct">,
+  sugeridos: ExamesSugeridos | null | undefined,
+  catalogo: readonly { id_preco: string; nome: string; tipo: string }[],
+): { vidas: number; pelaTabela: number; sugerido: number | null; piso: number | null; semSugerido: string[] } | null {
+  const pr = projecaoPcmso(t);
+  if (!(pr.vidas > 0)) return null;
+  let sug = 0, piso = 0;
+  const semSugerido: string[] = [];
+  for (const p of pr.exames) {
+    if (p.isento || !(p.quantidade > 0)) continue;
+    const e = t.exames.find((x) => x.id === p.id)!;
+    const s = sugeridoDoExame(e, sugeridos, catalogo);
+    if (!s) { semSugerido.push(p.nome); continue; }
+    sug += p.quantidade * s.preco;
+    piso += p.quantidade * s.piso;
+  }
+  const temSug = !!sugeridos && Object.keys(sugeridos.exames ?? {}).length > 0;
+  return {
+    vidas: pr.vidas,
+    pelaTabela: centavos(pr.valorAno / 12 / pr.vidas),
+    sugerido: temSug ? centavos(sug / 12 / pr.vidas) : null,
+    piso: temSug ? centavos(piso / 12 / pr.vidas) : null,
+    semSugerido,
+  };
+}
+
+/** Os exames inclusos no plano entram na tabela como isentos (os que faltam são incluídos, ligados ao catálogo). */
+export function marcarExamesInclusos(t: DadosExames, inclusos: readonly ExameIncluso[] | null | undefined, novoId: () => string): DadosExames {
+  if (!inclusos?.length) return t;
+  const exames = [...t.exames];
+  for (const inc of inclusos) {
+    const i = exames.findIndex((e) => (e.idPreco && e.idPreco === inc.idPreco) || normNome(e.nome) === normNome(inc.nome));
+    if (i >= 0) exames[i] = { ...exames[i], isento: true, idPreco: exames[i].idPreco ?? inc.idPreco };
+    else exames.push({ id: novoId(), nome: inc.nome, categoria: categoriaDoExame(inc.nome), valor: 0, isento: true, idPreco: inc.idPreco });
+  }
+  return { ...t, exames };
 }
 
 // ── 0.3.412 (v421): clínicas credenciadas e atendimento próprio ──
@@ -411,6 +531,16 @@ export interface MensalSugerido {
   semaforo?: Semaforo | null;
   custo?: number;
   margem?: number;
+  /** 0.3.413 (v422): os exames inclusos no plano (só quando o plano tem). */
+  examesInclusos?: {
+    /** A tabela de exames está anexada (sem ela, os exames não entram na conta). */
+    anexada: boolean;
+    quantidadeAno: number;
+    porMes: number;
+    custoPorMes?: number;
+    /** Exames inclusos sem custo cadastrado (Clínicas e exames). */
+    semCusto: string[];
+  };
 }
 
 /** O resultado da conta (comercial_precificar / dados.precificacao). */
@@ -686,6 +816,8 @@ export interface PlanoCadastrado {
   exclusoes: ServicoPadrao[];
   limite_funcionarios: number | null;
   valor_excedente: number;
+  /** 0.3.413 (v422): exames inclusos no valor mensal. */
+  exames_inclusos?: ExameIncluso[];
   padrao: boolean;
   ativo: boolean;
   ordem: number;
@@ -726,7 +858,16 @@ export const planoParaOrcamento = (p: PlanoCadastrado): PlanoDoOrcamento => ({
   nome: p.nome.trim(),
   servicos: limparLista(p.servicos),
   exclusoes: limparLista(p.exclusoes),
+  // 0.3.413 (v422): só entra quando há (a cópia dos planos sem exames fica igual à de antes)
+  ...(limparInclusos(p.exames_inclusos).length ? { examesInclusos: limparInclusos(p.exames_inclusos) } : {}),
 });
+
+/** Tira os exames inclusos sem item do catálogo e os repetidos. */
+export const limparInclusos = (l: readonly ExameIncluso[] | null | undefined): ExameIncluso[] => {
+  const vistos = new Set<string>();
+  return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.idPreco === "string" && x.idPreco && !vistos.has(x.idPreco) && vistos.add(x.idPreco))
+    .map((x) => ({ idPreco: x.idPreco, nome: String(x.nome ?? "").trim() }));
+};
 
 /** Escolher o plano no orçamento: traz os serviços (todos marcados), as exclusões, o limite e o excedente do cadastro. */
 export function aplicarPlano(e: DadosEssencial, p: PlanoCadastrado): DadosEssencial {
@@ -971,6 +1112,11 @@ export function pendencias(modelo: ModeloOrcamento, cliente: string, d: DadosOrc
     const semValor = l.filter((e) => !e.isento && !(e.valor > 0)).length;
     if (semValor) p.push(`${semValor === 1 ? "1 exame está" : `${semValor} exames estão`} sem valor (ou marque como isento).`);
     if ((t?.setores ?? []).some((s) => !s.setor.trim())) p.push("Há setor sem nome na tabela de exames.");
+    // 0.3.413 (v422): venda por vida precisa do valor e dos colaboradores
+    if (t?.cobranca === "vida") {
+      if (!(Number(t.valorPorVida) > 0)) p.push("Informe o valor por vida dos exames.");
+      if (!(projecaoPcmso(t).vidas > 0)) p.push("Informe os colaboradores dos setores (venda dos exames por vida).");
+    }
   };
   if (modelo === "essencial") {
     if (!(d.essencial?.valorMensal && d.essencial.valorMensal > 0)) p.push("Informe o valor mensal.");

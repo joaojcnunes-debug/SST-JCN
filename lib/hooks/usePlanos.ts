@@ -8,7 +8,7 @@ import toast from "react-hot-toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { mensagemErro } from "@/lib/errors";
 import { useUserStore } from "@/lib/store";
-import { limparLista, type PlanoCadastrado } from "@/lib/orcamentos/modelo";
+import { limparInclusos, limparLista, type PlanoCadastrado } from "@/lib/orcamentos/modelo";
 
 // A tabela da v420 ainda não está no tipo `Database`.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +26,7 @@ export function usePlanos() {
         ...p,
         servicos: limparLista(p.servicos),
         exclusoes: limparLista(p.exclusoes),
+        exames_inclusos: limparInclusos(p.exames_inclusos),
         valor_excedente: Number(p.valor_excedente) || 0,
       }));
     },
@@ -44,6 +45,8 @@ export function useSalvarPlano() {
         descricao: p.descricao?.trim() || null,
         servicos: limparLista(p.servicos),
         exclusoes: limparLista(p.exclusoes),
+        // 0.3.413 (v422): os exames inclusos no valor mensal
+        exames_inclusos: limparInclusos(p.exames_inclusos),
         limite_funcionarios: p.limite_funcionarios && p.limite_funcionarios > 0 ? Math.round(p.limite_funcionarios) : null,
         valor_excedente: Math.max(0, Number(p.valor_excedente) || 0),
         // O padrão fica sempre ativo (o banco exige).

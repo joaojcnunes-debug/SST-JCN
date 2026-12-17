@@ -49,6 +49,7 @@ import {
   type PlanoCadastrado,
   abreFaixa,
   aceitaAnexoExames,
+  marcarExamesInclusos,
   CAMPOS_CONDICAO,
   condicoesComTexto,
   ehItemDeIntervencao,
@@ -655,6 +656,21 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
             <input type="checkbox" checked={anexarExames} disabled={somenteLeitura} onChange={(e) => setAnexarExames(e.target.checked)} />
             Anexar a tabela de exames complementares (valores unitários, faturados à parte)
           </label>
+          {/* 0.3.413 (v422): os exames inclusos no plano entram como isentos (e o custo deles no sugerido do plano) */}
+          {usaServicosEssencial(modelo) && (essencial.plano?.examesInclusos?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md bg-marca-light/60 px-3 py-2 text-xs text-gray-700">
+              <span>
+                O plano inclui {essencial.plano!.examesInclusos!.length === 1 ? "1 exame" : `${essencial.plano!.examesInclusos!.length} exames`}: {essencial.plano!.examesInclusos!.map((x) => x.nome).join(", ")}.
+                Na tabela eles saem &quot;Isento&quot;; com os colaboradores de cada setor, o custo deles entra no preço sugerido do plano.
+              </span>
+              {!somenteLeitura && (
+                <button type="button" className="rounded-md border border-marca-primary/40 bg-white px-2.5 py-1 font-medium text-gray-800 hover:bg-gray-50"
+                  onClick={() => { setAnexarExames(true); setTabelaExames(marcarExamesInclusos(tabelaExames, essencial.plano!.examesInclusos, novoIdItem)); }}>
+                  Marcar os exames do plano na tabela
+                </button>
+              )}
+            </div>
+          )}
           {anexarExames && <TabelaExamesEditor t={tabelaExames} onMudar={setTabelaExames} catalogo={catalogo} somenteLeitura={somenteLeitura} comPlano={false} marca={marca} />}
         </section>
       )}

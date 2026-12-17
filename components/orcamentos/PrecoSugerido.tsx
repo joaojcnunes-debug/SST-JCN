@@ -7,7 +7,7 @@
 // mesma ida) e o resumo do deslocamento no quadro (visitas, km e horas de viagem; o custo só o gestor).
 // 0.3.410 (v419): o quadro "Fora do escopo" (hora técnica e visita extra, com o sugerido da base), que sai no fim do PDF.
 
-import { Calculator, Car, Loader2, Plus, Trash2 } from "lucide-react";
+import { Calculator, Car, Loader2, Plus, Stethoscope, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROTULO_COMPLEXIDADE, type Complexidade, type Direcionadores, type LocalCliente } from "@/lib/precificacao/calcular";
 import { fmtBRL, type ForaDoEscopo, type ModeloOrcamento, type PrecificacaoOrcamento, type PrecoDoItem, type Semaforo } from "@/lib/orcamentos/modelo";
@@ -228,6 +228,17 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
           {!p.deslocamento.porMes && p.deslocamento.visitasCalculadas !== p.deslocamento.visitas && (
             <span className="text-gray-500"> · ajustado de {fmtN(p.deslocamento.visitasCalculadas)} visitas calculadas</span>
           )}
+        </p>
+      )}
+      {/* 0.3.413 (v422): os exames inclusos no plano */}
+      {p && !p.erro && mensal && m?.examesInclusos && (
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-600">
+          <Stethoscope className="size-3.5 text-gray-400" />
+          {m.examesInclusos.anexada && m.examesInclusos.quantidadeAno > 0
+            ? <>Exames inclusos no plano: <b className="tabular-nums">{fmtN(m.examesInclusos.quantidadeAno)}</b> no ano pela projeção — já dentro do sugerido ({fmtBRL(m.examesInclusos.porMes)}/mês)
+                {gestor && m.examesInclusos.custoPorMes != null ? <span className="text-gray-400"> · custo {fmtBRL(m.examesInclusos.custoPorMes)}</span> : null}</>
+            : <span className="text-amber-800">O plano inclui exames: anexe a tabela de exames, com eles isentos e os colaboradores de cada setor, para o custo deles entrar no sugerido.</span>}
+          {m.examesInclusos.semCusto.length > 0 && <span className="text-amber-800"> · sem custo nas clínicas: {m.examesInclusos.semCusto.join(", ")}</span>}
         </p>
       )}
       {p && !p.erro && mensal && (p.semPreco?.length ?? 0) > 0 && (
