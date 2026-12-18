@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-equipamentos",
+    data: "2026-12-18",
+    tipo: "novidade",
+    titulo: "Orçamentos: equipamentos de medição no custo dos serviços",
+    texto:
+      "Tela nova \"Equipamentos\" (gestor de preços): cadastre os equipamentos de medição, próprios (valor de compra, vida útil, " +
+      "calibração e manutenção por ano, dias de uso por ano) ou alugados (diária), e o sistema calcula o custo de 1 dia de uso. " +
+      "Na ficha de composição de cada serviço do Catálogo de preços, o quadro \"Equipamentos usados\" diz quantos dias de cada um " +
+      "o serviço usa (fixos, por setor/GHE e por unidade/obra), e o custo entra no preço.",
+    onde: "Comercial › Orçamentos: Equipamentos e Catálogo de preços › Ver composição",
+    impacto: "Os serviços sem equipamento e os orçamentos de antes não mudam de preço.",
+    versoes: ["0.3.414"],
+  },
+  {
     id: "orcamento-pcmso-projecao",
     data: "2026-12-17",
     tipo: "novidade",
