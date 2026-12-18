@@ -1167,6 +1167,8 @@ Gerenciador de tarefas (estilo ClickUp/Runrun.it). Hierarquia **Espaço › Past
 - **Aprovações** (`gestao_aprovacoes`), **formulários públicos** (`gestao_formularios`, `/f/[token]`, cria tarefa), **agenda** (feed ICS e Google Agenda — ver 5.8), **IA** (`gestao-ia`: sugere subtarefas e descrição).
 - **Importação do Runrun.it:** scripts `scripts/importar-runrun*.ts` com mapeamentos testados em `lib/gestao/import/*`.
 
+- **Mover lista (0.3.418, banco v426, 2026-12-18):** botão "Mover" (ícone `FolderInput`) em cada lista da barra lateral abre `MoverListaDialog` (espaço + pasta opcional; aviso do que muda ao trocar de espaço). Grava pelo RPC `gestao_mover_lista(p_id_quadro, p_id_espaco, p_id_pasta)` (hook `useMoverQuadro`): exige acesso total à lista (`gestao_pode_configurar_q`) e ao destino (`gestao_pode_configurar_pasta` ou `_espaco`), recusa o Meu Quadro e pasta de outro espaço, e põe a lista no fim do destino (`ordem` = maior + 1). Tudo que é ligado ao `id_quadro` vai junto (tarefas, status, campos da lista, automações, acessos da lista); acessos e campos do espaço/pasta passam a ser os do destino (valores de campo do espaço antigo ficam no `campos` da tarefa). Motivo do RPC: a política de UPDATE de `gestao_quadros` só confere a lista, não o destino. Rollback: `scripts/sql/v426_gestao_mover_lista_rollback.sql`.
+
 **0.3.190 (do Painel SST):**
 - O menu lateral pesquisa as listas pelo nome da lista, da pasta ou do espaço (`lib/busca/texto`).
 - O campo multi separa NRs e Outros, com busca, e mostra o que está marcado mesmo fora da lista.
