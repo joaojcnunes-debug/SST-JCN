@@ -8,7 +8,7 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calculator, FileText, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags } from "lucide-react";
+import { BarChart3, Calculator, FileText, Gauge, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -54,7 +54,9 @@ const PAINEL = { href: "/comercial-orcamentos/painel", label: "Painel do comerci
 const ASSISTENTE_IA = { href: "/comercial-orcamentos/assistente-ia", label: "Assistente IA", icon: Sparkles };
 // 0.3.412 (v421): clínicas credenciadas, atendimento próprio e o custo de cada exame (só o gestor grava e vê os custos).
 const CLINICAS = { href: "/comercial-orcamentos/clinicas", label: "Clínicas e exames", icon: Stethoscope };
-const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, CLINICAS, PAINEL, ASSISTENTE_IA] }, NAVEGACAO];
+// 0.3.414 (v423): os equipamentos de medição e o custo de 1 dia de uso (só o gestor).
+const EQUIPAMENTOS = { href: "/comercial-orcamentos/equipamentos", label: "Equipamentos", icon: Gauge };
+const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, CLINICAS, EQUIPAMENTOS, PAINEL, ASSISTENTE_IA] }, NAVEGACAO];
 
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();

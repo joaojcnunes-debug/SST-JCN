@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoHora, custoKmDoCarro, formaDaFuncao, precoHoraTecnica, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
+import { CLIENTE_REFERENCIA, ErroPreco, calcular, custoDiaEquipamento, custoHora, custoKmDoCarro, formaDaFuncao, precoHoraTecnica, dePct, paraPct, turmas, type EtapaCusto, type FuncaoCusto, type ParametrosCusto } from "./calcular";
 
 // A base estimada do seed (v389) e da planilha Calculadora-Precificacao-SST.xlsx.
 const parametros: ParametrosCusto = {
@@ -181,4 +181,41 @@ test("por produção: quantidade × valor × (1 + overhead), sem complexidade e 
 test("hora técnica: custo da hora ÷ (1 − impostos − comissão − margem)", () => {
   assert.equal(precoHoraTecnica(funcoes[1], parametros), 122.03);
   assert.equal(precoHoraTecnica(undefined, parametros), 0);
+});
+
+// ── 0.3.414 (v423): equipamentos ─────────────────────────────────────────────────────────────────────────────────────────
+const dosimetro = { forma: "proprio" as const, valor_compra: 12000, vida_util_anos: 5, calibracao_ano: 800, manutencao_ano: 400, dias_uso_ano: 150, diaria_locacao: 0 };
+
+test("custo de 1 dia: próprio = (compra ÷ vida útil + calibração + manutenção) ÷ dias de uso; alugado = a diária", () => {
+  // (12.000 ÷ 5 + 800 + 400) ÷ 150 = 24
+  assert.equal(custoDiaEquipamento(dosimetro), 24);
+  assert.equal(custoDiaEquipamento({ ...dosimetro, forma: "alugado", diaria_locacao: 90 }), 90);
+  assert.equal(custoDiaEquipamento({ ...dosimetro, dias_uso_ano: 0 }), 0);
+  assert.equal(custoDiaEquipamento({ ...dosimetro, vida_util_anos: 0 }), 8);
+});
+
+test("equipamentos: dias fixos + por setor + por unidade (sem complexidade) × custo do dia, dentro do custo", () => {
+  const dir = { ...CLIENTE_REFERENCIA, km_por_unidade: 0, complexidade: "alta" as const };
+  const equipamentos = [
+    { nome: "Dosímetro", custo_dia: 24, dias_fixos: 1, dias_por_setor: 0.5, dias_por_unidade: 0 },
+    { nome: "Bomba alugada", custo_dia: 90, dias_fixos: 0, dias_por_setor: 0, dias_por_unidade: 2 },
+  ];
+  const sem = calcular({ etapas: [], funcoes, parametros, dir });
+  const com = calcular({ etapas: [], funcoes, parametros, dir, equipamentos });
+  // 5 setores, 1 unidade: dosímetro 3,5 dias × 24 = 84; bomba 2 × 90 = 180
+  assert.deepEqual(com.equipamentos, [
+    { nome: "Dosímetro", dias: 3.5, custo_dia: 24, custo: 84 },
+    { nome: "Bomba alugada", dias: 2, custo_dia: 90, custo: 180 },
+  ]);
+  assert.equal(com.custo_equipamentos, 264);
+  assert.equal(com.custo, sem.custo + 264);
+  assert.equal(com.horas, 0);
+  assert.deepEqual(sem.equipamentos, []);
+  assert.equal(sem.custo_equipamentos, 0);
+});
+
+test("equipamento sem custo com dias de uso: erro; sem dias, não atrapalha", () => {
+  const dir = { ...CLIENTE_REFERENCIA, km_por_unidade: 0 };
+  assert.throws(() => calcular({ etapas: [], funcoes, parametros, dir, equipamentos: [{ nome: "Luxímetro", custo_dia: 0, dias_fixos: 1, dias_por_setor: 0, dias_por_unidade: 0 }] }), /Luxímetro" está sem custo/);
+  assert.doesNotThrow(() => calcular({ etapas: [], funcoes, parametros, dir, equipamentos: [{ nome: "Luxímetro", custo_dia: 0, dias_fixos: 0, dias_por_setor: 0, dias_por_unidade: 0 }] }));
 });

@@ -40,6 +40,16 @@ export interface EtapaItem extends EtapaCusto {
   ordem: number;
 }
 
+/** 0.3.414 (v423): um equipamento na ficha de composição (comercial_catalogo_equipamentos). */
+export interface EquipamentoDaFicha {
+  id_equipamento: string;
+  dias_fixos: number;
+  dias_por_setor: number;
+  dias_por_unidade: number;
+}
+
+const NUM_EQUIP_FICHA = ["dias_fixos", "dias_por_setor", "dias_por_unidade"] as const;
+
 /** O resultado do banco: a vendedora recebe só modo/preço/piso/estimado; o gestor recebe também custo, margem e etapas. */
 export interface PrecoCalculado {
   modo?: "calculado" | "manual";
@@ -113,8 +123,8 @@ export function useFuncoesCustos(habilitado = true) {
   });
 }
 
-/** Depois de mudar custos ou composição: o `valor` dos itens calculados (referência da Chabra) acompanha. */
-async function atualizarValores(qc: ReturnType<typeof useQueryClient>) {
+/** Depois de mudar custos, composição ou equipamentos: o `valor` dos itens calculados (referência da Chabra) acompanha. */
+export async function atualizarValoresCalculados(qc: ReturnType<typeof useQueryClient>) {
   await sb().rpc("comercial_atualizar_valores_calculados");
   qc.invalidateQueries({ queryKey: CHAVE_CATALOGO });
   qc.invalidateQueries({ queryKey: CHAVE_REFERENCIA });
@@ -130,7 +140,7 @@ export function useSalvarVersao() {
       campos.margem_exames_pct = v.margem_exames_pct == null || Number.isNaN(Number(v.margem_exames_pct)) ? null : Number(v.margem_exames_pct);
       const { error } = await sb().from("comercial_custos_versoes").update(campos).eq("id_versao", v.id_versao);
       if (error) throw error;
-      await atualizarValores(qc);
+      await atualizarValoresCalculados(qc);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CHAVE_VERSOES });
@@ -175,7 +185,7 @@ export function useSalvarFuncao() {
         if (String(r.error.message).includes("ux_comercial_custos_funcoes_nome")) throw new Error("Já existe uma função com esse nome nesta versão.");
         throw r.error;
       }
-      await atualizarValores(qc);
+      await atualizarValoresCalculados(qc);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_FUNCOES }),
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao salvar a função")),
@@ -188,7 +198,7 @@ export function useExcluirFuncao() {
     mutationFn: async (id: string) => {
       const { error } = await sb().from("comercial_custos_funcoes").delete().eq("id_funcao", id);
       if (error) throw error;
-      await atualizarValores(qc);
+      await atualizarValoresCalculados(qc);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_FUNCOES }),
     onError: (e: Error) => toast.error(mensagemErro(e, "Falha ao tirar a função")),
@@ -200,13 +210,16 @@ export function useComposicao(idPreco: string | null) {
   return useQuery({
     queryKey: ["comercial-composicao", idPreco],
     enabled: !!idPreco,
-    queryFn: async (): Promise<{ composicao: ComposicaoCusto; etapas: EtapaItem[] }> => {
-      const [c, e] = await Promise.all([
+    queryFn: async (): Promise<{ composicao: ComposicaoCusto; etapas: EtapaItem[]; equipamentos: EquipamentoDaFicha[] }> => {
+      const [c, e, q] = await Promise.all([
         sb().from("comercial_catalogo_composicao").select("*").eq("id_preco", idPreco).maybeSingle(),
         sb().from("comercial_catalogo_etapas").select("*").eq("id_preco", idPreco).order("ordem").order("nome"),
+        // 0.3.414 (v423)
+        sb().from("comercial_catalogo_equipamentos").select("id_equipamento, dias_fixos, dias_por_setor, dias_por_unidade").eq("id_preco", idPreco).order("ordem"),
       ]);
       if (c.error) throw c.error;
       if (e.error) throw e.error;
+      if (q.error) throw q.error;
       const comp = c.data ?? {};
       return {
         composicao: {
@@ -221,17 +234,18 @@ export function useComposicao(idPreco: string | null) {
           funcao_visita: comp.funcao_visita ?? null,
         },
         etapas: ((e.data ?? []) as EtapaItem[]).map((x) => ({ ...numeros(x, NUM_ETAPA), soma_horas_encontro: !!x.soma_horas_encontro })),
+        equipamentos: ((q.data ?? []) as EquipamentoDaFicha[]).map((x) => numeros(x, NUM_EQUIP_FICHA)),
       };
     },
   });
 }
 
-/** Grava a composição e troca as etapas do item (apaga as que saíram). */
+/** Grava a composição e troca as etapas e os equipamentos do item (apaga os que saíram). */
 export function useSalvarComposicao() {
   const qc = useQueryClient();
   const nome = useUserStore((s) => s.user?.nome ?? null);
   return useMutation({
-    mutationFn: async ({ idPreco, composicao, etapas }: { idPreco: string; composicao: ComposicaoCusto; etapas: EtapaItem[] }) => {
+    mutationFn: async ({ idPreco, composicao, etapas, equipamentos }: { idPreco: string; composicao: ComposicaoCusto; etapas: EtapaItem[]; equipamentos?: EquipamentoDaFicha[] }) => {
       const c = await sb().from("comercial_catalogo_composicao").upsert({
         id_preco: idPreco,
         custo_direto_fixo: Number(composicao.custo_direto_fixo || 0),
@@ -270,7 +284,25 @@ export function useSalvarComposicao() {
         const n = await sb().from("comercial_catalogo_etapas").insert(novas);
         if (n.error) throw n.error;
       }
-      await atualizarValores(qc);
+      // 0.3.414 (v423): os equipamentos — troca todos (o mesmo equipamento só uma vez por serviço).
+      if (equipamentos) {
+        const dq = await sb().from("comercial_catalogo_equipamentos").delete().eq("id_preco", idPreco);
+        if (dq.error) throw dq.error;
+        const vistos = new Set<string>();
+        const linhasEq = equipamentos
+          .filter((q) => q.id_equipamento && !vistos.has(q.id_equipamento) && vistos.add(q.id_equipamento))
+          .map((q, i) => ({
+            id_preco: idPreco,
+            id_equipamento: q.id_equipamento,
+            ...Object.fromEntries(NUM_EQUIP_FICHA.map((k) => [k, Math.max(0, Number(q[k] ?? 0) || 0)])),
+            ordem: i + 1,
+          }));
+        if (linhasEq.length) {
+          const iq = await sb().from("comercial_catalogo_equipamentos").insert(linhasEq);
+          if (iq.error) throw iq.error;
+        }
+      }
+      await atualizarValoresCalculados(qc);
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["comercial-composicao", v.idPreco] });
