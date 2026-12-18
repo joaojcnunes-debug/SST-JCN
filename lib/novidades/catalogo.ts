@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamentos-ajuda",
+    data: "2026-12-18",
+    tipo: "novidade",
+    titulo: "Orçamentos: página Ajuda para a equipe do Comercial",
+    texto:
+      "Item novo \"Ajuda\" no menu do Orçamentos: explica para que serve cada tela, como montar um orçamento passo a passo " +
+      "(modelo, preço sugerido, piso e semáforo, itens, exames, desconto, PDF e versões) e traz as perguntas frequentes. " +
+      "As telas que só o gestor de preços vê aparecem com cadeado. Tem busca e dá para exportar em PDF.",
+    onde: "Comercial › Orçamentos › Ajuda",
+    impacto: "Nada muda nos orçamentos; é só leitura.",
+    versoes: ["0.3.419"],
+  },
+  {
     id: "gestao-mover-lista",
     data: "2026-12-18",
     tipo: "novidade",

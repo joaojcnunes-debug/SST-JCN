@@ -26,6 +26,8 @@ export const ROTAS_AJUDA = [
   "/questionarios-psicossociais/ajuda",
   // 0.3.357: a Gestão ganhou a página Ajuda.
   "/gestao/ajuda",
+  // 0.3.419: o Orçamentos (Comercial) ganhou a página Ajuda.
+  "/comercial-orcamentos/ajuda",
 ] as const;
 
 /**
