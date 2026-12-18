@@ -106,7 +106,10 @@ export function useVersoesCustos(habilitado = true) {
     queryFn: async (): Promise<VersaoCustos[]> => {
       const { data, error } = await sb().from("comercial_custos_versoes").select("*").order("marca").order("vigente_desde", { ascending: false }).order("criado_em", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as VersaoCustos[]).map((v) => ({ ...numeros(v, NUM_VERSAO), margem_exames_pct: v.margem_exames_pct == null ? null : Number(v.margem_exames_pct) }));
+      return ((data ?? []) as VersaoCustos[]).map((v) => ({ ...numeros(v, NUM_VERSAO), margem_exames_pct: v.margem_exames_pct == null ? null : Number(v.margem_exames_pct),
+        // 0.3.417 (v425): impostos e margem dos produtos (nulos = sem sugerido)
+        impostos_produtos_pct: v.impostos_produtos_pct == null ? null : Number(v.impostos_produtos_pct),
+        margem_produtos_pct: v.margem_produtos_pct == null ? null : Number(v.margem_produtos_pct) }));
     },
   });
 }
@@ -138,6 +141,8 @@ export function useSalvarVersao() {
       for (const c of NUM_VERSAO) campos[c] = Number(v[c] ?? 0);
       // 0.3.412 (v421): vazio = a mesma margem dos serviços
       campos.margem_exames_pct = v.margem_exames_pct == null || Number.isNaN(Number(v.margem_exames_pct)) ? null : Number(v.margem_exames_pct);
+      // 0.3.417 (v425): vazio = produtos sem preço sugerido
+      for (const c of ["impostos_produtos_pct", "margem_produtos_pct"] as const) campos[c] = v[c] == null || Number.isNaN(Number(v[c])) ? null : Number(v[c]);
       const { error } = await sb().from("comercial_custos_versoes").update(campos).eq("id_versao", v.id_versao);
       if (error) throw error;
       await atualizarValoresCalculados(qc);
@@ -349,6 +354,8 @@ export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrca
     // 0.3.371: a duração do encontro de cada tema muda o preço do item.
     // 0.3.416 (v424): as amostras de laboratório do item também mudam o preço dele.
     i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null, ...(i.amostras?.length ? [i.amostras.map((a) => [a.idAnalise, a.amostras])] : [])]),
+    // 0.3.417 (v425): os produtos de revenda (produto e quantidade); só quando há.
+    ...((dados.itens ?? []).some((i) => i.idProduto) ? { pr: (dados.itens ?? []).filter((i) => i.idProduto).map((i) => [i.id, i.idProduto, i.quantidade]) } : {}),
   });
   const [atrasada, setAtrasada] = useState(chave);
   useEffect(() => {

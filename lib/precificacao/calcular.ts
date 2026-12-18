@@ -76,6 +76,29 @@ export interface ParametrosCusto {
   horas_visita_extra?: number;
   /** 0.3.412 (v421): a margem dos exames (clínicas e atendimento próprio). Nula = a mesma margem dos serviços. */
   margem_exames_pct?: number | null;
+  /** 0.3.417 (v425): impostos na venda de mercadoria e margem de revenda dos produtos. Nulos = produtos sem sugerido. */
+  impostos_produtos_pct?: number | null;
+  margem_produtos_pct?: number | null;
+}
+
+/**
+ * 0.3.417 (v425): o preço sugerido de um produto de revenda — (custo de compra + frete) × quantidade ÷ (1 − impostos de produtos
+ * − comissão − margem de revenda); piso = sugerido × (1 − desconto máximo). Igual ao `comercial_precificar_interno`. Null quando
+ * a base de custos ainda não tem os campos de produtos, quando eles passam de 100% ou quando o produto está sem custo.
+ */
+export function precoProduto(
+  custoUnitario: number,
+  quantidade: number,
+  v: Pick<ParametrosCusto, "comissao_pct" | "desconto_max_pct" | "impostos_produtos_pct" | "margem_produtos_pct">,
+): { preco: number; piso: number; custo: number; margem: number } | null {
+  if (v.impostos_produtos_pct == null || v.margem_produtos_pct == null) return null;
+  const div = 1 - num(v.impostos_produtos_pct) - num(v.comissao_pct) - num(v.margem_produtos_pct);
+  const unit = num(custoUnitario);
+  if (div <= 0 || unit <= 0) return null;
+  const q = Math.max(0, num(quantidade));
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const preco = r2((unit * q) / div);
+  return { preco, piso: r2(preco * (1 - num(v.desconto_max_pct))), custo: r2(unit * q), margem: r2(preco * num(v.margem_produtos_pct)) };
 }
 
 /** O R$/km: do carro (preço do litro ÷ consumo + manutenção) quando há consumo; senão o digitado. Igual ao gatilho da v418. */

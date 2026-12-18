@@ -106,7 +106,49 @@ export interface ItemOrcamento {
    * amostras × (análise + meio de coleta) + 1 dia do equipamento de coleta por amostra. Sai no PDF numa linha do item.
    */
   amostras?: AmostraItem[] | null;
+  /**
+   * 0.3.417 (v425): o produto de revenda (comercial_produtos) — o preço sugerido vem do custo de compra + frete e dos impostos e
+   * margem de produtos da Base de custos. No PDF, os produtos saem depois dos serviços, sob a faixa "Produtos".
+   */
+  idProduto?: string | null;
 }
+
+/** 0.3.417 (v425): um produto da lista do orçamento (comercial_produtos_lista; `custo` só para o gestor). */
+export interface ProdutoDisponivel {
+  idProduto: string;
+  nome: string;
+  categoria: string | null;
+  unidade: string;
+  ca: string | null;
+  prazoDias: number | null;
+  preco: number | null;
+  piso: number | null;
+  custo?: number;
+}
+
+/** 0.3.417: o detalhe do item do produto — "CA 12345 · entrega em 10 dias". */
+export function detalheProduto(p: Pick<ProdutoDisponivel, "ca" | "prazoDias">): string | null {
+  const partes = [p.ca?.trim() ? `CA ${p.ca.trim()}` : null, p.prazoDias != null ? `entrega em ${p.prazoDias} dia${p.prazoDias === 1 ? "" : "s"}` : null].filter(Boolean);
+  return partes.length ? partes.join(" · ") : null;
+}
+
+/** 0.3.417: o orçamento tem produto de revenda? */
+export const temProduto = (itens: readonly Pick<ItemOrcamento, "idProduto">[] | null | undefined) => (itens ?? []).some((i) => !!i.idProduto);
+
+/** 0.3.417: o rótulo da faixa dos produtos no PDF. */
+export const FAIXA_PRODUTOS = "Produtos";
+
+/**
+ * 0.3.417: os itens na ordem do PDF — os serviços primeiro e os produtos no fim, sob a faixa "Produtos" (o `grupo` do produto é
+ * trocado só no PDF). Sem produto, devolve a mesma lista (o PDF fica igual ao de antes).
+ */
+export function itensParaPdf(itens: readonly ItemOrcamento[]): ItemOrcamento[] {
+  if (!temProduto(itens)) return itens as ItemOrcamento[];
+  return [...itens.filter((i) => !i.idProduto), ...itens.filter((i) => i.idProduto).map((i) => ({ ...i, grupo: FAIXA_PRODUTOS }))];
+}
+
+/** 0.3.417: a nota do PDF quando há produtos. */
+export const NOTA_PRODUTOS = "Os produtos são faturados em nota fiscal de venda de mercadoria, à parte dos serviços.";
 
 /** 0.3.416 (v424): uma análise de laboratório no item do orçamento. `nome` = agente (método), guardado para o PDF. */
 export interface AmostraItem {

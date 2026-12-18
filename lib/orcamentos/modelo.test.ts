@@ -717,3 +717,32 @@ test("alturaItemPdf: a linha do laboratório soma como um detalhe", () => {
   assert.ok(Math.abs(alturaItemPdf(com) - alturaItemPdf(base) - 3.6) < 1e-9);
   assert.equal(alturaItemPdf({ ...base, amostras: [] }), alturaItemPdf(base));
 });
+
+// 0.3.417 (v425): produtos de revenda
+import { detalheProduto, FAIXA_PRODUTOS, itensParaPdf, temProduto, type ItemOrcamento as ItemP } from "./modelo";
+
+test("itensParaPdf: sem produto, a mesma lista (o PDF fica como antes)", () => {
+  const itens: ItemP[] = [{ id: "a", descricao: "PGR", quantidade: 1, unidade: "unidade", valor: 100 }];
+  assert.equal(itensParaPdf(itens), itens);
+  assert.equal(temProduto(itens), false);
+});
+
+test("itensParaPdf: os produtos vão para o fim, sob a faixa Produtos, sem mudar os serviços", () => {
+  const itens: ItemP[] = [
+    { id: "p1", descricao: "Luva", quantidade: 10, unidade: "par", valor: 9, idProduto: "PRD-1" },
+    { id: "s1", descricao: "PGR", quantidade: 1, unidade: "unidade", valor: 100, grupo: "Setor: Produção" },
+    { id: "p2", descricao: "Extintor", quantidade: 2, unidade: "unidade", valor: 150, idProduto: "PRD-2" },
+  ];
+  const r = itensParaPdf(itens);
+  assert.deepEqual(r.map((i) => i.id), ["s1", "p1", "p2"]);
+  assert.equal(r[0].grupo, "Setor: Produção");
+  assert.equal(r[1].grupo, FAIXA_PRODUTOS);
+  assert.equal(itens[0].grupo, undefined, "não altera o item original");
+  assert.equal(temProduto(itens), true);
+});
+
+test("detalheProduto: CA e prazo quando houver", () => {
+  assert.equal(detalheProduto({ ca: "12345", prazoDias: 10 }), "CA 12345 · entrega em 10 dias");
+  assert.equal(detalheProduto({ ca: " ", prazoDias: 1 }), "entrega em 1 dia");
+  assert.equal(detalheProduto({ ca: null, prazoDias: null }), null);
+});

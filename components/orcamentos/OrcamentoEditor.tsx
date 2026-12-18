@@ -83,6 +83,7 @@ import {
   type ModeloPronto,
   type Orcamento,
   type OportunidadeSugestao,
+  detalheProduto,
 } from "@/lib/orcamentos/modelo";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import { cn, formatCNPJ } from "@/lib/utils";
@@ -92,6 +93,7 @@ import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./Secoe
 import { DadosDoCliente, PrecoDoItemLinha, QuadroForaDoEscopo, QuadroPrecoSugerido } from "./PrecoSugerido";
 import AssistenteIa from "./AssistenteIa";
 import AmostrasDoItem from "./AmostrasDoItem";
+import { useProdutosLista } from "@/lib/hooks/useProdutosRevenda";
 import { juntarObservacoes } from "@/lib/comercial/ia/prompts";
 import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
 import type { Direcionadores } from "@/lib/precificacao/calcular";
@@ -359,6 +361,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const valorModelo = modelo === "essencial" && planoNaLista ? `plano:${essencial.plano!.id}` : modelo;
 
   const mudarItem = (id: string, campos: Partial<ItemOrcamento>) => setItens((l) => l.map((i) => (i.id === id ? { ...i, ...campos } : i)));
+  // 0.3.417 (v425): os produtos de revenda com o preço sugerido da marca do orçamento.
+  const { data: listaProdutos } = useProdutosLista(marca, !somenteLeitura);
+  const produtosAtivos = listaProdutos?.produtos ?? [];
   const doCatalogo = catalogo.filter((p) => p.ativo && (modelo !== "treinamentos" || p.tipo === "treinamento"));
 
   return (
@@ -530,6 +535,15 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                   <option value="">+ Do catálogo…</option>
                   {doCatalogo.map((p) => <option key={p.id_preco} value={p.id_preco}>{p.nome} · {fmtBRL(p.valor)}</option>)}
                 </select>
+                {produtosAtivos.length > 0 && (
+                  <select value="" aria-label="Adicionar produto" onChange={(e) => {
+                    const p = produtosAtivos.find((x) => x.idProduto === e.target.value);
+                    if (p) setItens((l) => [...l, { id: novoIdItem(), descricao: p.nome, detalhe: detalheProduto(p), quantidade: 1, unidade: p.unidade, valor: p.preco ?? 0, idProduto: p.idProduto }]);
+                  }} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs">
+                    <option value="">+ Produto…</option>
+                    {produtosAtivos.map((p) => <option key={p.idProduto} value={p.idProduto}>{p.nome}{p.categoria ? ` (${p.categoria})` : ""} · {p.preco != null ? fmtBRL(p.preco) : "sem sugerido"}</option>)}
+                  </select>
+                )}
                 <button type="button" onClick={() => setItens((l) => [...l, { id: novoIdItem(), descricao: "", quantidade: 1, unidade: modelo === "treinamentos" ? "por participante" : "unidade", valor: 0 }])}
                   className="inline-flex items-center gap-1 rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50">
                   <Plus className="size-3.5" /> Item livre

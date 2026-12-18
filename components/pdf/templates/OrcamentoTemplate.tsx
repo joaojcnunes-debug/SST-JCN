@@ -19,6 +19,9 @@ import {
   centavos,
   condicoesComTexto,
   fraseLaboratorio,
+  itensParaPdf,
+  NOTA_PRODUTOS,
+  temProduto,
   paginarItens,
   fraseForaDoEscopo,
   condicoesCipa,
@@ -83,7 +86,7 @@ function TabelaItens({ itens, treino, total, todos }: { itens: ItemOrcamento[]; 
   return (
     <table className="it">
       <thead>
-        <tr><th>{treino ? (temas ? "Tema" : "Treinamento") : "Serviço"}</th><th className="n">{treino && !temas ? "Part." : "Qtd."}</th><th className="n">Valor unit.</th><th className="n">Subtotal</th></tr>
+        <tr><th>{treino ? (temas ? "Tema" : "Treinamento") : temProduto(todos ?? itens) ? "Serviço / produto" : "Serviço"}</th><th className="n">{treino && !temas ? "Part." : "Qtd."}</th><th className="n">Valor unit.</th><th className="n">Subtotal</th></tr>
       </thead>
       <tbody>
         {itens.map((i, n) => {
@@ -166,6 +169,7 @@ export function estiloOrcamento(m: Marca): string {
   table.it tr:nth-child(even) td { background: ${c.fundo}; }
   table.it .n { text-align: right; white-space: nowrap; }
   table.it td small { display: block; color: ${c.cinza}; font-size: 7.4pt; margin-top: .6mm; }
+  table.it tr.faixa { position: static; height: auto; background: none; }
   table.it tr.faixa td { background: ${c.fundo}; color: ${c.grafite}; font-weight: 700; font-size: 7.8pt; padding: 1.8mm 3mm; border-bottom: 0.8px solid ${c.borda}; }
   table.it tr.tot td { background: ${c.principal}; color: #fff; font-weight: 700; border: 0; }
   table.it .cond { margin-top: 1.4mm; padding-top: 1mm; border-top: 0.6px dashed ${c.borda}; font-size: 7pt; line-height: 1.35; color: ${c.grafite}; }
@@ -469,15 +473,17 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       // 0.3.371 (Fase 3): os treinamentos psicossociais (e serviços adicionais) do grupo, fora do valor mensal.
       if (d.itens?.length) {
         const temas = soTemas(d.itens);
-        const todos = d.itens;
+        // 0.3.417 (v425): os produtos no fim, sob a faixa "Produtos" (sem produto, a mesma lista)
+        const todos = itensParaPdf(d.itens);
         const fechamento = (
           <>
             <div className="nota">Estes valores não fazem parte do valor mensal do grupo.</div>
+            {temProduto(d.itens) && <div className="nota">{NOTA_PRODUTOS}</div>}
             {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
           </>
         );
         // 0.3.406: a tabela longa (ou com as condições das intervenções) continua nas páginas seguintes.
-        const { partes, rodapeSozinho } = paginarItens(todos, 225, 225, 35);
+        const { partes, rodapeSozinho } = paginarItens(todos, 225, 225, 35 + (temProduto(d.itens) ? 8 : 0));
         partes.forEach((parte, k) => {
           const ultima = k === partes.length - 1;
           out.push({
@@ -624,13 +630,16 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
 
     default: {
       // Treinamentos e Avulso: uma página com a tabela de itens.
-      const itens = d.itens ?? [];
+      // 0.3.417 (v425): os produtos no fim, sob a faixa "Produtos" (sem produto, a mesma lista)
+      const itens = itensParaPdf(d.itens ?? []);
+      const comProduto = temProduto(itens);
       const total = totalOrcamento(o.modelo, d);
       const treino = o.modelo === "treinamentos";
       const temas = treino && soTemas(itens);
       const secao = treino ? (temas ? "TEMAS" : "TREINAMENTOS") : "ITENS DA PROPOSTA";
       const fechamento = (
         <>
+          {comProduto && <div className="nota">{NOTA_PRODUTOS}</div>}
           {d.pagamento?.trim() && (<div className="alerta"><i>!</i><span><b>Forma de pagamento.</b> {d.pagamento.trim()}</span></div>)}
           <Observacoes o={o} />
           <Assinaturas m={m} o={o} />
@@ -638,7 +647,7 @@ function montarPaginas(o: Orcamento, m: Marca): Pagina[] {
       );
       // 0.3.406: a tabela longa (ou com as condições das intervenções) continua nas páginas seguintes; com tudo numa página,
       // sai como antes.
-      const { partes, rodapeSozinho } = paginarItens(itens, 190, 225, fraseForaDoEscopo(d.foraDoEscopo) ? 95 : 85);
+      const { partes, rodapeSozinho } = paginarItens(itens, 190, 225, (fraseForaDoEscopo(d.foraDoEscopo) ? 95 : 85) + (comProduto ? 8 : 0));
       partes.forEach((parte, k) => {
         const ultima = k === partes.length - 1;
         out.push({
