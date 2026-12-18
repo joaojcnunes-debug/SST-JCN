@@ -236,6 +236,26 @@ export function useRenomearQuadro() {
   });
 }
 
+/**
+ * v426 (0.3.418): move a lista para outro espaço (ou outra pasta). Passa pelo RPC gestao_mover_lista,
+ * que exige acesso total à lista e ao destino. Tarefas, status e campos da lista vão junto;
+ * campos, acessos e modelo de tarefa herdados passam a ser os do destino.
+ */
+export function useMoverQuadro() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id_quadro: string; id_espaco: string; id_pasta: string | null }) => {
+      const sb = createSupabaseBrowserClient();
+      const { error } = await sb.rpc("gestao_mover_lista" as never, { p_id_quadro: p.id_quadro, p_id_espaco: p.id_espaco, p_id_pasta: p.id_pasta } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      for (const k of ["gestao-quadros", "gestao-campos", "gestao-layout-tarefa", "gestao-layout-padrao"]) qc.invalidateQueries({ queryKey: [k] });
+    },
+    onError: (e) => toast.error(mensagemErro(e, "Não foi possível mover a lista.")),
+  });
+}
+
 export function useExcluirQuadro() {
   const qc = useQueryClient();
   return useMutation({

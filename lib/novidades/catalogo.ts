@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "gestao-mover-lista",
+    data: "2026-12-18",
+    tipo: "novidade",
+    titulo: "Gestão: mover lista para outro espaço",
+    texto:
+      "Na barra lateral, passe o mouse sobre a lista e clique em \"Mover\" (ícone de pasta com seta): escolha o espaço e, se " +
+      "quiser, a pasta de destino. Tarefas, status, campos da lista, automações e os acessos dados direto na lista vão junto. " +
+      "Quem via a lista só pelo espaço antigo deixa de ver, e quem tem acesso ao novo espaço passa a ver.",
+    onde: "Gestão › barra lateral › passar o mouse sobre a lista",
+    impacto: "Precisa de acesso total à lista e ao espaço (ou pasta) de destino. Nada muda nas listas que não forem movidas.",
+    versoes: ["0.3.418"],
+  },
+  {
     id: "orcamento-produtos-revenda",
     data: "2026-12-18",
     tipo: "novidade",

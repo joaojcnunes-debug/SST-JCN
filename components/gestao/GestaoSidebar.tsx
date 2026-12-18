@@ -4,7 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { useUserStore } from "@/lib/store";
-import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow, KeyRound, LifeBuoy, Tags } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Pencil, Trash2, Folder, List, Layers, Lock, UserSquare, Users, CalendarDays, ShieldCheck, Search, X, Package, Settings2, Share2, Workflow, KeyRound, LifeBuoy, Tags, FolderInput } from "lucide-react";
 import {
   useSalvarEspaco, useExcluirEspaco, useSalvarPasta, useExcluirPasta,
   useCriarQuadro, useRenomearQuadro, useExcluirQuadro, DIAS_LIXEIRA,
@@ -13,6 +13,7 @@ import {
 import { confirmar } from "@/components/ui/confirm";
 import { normalizarTexto, tokenizar } from "@/lib/busca/texto";
 import { ordenarPorNome } from "@/lib/gestao/ordem-alfabetica";
+import MoverListaDialog from "@/components/gestao/MoverListaDialog";
 
 const inputDark = "min-w-0 flex-1 rounded border border-white/40 bg-white/10 px-1 py-0.5 text-sm text-white placeholder-white/40 focus:outline-none focus:ring-1 focus:ring-marca-accent";
 
@@ -84,6 +85,8 @@ export default function GestaoSidebar({
   const [configAberta, setConfigAberta] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  // v426 (0.3.418): lista sendo movida para outro espaço/pasta.
+  const [movendo, setMovendo] = useState<GestaoQuadro | null>(null);
 
   // Busca nas listas: cada palavra precisa aparecer no nome da lista, da pasta ou do espaço (sem acento).
   // Buscando, tudo que tem resultado fica aberto e o resto some.
@@ -234,7 +237,7 @@ export default function GestaoSidebar({
                 {/* Listas soltas (direto no espaço) */}
                 {listasSoltas.map((q) => (
                   <ItemLista key={q.id_quadro} q={q} ativo={q.id_quadro === quadroId} editando={editando === `q:${q.id_quadro}`}
-                    onSelect={onSelect} podeEditar={podeEditar} onRenomearStart={() => setEditando(`q:${q.id_quadro}`)}
+                    onSelect={onSelect} podeEditar={podeEditar} onRenomearStart={() => setEditando(`q:${q.id_quadro}`)} onMover={() => setMovendo(q)}
                     onRenomear={(v) => { renomearQuadro.mutate({ id_quadro: q.id_quadro, nome: v }); setEditando(null); }} onExcluir={async () => { if (await confirmar({ title: `Excluir lista "${q.nome}"?`, description: `A lista vai para a Lixeira com status, campos, etiquetas, automações e formulários; dá para restaurar por ${DIAS_LIXEIRA} dias.` })) excluirQuadro.mutate(q.id_quadro, { onSuccess: () => toast.success(`Lista "${q.nome}" enviada para a Lixeira`) }); }} />
                 ))}
                 {podeEditar && !buscando && (
@@ -266,7 +269,7 @@ export default function GestaoSidebar({
                         <div className="ml-3 space-y-0.5 border-l border-white/10 pl-2">
                           {listas.map((q) => (
                             <ItemLista key={q.id_quadro} q={q} ativo={q.id_quadro === quadroId} editando={editando === `q:${q.id_quadro}`}
-                              onSelect={onSelect} podeEditar={podeEditar} onRenomearStart={() => setEditando(`q:${q.id_quadro}`)}
+                              onSelect={onSelect} podeEditar={podeEditar} onRenomearStart={() => setEditando(`q:${q.id_quadro}`)} onMover={() => setMovendo(q)}
                               onRenomear={(v) => { renomearQuadro.mutate({ id_quadro: q.id_quadro, nome: v }); setEditando(null); }} onExcluir={async () => { if (await confirmar({ title: `Excluir lista "${q.nome}"?`, description: `A lista vai para a Lixeira com status, campos, etiquetas, automações e formulários; dá para restaurar por ${DIAS_LIXEIRA} dias.` })) excluirQuadro.mutate(q.id_quadro, { onSuccess: () => toast.success(`Lista "${q.nome}" enviada para a Lixeira`) }); }} />
                           ))}
                           {listas.length === 0 && <p className="px-1.5 py-0.5 text-xs text-white/30">Vazia</p>}
@@ -286,6 +289,7 @@ export default function GestaoSidebar({
           <Plus className="size-3.5" /> Novo espaço
         </button>
       )}
+      <MoverListaDialog lista={movendo} espacos={espacos} pastas={pastas} onClose={() => setMovendo(null)} />
     </nav>
   );
 }
@@ -311,7 +315,7 @@ function AcoesBtn({ children }: { children: React.ReactNode }) {
   return <div className="ml-auto flex shrink-0 items-center opacity-0 transition group-hover:opacity-100">{children}</div>;
 }
 
-function ItemLista({ q, ativo, editando, onSelect, podeEditar, onRenomearStart, onRenomear, onExcluir }: {
+function ItemLista({ q, ativo, editando, onSelect, podeEditar, onRenomearStart, onRenomear, onMover, onExcluir }: {
   q: GestaoQuadro;
   ativo: boolean;
   editando: boolean;
@@ -319,6 +323,7 @@ function ItemLista({ q, ativo, editando, onSelect, podeEditar, onRenomearStart, 
   podeEditar: boolean;
   onRenomearStart: () => void;
   onRenomear: (v: string) => void;
+  onMover: () => void;
   onExcluir: () => void;
 }) {
   return (
@@ -335,6 +340,7 @@ function ItemLista({ q, ativo, editando, onSelect, podeEditar, onRenomearStart, 
       {podeEditar && !editando && (
         <div className="ml-auto flex shrink-0 items-center opacity-0 transition group-hover:opacity-100">
           <button type="button" title="Renomear" onClick={(e) => { e.stopPropagation(); onRenomearStart(); }} className="rounded p-0.5 text-white/40 hover:text-white"><Pencil className="size-3" /></button>
+          <button type="button" title="Mover para outro espaço ou pasta" aria-label={`Mover a lista ${q.nome}`} onClick={(e) => { e.stopPropagation(); onMover(); }} className="rounded p-0.5 text-white/40 hover:text-white"><FolderInput className="size-3" /></button>
           <button type="button" title="Excluir lista" onClick={(e) => { e.stopPropagation(); onExcluir(); }} className="rounded p-0.5 text-white/30 hover:text-red-300"><Trash2 className="size-3" /></button>
         </div>
       )}

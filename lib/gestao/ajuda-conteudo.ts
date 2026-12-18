@@ -32,6 +32,8 @@ const BASE: TopicoAjuda[] = [
         "**Tarefa:** o cartão de trabalho, com responsável, prazo, comentários e anexos.",
       ] },
       { tipo: "p", texto: "Na barra lateral, em **Espaços**, passe o mouse sobre um espaço, pasta ou lista para ver os botões: Compartilhar, Nova pasta, Nova lista, Renomear e Excluir. **+ Lista** fica dentro do espaço e **+ Novo espaço** no fim do menu." },
+      { tipo: "p", texto: "**Mover lista:** passe o mouse sobre a lista e clique no ícone de pasta com seta. Escolha o **espaço** de destino e, se quiser, a **pasta** (ou \"Sem pasta\"). Vão junto as tarefas, os status, os campos da própria lista, as automações e os acessos dados direto na lista." },
+      { tipo: "dica", texto: "Ao trocar de espaço: quem só via a lista pelo espaço ou pela pasta antiga deixa de ver, e quem tem acesso ao novo espaço passa a ver. Os campos do espaço antigo param de aparecer (os valores ficam guardados e voltam se a lista voltar). Para mover é preciso ter **acesso total** à lista e ao destino. O Meu Quadro não se move." },
       { tipo: "dica", texto: "Só os **gestores da Gestão** criam, renomeiam e excluem espaços, pastas e listas. Lista excluída vai para a **Lixeira** com status, campos, etiquetas, automações e formulários." },
       { tipo: "p", texto: "**Pesquisar listas…** procura no nome da lista, da pasta e do espaço, sem acento. Esc limpa." },
       { tipo: "p", texto: "No rodapé da barra lateral: **Módulos** abre a tela com todos os módulos do sistema; **Voltar** volta para a tela em que você estava antes da Gestão." },
