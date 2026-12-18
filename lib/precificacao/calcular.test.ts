@@ -219,3 +219,19 @@ test("equipamento sem custo com dias de uso: erro; sem dias, não atrapalha", ()
   assert.throws(() => calcular({ etapas: [], funcoes, parametros, dir, equipamentos: [{ nome: "Luxímetro", custo_dia: 0, dias_fixos: 1, dias_por_setor: 0, dias_por_unidade: 0 }] }), /Luxímetro" está sem custo/);
   assert.doesNotThrow(() => calcular({ etapas: [], funcoes, parametros, dir, equipamentos: [{ nome: "Luxímetro", custo_dia: 0, dias_fixos: 0, dias_por_setor: 0, dias_por_unidade: 0 }] }));
 });
+
+// 0.3.417 (v425): produtos de revenda (igual ao comercial_precificar_interno)
+import { precoProduto } from "./calcular";
+
+test("precoProduto: (custo + frete) × qtd ÷ (1 − impostos − comissão − margem); piso com o desconto máximo", () => {
+  const v = { comissao_pct: 0.05, desconto_max_pct: 0.1, impostos_produtos_pct: 0.1, margem_produtos_pct: 0.2 };
+  // 10 × 55 = 550 ÷ 0,65 = 846,15; piso 761,54 (mesmo resultado do banco, conferido na v425)
+  assert.deepEqual(precoProduto(55, 10, v), { preco: 846.15, piso: 761.54, custo: 550, margem: 169.23 });
+});
+
+test("precoProduto: sem os campos de produtos, passando de 100% ou sem custo, não há sugerido", () => {
+  const v = { comissao_pct: 0.05, desconto_max_pct: 0.1, impostos_produtos_pct: null, margem_produtos_pct: 0.2 };
+  assert.equal(precoProduto(55, 1, v), null);
+  assert.equal(precoProduto(55, 1, { ...v, impostos_produtos_pct: 0.5, margem_produtos_pct: 0.5 }), null);
+  assert.equal(precoProduto(0, 1, { ...v, impostos_produtos_pct: 0.1 }), null);
+});

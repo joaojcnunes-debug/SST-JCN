@@ -41,6 +41,21 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-produtos-revenda",
+    data: "2026-12-18",
+    tipo: "novidade",
+    titulo: "Orçamentos: produtos de revenda com preço sugerido",
+    texto:
+      "Tela nova \"Produtos\" (gestor de preços): cadastre os produtos que a empresa revende (EPI, extintores, placas, kits de " +
+      "primeiros socorros, material de treinamento) com o custo de compra e o frete. Na Base de custos, os campos \"Impostos na " +
+      "venda de produtos\" e \"Margem de revenda\" dão o preço sugerido. No orçamento, \"+ Produto…\" traz o produto com esse " +
+      "preço e o semáforo acompanha; no PDF, os produtos saem num bloco próprio, com a nota de nota fiscal de mercadoria. " +
+      "Corrigido também: as faixas de setor/risco da tabela do PDF saíam no alto da página; agora ficam na tabela.",
+    onde: "Comercial › Orçamentos: Produtos, Base de custos e os itens do orçamento",
+    impacto: "Os orçamentos sem produto não mudam de preço nem de PDF.",
+    versoes: ["0.3.417"],
+  },
+  {
     id: "orcamento-laboratorios",
     data: "2026-12-18",
     tipo: "novidade",

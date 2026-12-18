@@ -164,7 +164,9 @@ function Parametros({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }
   const divisor = 1 - f.impostos_pct - f.comissao_pct - f.margem_pct;
   const mudou = TODOS_CAMPOS.some((c) => Number(f[c.campo] ?? 0) !== Number(v[c.campo] ?? 0)) || f.status !== v.status || (f.observacao ?? "") !== (v.observacao ?? "")
     || (f.hora_tecnica_funcao ?? "") !== (v.hora_tecnica_funcao ?? "")
-    || (f.margem_exames_pct ?? null) !== (v.margem_exames_pct ?? null);
+    || (f.margem_exames_pct ?? null) !== (v.margem_exames_pct ?? null)
+    || (f.impostos_produtos_pct ?? null) !== (v.impostos_produtos_pct ?? null)
+    || (f.margem_produtos_pct ?? null) !== (v.margem_produtos_pct ?? null);
   // 0.3.410: o preço da hora técnica (a visita extra depende da distância do orçamento).
   const funcaoHT = funcoes.find((x) => x.nome.trim().toLowerCase() === (f.hora_tecnica_funcao ?? "").trim().toLowerCase());
   const precoHT = precoHoraTecnica(funcaoHT, f);
@@ -191,6 +193,23 @@ function Parametros({ v, funcoes }: { v: VersaoCustos; funcoes: FuncaoVersao[] }
             onChange={(e) => setF({ ...f, margem_exames_pct: e.target.value === "" ? null : dePct(Number(e.target.value)) })}
             className={cn(inp, "mt-1")} />
           <span className="mt-0.5 block text-[11px] text-gray-500">Vazio = a mesma margem dos serviços. Usada no preço sugerido dos exames das clínicas.</span>
+        </label>
+        {/* 0.3.417 (v425): os produtos de revenda (mercadoria tem imposto próprio: ICMS / Simples do comércio) */}
+        <label className="block" title="A venda de mercadoria não paga ISS: ICMS ou o Simples do comércio. Confira com a contabilidade.">
+          <span className={rot}>Impostos na venda de produtos (%)</span>
+          <input type="number" min={0} step={0.5} placeholder="Vazio"
+            value={f.impostos_produtos_pct == null ? "" : paraPct(f.impostos_produtos_pct)}
+            onChange={(e) => setF({ ...f, impostos_produtos_pct: e.target.value === "" ? null : dePct(Number(e.target.value)) })}
+            className={cn(inp, "mt-1")} />
+          <span className="mt-0.5 block text-[11px] text-gray-500">Mercadoria (ICMS / Simples do comércio). Vazio = os produtos ficam sem preço sugerido.</span>
+        </label>
+        <label className="block">
+          <span className={rot}>Margem de revenda (%)</span>
+          <input type="number" min={0} step={0.5} placeholder="Vazio"
+            value={f.margem_produtos_pct == null ? "" : paraPct(f.margem_produtos_pct)}
+            onChange={(e) => setF({ ...f, margem_produtos_pct: e.target.value === "" ? null : dePct(Number(e.target.value)) })}
+            className={cn(inp, "mt-1")} />
+          <span className="mt-0.5 block text-[11px] text-gray-500">Produto = (custo de compra + frete) ÷ (1 − impostos de produtos − comissão − margem de revenda).</span>
         </label>
       </div>
       {/* 0.3.409 (v418): o deslocamento */}
