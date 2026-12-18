@@ -123,6 +123,9 @@ function SidebarUpdateButton() {
   );
 }
 
+/** Subpáginas do Orçamentos que têm item próprio no menu: nelas, o item "Orçamentos" não fica marcado. */
+const TELAS_ORCAMENTOS = ["catalogo", "planos", "modelos", "porte", "custos", "clinicas", "equipamentos", "laboratorios", "produtos", "painel", "assistente-ia", "ajuda"];
+
 /** Variante semântica do item — controla cor do ícone em estado inativo */
 export type NavItemVariant =
   | "default"
@@ -191,12 +194,8 @@ function NavItemView({
       !(href === "/consolidacao-grupo" && pathname.startsWith("/consolidacao-grupo/intervencoes")) &&
       !(href === "/consolidacao-grupo" && pathname.startsWith("/consolidacao-grupo/vendas")) &&
       !(href === "/consolidacao-grupo" && pathname.startsWith("/consolidacao-grupo/dashboard")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/catalogo")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/modelos")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/custos")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/porte")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/painel")) &&
-      !(href === "/comercial-orcamentos" && pathname.startsWith("/comercial-orcamentos/assistente-ia")) &&
+      // As telas do menu do Orçamentos têm item próprio (0.3.419: a lista inteira, com Ajuda, Planos, Clínicas…).
+      !(href === "/comercial-orcamentos" && TELAS_ORCAMENTOS.some((t) => pathname.startsWith(`/comercial-orcamentos/${t}`))) &&
       // /inspecoes/minhas tem item próprio no menu do Painel.
       !(href === "/inspecoes" && pathname.startsWith("/inspecoes/minhas"))) ||
     (href === "/inspecoes" &&

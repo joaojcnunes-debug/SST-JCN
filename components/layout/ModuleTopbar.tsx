@@ -49,6 +49,11 @@ const ROUTE_LABELS: Record<string, string> = {
   porte:                 "Tabela por porte",
   painel:                "Painel",
   "assistente-ia":       "Assistente IA",
+  // 0.3.419: as outras telas do Orçamentos e a Ajuda (antes saíam com o nome da pasta, em minúsculo).
+  equipamentos:          "Equipamentos",
+  laboratorios:          "Laboratórios",
+  produtos:              "Produtos",
+  ajuda:                 "Ajuda",
   novo:                  "Novo",
   intervencoes:          "Intervenções",
   vendas:                "Vendas",

@@ -8,7 +8,7 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calculator, FileText, FlaskConical, Gauge, Package, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags } from "lucide-react";
+import { BarChart3, Calculator, FileText, FlaskConical, Gauge, Package, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags, LifeBuoy } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -45,6 +45,8 @@ const ORCAMENTOS: NavSection[] = [
   },
   NAVEGACAO,
 ];
+// 0.3.419: a Ajuda do Orçamentos (para toda a equipe) fica no fim da seção, depois das telas do gestor.
+const AJUDA = { href: "/comercial-orcamentos/ajuda", label: "Ajuda", icon: LifeBuoy };
 
 // 0.3.369 (precificação, Fase 1): a Base de custos só aparece para o gestor de preços (a RLS também só deixa ele ler).
 const BASE_CUSTOS = { href: "/comercial-orcamentos/custos", label: "Base de custos", icon: Calculator };
@@ -60,7 +62,8 @@ const EQUIPAMENTOS = { href: "/comercial-orcamentos/equipamentos", label: "Equip
 const LABORATORIOS = { href: "/comercial-orcamentos/laboratorios", label: "Laboratórios", icon: FlaskConical };
 // 0.3.417 (v425): os produtos de revenda (custo de compra; só o gestor).
 const PRODUTOS = { href: "/comercial-orcamentos/produtos", label: "Produtos", icon: Package };
-const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, CLINICAS, EQUIPAMENTOS, LABORATORIOS, PRODUTOS, PAINEL, ASSISTENTE_IA] }, NAVEGACAO];
+const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, CLINICAS, EQUIPAMENTOS, LABORATORIOS, PRODUTOS, PAINEL, ASSISTENTE_IA, AJUDA] }, NAVEGACAO];
+const ORCAMENTOS_EQUIPE: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, AJUDA] }, NAVEGACAO];
 
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();
@@ -74,7 +77,7 @@ export default function ComercialLayout({ children }: { children: ReactNode }) {
         title={orcamentos ? "Orçamentos" : "Comercial"}
         subtitle={orcamentos ? "Comercial" : "Oportunidades"}
         logoHref={orcamentos ? "/comercial-orcamentos" : "/comercial"}
-        sections={orcamentos ? (gestorPrecos ? ORCAMENTOS_GESTOR : ORCAMENTOS) : OPORTUNIDADES}
+        sections={orcamentos ? (gestorPrecos ? ORCAMENTOS_GESTOR : ORCAMENTOS_EQUIPE) : OPORTUNIDADES}
         backHref="/modulos?c=comercial"
       />
       <div className="casca-folha md:pl-[220px] print:pl-0">
