@@ -690,3 +690,30 @@ test("planoParaOrcamento: os exames inclusos vão na cópia só quando há", () 
   assert.equal("examesInclusos" in planoParaOrcamento({ ...base, exames_inclusos: [] }), false);
   assert.deepEqual(planoParaOrcamento({ ...base, exames_inclusos: [{ idPreco: "PRC-AUD", nome: "Audiometria" }] }).examesInclusos, [{ idPreco: "PRC-AUD", nome: "Audiometria" }]);
 });
+
+// ── 0.3.416 (v424): análises de laboratório no item ──────────────────────────────────────────────────────────────────────
+import { amostrasDoItem, fraseLaboratorio, nomeDaAnalise } from "./modelo";
+
+test("nomeDaAnalise: agente (método), sem parênteses quando não há método", () => {
+  assert.equal(nomeDaAnalise({ agente: " Sílica cristalina ", metodo: "NIOSH 7500" }), "Sílica cristalina (NIOSH 7500)");
+  assert.equal(nomeDaAnalise({ agente: "Tolueno", metodo: "  " }), "Tolueno");
+});
+
+test("fraseLaboratorio: só as amostras com quantidade; sem amostras, nada (o PDF fica como antes)", () => {
+  const i = { amostras: [
+    { idAnalise: "A1", nome: "Sílica cristalina (NIOSH 7500)", amostras: 3 },
+    { idAnalise: "A2", nome: "Tolueno", amostras: 1 },
+    { idAnalise: "A3", nome: "Benzeno", amostras: 0 },
+  ] };
+  assert.equal(amostrasDoItem(i).length, 2);
+  assert.equal(fraseLaboratorio(i), "Inclui análise laboratorial: Sílica cristalina (NIOSH 7500) – 3 amostras; Tolueno – 1 amostra.");
+  assert.equal(fraseLaboratorio({ amostras: [] }), null);
+  assert.equal(fraseLaboratorio({}), null);
+});
+
+test("alturaItemPdf: a linha do laboratório soma como um detalhe", () => {
+  const base: ItemOrcamento = { id: "x", descricao: "Avaliação quantitativa", quantidade: 1, unidade: "unidade", valor: 1 };
+  const com = { ...base, amostras: [{ idAnalise: "A1", nome: "Tolueno", amostras: 2 }] };
+  assert.ok(Math.abs(alturaItemPdf(com) - alturaItemPdf(base) - 3.6) < 1e-9);
+  assert.equal(alturaItemPdf({ ...base, amostras: [] }), alturaItemPdf(base));
+});

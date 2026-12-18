@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "orcamento-laboratorios",
+    data: "2026-12-18",
+    tipo: "novidade",
+    titulo: "Orçamentos: análises de laboratório no preço das avaliações",
+    texto:
+      "Tela nova \"Laboratórios\" (gestor de preços): cadastre os laboratórios e as análises de cada um (agente, método, meio de " +
+      "coleta, custo da análise e do meio, prazo e o equipamento de coleta). No Catálogo de preços, marque \"Usa análises de " +
+      "laboratório\" no serviço; no orçamento, o item dele ganha o quadro \"Agentes a avaliar\" com o número de amostras, e o " +
+      "custo (análise + meio + 1 dia do equipamento por amostra) entra no preço sugerido. O PDF mostra as análises incluídas.",
+    onde: "Comercial › Orçamentos: Laboratórios, Catálogo de preços › Ver composição e o item do orçamento",
+    impacto: "Os serviços sem amostras e os orçamentos de antes não mudam de preço.",
+    versoes: ["0.3.416"],
+  },
+  {
     id: "orcamento-equipamentos",
     data: "2026-12-18",
     tipo: "novidade",

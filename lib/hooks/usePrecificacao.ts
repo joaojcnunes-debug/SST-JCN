@@ -245,7 +245,11 @@ export function useSalvarComposicao() {
   const qc = useQueryClient();
   const nome = useUserStore((s) => s.user?.nome ?? null);
   return useMutation({
-    mutationFn: async ({ idPreco, composicao, etapas, equipamentos }: { idPreco: string; composicao: ComposicaoCusto; etapas: EtapaItem[]; equipamentos?: EquipamentoDaFicha[] }) => {
+    mutationFn: async ({ idPreco, composicao, etapas, equipamentos, usaLaboratorio }: {
+      idPreco: string; composicao: ComposicaoCusto; etapas: EtapaItem[]; equipamentos?: EquipamentoDaFicha[];
+      /** 0.3.416 (v424): o item do orçamento deste serviço pede os agentes a avaliar (fica no catálogo). */
+      usaLaboratorio?: boolean;
+    }) => {
       const c = await sb().from("comercial_catalogo_composicao").upsert({
         id_preco: idPreco,
         custo_direto_fixo: Number(composicao.custo_direto_fixo || 0),
@@ -302,6 +306,10 @@ export function useSalvarComposicao() {
           if (iq.error) throw iq.error;
         }
       }
+      if (usaLaboratorio !== undefined) {
+        const u = await sb().from("comercial_catalogo_precos").update({ usa_laboratorio: usaLaboratorio }).eq("id_preco", idPreco);
+        if (u.error) throw u.error;
+      }
       await atualizarValoresCalculados(qc);
     },
     onSuccess: (_d, v) => {
@@ -339,7 +347,8 @@ export function usePrecificarOrcamento(marca: MarcaOrcamento, modelo: ModeloOrca
         }
       : null,
     // 0.3.371: a duração do encontro de cada tema muda o preço do item.
-    i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null]),
+    // 0.3.416 (v424): as amostras de laboratório do item também mudam o preço dele.
+    i: (dados.itens ?? []).filter((i) => i.idPreco).map((i) => [i.id, i.idPreco, i.quantidade, i.horasEncontro ?? null, ...(i.amostras?.length ? [i.amostras.map((a) => [a.idAnalise, a.amostras])] : [])]),
   });
   const [atrasada, setAtrasada] = useState(chave);
   useEffect(() => {
