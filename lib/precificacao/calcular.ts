@@ -15,6 +15,9 @@
  *     função por produção, a conta das horas vira a QUANTIDADE (sem a complexidade): custo = quantidade × valor × (1 + overhead),
  *     fora das horas do item. Na produção, o valor/hora (opcional) é só o do tempo de viagem.
  *   custo da hora = PJ > 0 ? PJ × (1 + overhead) : (salário × (1 + encargos) + benefícios) ÷ horas produtivas × (1 + overhead)
+ *   0.3.414 (v423): equipamentos — dias = fixos + por setor × setores + por unidade × unidades (sem a complexidade);
+ *     custo = dias × custo de 1 dia (próprio: (compra ÷ vida útil + calibração/ano + manutenção/ano) ÷ dias de uso/ano;
+ *     alugado: a diária). Fora das horas, sem overhead.
  *
  * Função pura, sem banco. É a mesma conta de `comercial_calculo_interno` (banco v389), que a vendedora usa sem ver os custos;
  * esta serve à tela do gestor (prévia ao editar) e aos testes (planilha Calculadora-Precificacao-SST.xlsx).
@@ -110,6 +113,52 @@ export interface ComposicaoCusto {
   funcao_visita?: string | null;
 }
 
+/** 0.3.414 (v423): um equipamento do cadastro (comercial_equipamentos). */
+export type FormaEquipamento = "proprio" | "alugado";
+export const ROTULO_FORMA_EQUIPAMENTO: Record<FormaEquipamento, string> = { proprio: "Próprio", alugado: "Alugado" };
+
+export interface Equipamento {
+  id_equipamento: string;
+  nome: string;
+  tipo: string | null;
+  forma: FormaEquipamento;
+  valor_compra: number;
+  vida_util_anos: number;
+  calibracao_ano: number;
+  manutencao_ano: number;
+  dias_uso_ano: number;
+  diaria_locacao: number;
+  observacao: string | null;
+  ativo: boolean;
+}
+
+/** O custo de 1 dia de uso (igual a comercial_custo_dia_equipamento). 0 = sem custo. */
+export function custoDiaEquipamento(
+  e: Pick<Equipamento, "forma" | "valor_compra" | "vida_util_anos" | "calibracao_ano" | "manutencao_ano" | "dias_uso_ano" | "diaria_locacao">,
+): number {
+  if (e.forma === "alugado") return Math.max(0, num(e.diaria_locacao));
+  const dias = num(e.dias_uso_ano);
+  if (dias <= 0) return 0;
+  const depreciacao = num(e.vida_util_anos) > 0 ? num(e.valor_compra) / num(e.vida_util_anos) : 0;
+  return (depreciacao + num(e.calibracao_ano) + num(e.manutencao_ano)) / dias;
+}
+
+/** 0.3.414 (v423): um equipamento na ficha de composição do serviço (comercial_catalogo_equipamentos), com o custo do dia. */
+export interface EquipamentoUso {
+  nome: string;
+  custo_dia: number;
+  dias_fixos: number;
+  dias_por_setor: number;
+  dias_por_unidade: number;
+}
+
+export interface EquipamentoCalculado {
+  nome: string;
+  dias: number;
+  custo_dia: number;
+  custo: number;
+}
+
 /** 0.3.409 (v418): uma unidade/obra do cliente com a sua distância. */
 export interface LocalCliente {
   nome: string;
@@ -170,6 +219,9 @@ export interface ResultadoPreco {
   comissao: number;
   margem: number;
   etapas: EtapaCalculada[];
+  /** 0.3.414 (v423): os equipamentos (já dentro do custo); vazio quando o serviço não usa. */
+  equipamentos: EquipamentoCalculado[];
+  custo_equipamentos: number;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -198,6 +250,8 @@ export function calcular(entrada: {
   etapas: readonly EtapaCusto[];
   composicao?: Partial<ComposicaoCusto> | null;
   funcoes: readonly FuncaoCusto[];
+  /** 0.3.414 (v423) */
+  equipamentos?: readonly EquipamentoUso[];
   parametros: ParametrosCusto;
   dir: Direcionadores;
 }): ResultadoPreco {
@@ -238,9 +292,21 @@ export function calcular(entrada: {
     calculadas.push({ nome: e.nome, funcao: f.nome, horas: r3(h), custo_hora: r2(ch), custo: r2(h * ch) });
   }
 
+  // 0.3.414 (v423): os equipamentos, fora das horas e sem a complexidade.
+  let custoEq = 0;
+  const eqs: EquipamentoCalculado[] = [];
+  for (const q of entrada.equipamentos ?? []) {
+    const dias = num(q.dias_fixos) + num(q.dias_por_setor) * setores + num(q.dias_por_unidade) * unidades;
+    const cd = num(q.custo_dia);
+    if (cd <= 0 && dias > 0) throw new ErroPreco(`O equipamento "${q.nome}" está sem custo: preencha a compra, a vida útil e os dias de uso por ano (ou a diária, se for alugado).`);
+    custoEq += dias * cd;
+    eqs.push({ nome: q.nome, dias: r2(dias), custo_dia: r2(cd), custo: r2(dias * cd) });
+  }
+
   const desl = deslocamento({ etapas, composicao: c, funcoes, parametros: p, locais, unidades, km, turmas: nTurmas, fatorVisitas: dir.fator_visitas });
   custo +=
     desl.custo +
+    custoEq +
     num(c.custo_direto_fixo) +
     num(c.custo_direto_por_trabalhador) * trab +
     (c.usa_material ? trab * num(p.material_por_participante) : 0);
@@ -258,6 +324,8 @@ export function calcular(entrada: {
     comissao: r2(preco * num(p.comissao_pct)),
     margem: r2(preco * num(p.margem_pct)),
     etapas: calculadas,
+    equipamentos: eqs,
+    custo_equipamentos: r2(custoEq),
   };
 }
 
