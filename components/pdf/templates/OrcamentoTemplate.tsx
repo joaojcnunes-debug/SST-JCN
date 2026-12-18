@@ -18,6 +18,7 @@ import {
   aceitaAnexoExames,
   centavos,
   condicoesComTexto,
+  fraseLaboratorio,
   paginarItens,
   fraseForaDoEscopo,
   condicoesCipa,
@@ -92,7 +93,7 @@ function TabelaItens({ itens, treino, total, todos }: { itens: ItemOrcamento[]; 
             <Fragment key={i.id}>
               {faixa && <tr className="faixa"><td colSpan={4}>{faixa}</td></tr>}
               <tr>
-                <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}<CondicoesDoItem i={i} /></td>
+                <td>{i.descricao}{i.detalhe ? <small>{i.detalhe}</small> : null}{fraseLaboratorio(i) ? <small>{fraseLaboratorio(i)}</small> : null}<CondicoesDoItem i={i} /></td>
                 <td className="n">{i.quantidade}</td>
                 <td className="n">R$ {fmtValor(i.valor)}<small>{i.unidade}</small></td>
                 <td className="n">R$ {fmtValor(subtotalItem(i))}</td>

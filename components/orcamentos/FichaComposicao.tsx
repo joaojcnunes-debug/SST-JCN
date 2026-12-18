@@ -7,6 +7,7 @@
 // 0.3.409 (v418): o quadro "Visitas ao cliente" (fixas, por unidade, por turma e quem vai) e o deslocamento no resultado.
 // 0.3.410 (v419): etapa de função paga por produção (ex.: médico por ASO) conta atendimentos, não horas.
 // 0.3.414 (v423): o quadro "Equipamentos usados" (equipamento e dias fixos, por setor e por unidade) e os equipamentos no resultado.
+// 0.3.416 (v424): "Usa análises de laboratório" — o item do orçamento deste serviço pede os agentes a avaliar e as amostras.
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -128,6 +129,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
 
   const [etapas, setEtapas] = useState<EtapaItem[]>([]);
   const [equips, setEquips] = useState<EquipamentoDaFicha[]>([]);
+  const [usaLab, setUsaLab] = useState(!!item.usa_laboratorio);
   const [comp, setComp] = useState<ComposicaoCusto>({ custo_direto_fixo: 0, custo_direto_por_trabalhador: 0, usa_material: false, aplica_complexidade: true, visitas_fixas: 0, visitas_por_unidade: 1, visitas_por_turma: 0, funcao_visita: null });
   useEffect(() => {
     if (!ficha) return;
@@ -154,7 +156,8 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
   if (isLoading || !ficha) return <p className="flex items-center gap-2 text-gray-500"><Loader2 className="size-4 animate-spin" /> Carregando a composição…</p>;
   const mudar = (i: number, m: Partial<EtapaItem>) => setEtapas((ls) => ls.map((x, j) => (j === i ? { ...x, ...m } : x)));
   const mover = (i: number, d: -1 | 1) => setEtapas((ls) => { const n = [...ls]; const j = i + d; if (j < 0 || j >= n.length) return ls; [n[i], n[j]] = [n[j], n[i]]; return n; });
-  const mudou = JSON.stringify({ etapas, comp, equips }) !== JSON.stringify({ etapas: ficha.etapas, comp: ficha.composicao, equips: ficha.equipamentos });
+  const mudouLab = usaLab !== !!item.usa_laboratorio;
+  const mudou = mudouLab || JSON.stringify({ etapas, comp, equips }) !== JSON.stringify({ etapas: ficha.etapas, comp: ficha.composicao, equips: ficha.equipamentos });
   const mudarEq = (i: number, m: Partial<EquipamentoDaFicha>) => setEquips((ls) => ls.map((x, j) => (j === i ? { ...x, ...m } : x)));
   const livres = cadastro.filter((c) => c.ativo && !equips.some((q) => q.id_equipamento === c.id_equipamento));
   const calc = typeof resultado === "object" && resultado ? resultado : null;
@@ -353,6 +356,17 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
           <input type="checkbox" className="mt-1" checked={!!comp.usa_material} onChange={(e) => setComp({ ...comp, usa_material: e.target.checked })} />
           <span>Material por participante<span className="block text-[11px] text-gray-500">Soma trabalhadores × material por participante da base de custos.</span></span>
         </label>
+        {/* 0.3.416 (v424) */}
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" className="mt-1" checked={usaLab} onChange={(e) => setUsaLab(e.target.checked)} />
+          <span>
+            Usa análises de laboratório
+            <span className="block text-[11px] text-gray-500">
+              No orçamento, o item deste serviço pede os agentes a avaliar e as amostras. Cada amostra soma a análise e o meio de coleta do
+              laboratório e 1 dia do equipamento de coleta (cadastro em <Link href="/comercial-orcamentos/laboratorios" className="font-medium text-marca-primary hover:underline">Laboratórios e análises</Link>).
+            </span>
+          </span>
+        </label>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={comp.aplica_complexidade !== false} onChange={(e) => setComp({ ...comp, aplica_complexidade: e.target.checked })} />
           <span>Aplica a complexidade<span className="block text-[11px] text-gray-500">Desmarcado, a complexidade do cliente não muda as horas (ex.: encontro psicossocial).</span></span>
@@ -388,7 +402,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
         <p className="text-xs text-gray-500">O valor do catálogo (usado nos orçamentos por enquanto) é o preço da Chabra para o cliente de referência.</p>
-        <button type="button" disabled={!mudou || salvar.isPending} onClick={() => salvar.mutate({ idPreco: item.id_preco, composicao: comp, etapas, equipamentos: equips })}
+        <button type="button" disabled={!mudou || salvar.isPending} onClick={() => salvar.mutate({ idPreco: item.id_preco, composicao: comp, etapas, equipamentos: equips, ...(mudouLab ? { usaLaboratorio: usaLab } : {}) })}
           className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar composição
         </button>

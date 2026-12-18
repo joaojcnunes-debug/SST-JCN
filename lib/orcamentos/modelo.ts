@@ -62,6 +62,8 @@ export interface PrecoCatalogo {
   motivo_valor_manual?: string | null;
   /** 0.3.370 (v390): o serviço do Plano Essencial que este item precifica (título de SERVICOS_ESSENCIAL). */
   servico_padrao?: string | null;
+  /** 0.3.416 (v424): o item do orçamento deste serviço pede os agentes a avaliar e as amostras de laboratório. */
+  usa_laboratorio?: boolean;
 }
 
 /** Uma linha do orçamento (Treinamentos e Avulso). */
@@ -99,6 +101,44 @@ export interface ItemOrcamento {
    * de aprendizado, a duração e o certificado (o método da Conciliação, o mesmo do cartão das Oportunidades). Sai na tela e no PDF.
    */
   condicoes?: CondicaoItem[] | null;
+  /**
+   * 0.3.416 (v424): os agentes a avaliar (análises de laboratório) e as amostras de cada um. O preço sugerido do item soma
+   * amostras × (análise + meio de coleta) + 1 dia do equipamento de coleta por amostra. Sai no PDF numa linha do item.
+   */
+  amostras?: AmostraItem[] | null;
+}
+
+/** 0.3.416 (v424): uma análise de laboratório no item do orçamento. `nome` = agente (método), guardado para o PDF. */
+export interface AmostraItem {
+  idAnalise: string;
+  nome: string;
+  amostras: number;
+}
+
+/** 0.3.416 (v424): uma análise da lista do orçamento (comercial_analises_lista, sem custos). */
+export interface AnaliseDisponivel {
+  idAnalise: string;
+  agente: string;
+  metodo: string | null;
+  meioColeta: string | null;
+  prazoDias: number | null;
+  laboratorio: string;
+}
+
+/** "Sílica cristalina (NIOSH 7500)" — igual ao nome do banco (comercial_calculo_interno). */
+export const nomeDaAnalise = (a: Pick<AnaliseDisponivel, "agente" | "metodo">): string =>
+  a.agente.trim() + (a.metodo?.trim() ? ` (${a.metodo.trim()})` : "");
+
+/** As amostras que contam (com análise e quantidade > 0). */
+export const amostrasDoItem = (i: Pick<ItemOrcamento, "amostras">): AmostraItem[] =>
+  (i.amostras ?? []).filter((a) => a.idAnalise && (Number(a.amostras) || 0) > 0);
+
+/** A linha do PDF: "Inclui análise laboratorial: Sílica cristalina (NIOSH 7500) – 3 amostras; Tolueno – 2 amostras." */
+export function fraseLaboratorio(i: Pick<ItemOrcamento, "amostras">): string | null {
+  const l = amostrasDoItem(i);
+  if (!l.length) return null;
+  const qtd = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} amostra${n === 1 ? "" : "s"}`;
+  return `Inclui análise laboratorial: ${l.map((a) => `${a.nome.trim() || "análise"} – ${qtd(Number(a.amostras))}`).join("; ")}.`;
 }
 
 /** 0.3.406: o método de uma modalidade da intervenção, como vai para o orçamento. */
@@ -125,11 +165,14 @@ export const condicoesComTexto = (i: Pick<ItemOrcamento, "condicoes">) => (i.con
  * 0.3.406: a altura aproximada (mm) de um item na tabela do PDF — a página do orçamento tem altura fixa, então a tabela
  * longa continua na página seguinte. Conta as linhas da descrição, do detalhe e das condições (2 × 2 campos por modalidade).
  */
-export function alturaItemPdf(i: Pick<ItemOrcamento, "descricao" | "detalhe" | "condicoes">, comFaixa = false): number {
+export function alturaItemPdf(i: Pick<ItemOrcamento, "descricao" | "detalhe" | "condicoes" | "amostras">, comFaixa = false): number {
   const linhas = (t: string | null | undefined, porLinha: number) => Math.max(1, Math.ceil((t ?? "").length / porLinha));
   // Medidas do PDF (Chromium, 17/12/2026): célula da descrição com ~118 mm; um tema com detalhe e uma condição ≈ 38 mm.
   let h = 4.8 + 4.2 * linhas(i.descricao, 72);
   if (i.detalhe) h += 0.6 + 3 * linhas(i.detalhe, 95);
+  // 0.3.416: a linha das análises de laboratório (como o detalhe).
+  const lab = fraseLaboratorio(i);
+  if (lab) h += 0.6 + 3 * linhas(lab, 95);
   for (const c of condicoesComTexto(i)) {
     h += 3 + (c.modalidade ? 3.4 : 0);
     // 2 linhas de 2 campos; cada linha tem a altura do campo mais longo.

@@ -91,6 +91,7 @@ import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import { CipaEditor, GrupoEditor, TabelaExamesEditor, VidaEditor } from "./SecoesFase2";
 import { DadosDoCliente, PrecoDoItemLinha, QuadroForaDoEscopo, QuadroPrecoSugerido } from "./PrecoSugerido";
 import AssistenteIa from "./AssistenteIa";
+import AmostrasDoItem from "./AmostrasDoItem";
 import { juntarObservacoes } from "@/lib/comercial/ia/prompts";
 import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
 import type { Direcionadores } from "@/lib/precificacao/calcular";
@@ -588,6 +589,10 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
                             )}
                           </div>
                         )}
+                        {/* 0.3.416 (v424): os agentes a avaliar (análises de laboratório) do serviço que usa laboratório. */}
+                        {(i.amostras?.length || (i.idPreco && catalogo.find((p) => p.id_preco === i.idPreco)?.usa_laboratorio)) ? (
+                          <AmostrasDoItem amostras={i.amostras ?? []} somenteLeitura={somenteLeitura} onMudar={(a) => mudarItem(i.id, { amostras: a })} />
+                        ) : null}
                         {/* 0.3.406 (pedido do usuário): as condições da intervenção (o método do cartão), que saem no PDF. */}
                         {condicoesComTexto(i).length > 0 && (
                           <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50/80">
