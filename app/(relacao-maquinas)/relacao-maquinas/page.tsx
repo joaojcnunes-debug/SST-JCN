@@ -1,0 +1,156 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Plus, Search, Tags } from "lucide-react";
+import { useEmpresas } from "@/lib/hooks/useEmpresas";
+import { useCanEdit } from "@/lib/hooks/useUsuario";
+import { normalizarTexto } from "@/lib/busca/texto";
+import { chaveUnidade, rotuloRevisao, type RelacaoMaquinas } from "@/lib/relacao-maquinas/registro";
+import { useRelacoesMaquinas } from "@/lib/relacao-maquinas/useRelacaoMaquinas";
+import { cn } from "@/lib/utils";
+
+/**
+ * Relação de Máquinas e Equipamentos (0.3.421, banco v428): relações salvas por empresa.
+ * Agrupa por empresa › unidade e mostra a revisão mais recente de cada unidade; as anteriores ficam no histórico.
+ */
+
+type Filtro = "todos" | "rascunho" | "finalizado";
+const fmtData = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
+export default function RelacaoMaquinasListaPage() {
+  const podeEditar = useCanEdit();
+  const { data: relacoes = [], isLoading, error } = useRelacoesMaquinas();
+  const { data: empresas = [] } = useEmpresas();
+  const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+
+  const nomeEmpresa = useMemo(() => new Map(empresas.map((e) => [e.id_empresa, e.nome_empresa])), [empresas]);
+
+  const grupos = useMemo(() => {
+    const porUnidade = new Map<string, RelacaoMaquinas[]>();
+    for (const r of relacoes) {
+      const k = `${r.empresa_id}|${chaveUnidade(r.unidade)}`;
+      porUnidade.set(k, [...(porUnidade.get(k) ?? []), r]);
+    }
+    const q = normalizarTexto(busca);
+    const linhas = [...porUnidade.values()]
+      .map((revs) => {
+        const ord = [...revs].sort((a, b) => b.revisao - a.revisao);
+        return { atual: ord[0], total: ord.length };
+      })
+      .filter(({ atual }) => filtro === "todos" || atual.status === filtro)
+      .filter(({ atual }) => !q || normalizarTexto(`${nomeEmpresa.get(atual.empresa_id) ?? ""} ${atual.unidade} ${atual.endereco ?? ""}`).includes(q));
+    const porEmpresa = new Map<string, typeof linhas>();
+    for (const l of linhas) porEmpresa.set(l.atual.empresa_id, [...(porEmpresa.get(l.atual.empresa_id) ?? []), l]);
+    return [...porEmpresa.entries()]
+      .map(([empresaId, itens]) => ({ empresaId, nome: nomeEmpresa.get(empresaId) ?? "Empresa", itens: itens.sort((a, b) => a.atual.unidade.localeCompare(b.atual.unidade, "pt-BR")) }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [relacoes, busca, filtro, nomeEmpresa]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
+            <Tags className="size-5 text-slate-600" /> Relação de Máquinas e Equipamentos
+          </h1>
+          <p className="mt-0.5 text-xs text-gray-400">Levantamento das máquinas do cliente por empresa e unidade · NR-12, itens 12.12.7 e 12.12.7.1</p>
+        </div>
+        {podeEditar && (
+          <Link href="/relacao-maquinas/novo" className="inline-flex items-center gap-1.5 rounded-lg bg-marca-primary px-3 py-2 text-sm font-semibold text-white hover:opacity-90">
+            <Plus className="size-4" /> Nova relação
+          </Link>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative min-w-[240px] flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+          <input
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-8 pr-3 text-sm focus:border-marca-primary focus:outline-none focus:ring-2 focus:ring-marca-primary/30"
+            placeholder="Buscar empresa, unidade ou endereço"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            aria-label="Buscar"
+          />
+        </label>
+        <div className="inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white" role="radiogroup" aria-label="Situação">
+          {(
+            [
+              ["todos", "Todos"],
+              ["rascunho", "Rascunho"],
+              ["finalizado", "Finalizado"],
+            ] as const
+          ).map(([v, t]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={filtro === v}
+              onClick={() => setFiltro(v)}
+              className={cn("px-3 py-2 text-xs font-semibold", filtro === v ? "bg-marca-primary text-white" : "text-gray-600 hover:bg-gray-50")}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-gray-500">Carregando…</p>
+      ) : error ? (
+        <p className="text-sm text-red-600">Não foi possível carregar as relações.</p>
+      ) : grupos.length === 0 ? (
+        <div className="glass rounded-2xl p-8 text-center text-sm text-gray-500">
+          {relacoes.length === 0 ? "Nenhuma relação salva ainda." : "Nada encontrado com esse filtro."}
+          {podeEditar && relacoes.length === 0 && (
+            <div className="mt-3">
+              <Link href="/relacao-maquinas/novo" className="font-semibold text-marca-primary hover:underline">
+                Fazer a primeira relação
+              </Link>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {grupos.map((g) => (
+            <section key={g.empresaId} className="glass overflow-hidden rounded-2xl">
+              <h2 className="border-b border-gray-100 px-4 py-2.5 text-sm font-bold text-gray-900">{g.nome}</h2>
+              <ul className="divide-y divide-gray-100">
+                {g.itens.map(({ atual: r, total }) => (
+                  <li key={r.id}>
+                    <Link href={`/relacao-maquinas/${r.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-gray-50">
+                      <div className="min-w-[200px] flex-1">
+                        <p className="font-medium text-gray-900">
+                          {r.unidade}
+                          <span className="ml-2 text-xs font-normal text-gray-500">
+                            {rotuloRevisao(r.revisao)}
+                            {total > 1 ? ` · ${total} revisões` : ""}
+                          </span>
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Levantamento {fmtData(r.data_levantamento)}
+                          {r.responsavel_tecnico ? ` · ${r.responsavel_tecnico}` : ""}
+                          {r.endereco ? ` · ${r.endereco}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 text-right text-xs text-gray-500">
+                        <span>
+                          <b className="text-base text-gray-900">{r.qtd_maquinas}</b> máquina{r.qtd_maquinas === 1 ? "" : "s"}
+                        </span>
+                        <span className={cn("rounded-full px-2 py-0.5 font-semibold", r.status === "finalizado" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800")}>
+                          {r.status === "finalizado" ? "Finalizado" : "Rascunho"}
+                        </span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

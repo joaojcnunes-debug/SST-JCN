@@ -67,6 +67,8 @@ export type ModuloPermitido =
   | "indicadores_seguranca"
   /** v402: cálculo da Brigada de Incêndio (NT 2-11 do CBMERJ). */
   | "brigada_incendio"
+  /** v428: Relação de Máquinas e Equipamentos do cliente (NR-12 12.12.7). */
+  | "relacao_maquinas"
   /** v410: Férias e Escala (RH) — colaboradores da Chabra por unidade e setor. */
   | "ferias_rh";
 
@@ -92,6 +94,7 @@ export const TODOS_MODULOS: ModuloPermitido[] = [
   "consolidacao_psicossocial",
   "indicadores_seguranca",
   "brigada_incendio",
+  "relacao_maquinas",
   "ferias_rh",
 ];
 
@@ -116,6 +119,7 @@ export const CATEGORIAS_MODULO: { label: string; modulos: ModuloPermitido[] }[] 
       "investigacao_acidente",
       "epi",
       "brigada_incendio",
+      "relacao_maquinas",
       "consolidacao_psicossocial",
     ],
   },
@@ -160,6 +164,7 @@ export const ROTULO_MODULO: Record<ModuloPermitido, string> = {
   consolidacao_psicossocial: "Consolidação Psicossocial de Grupo",
   indicadores_seguranca: "Indicadores de Segurança do Trabalho (gestão)",
   brigada_incendio: "Brigada de Incêndio (NT 2-11 CBMERJ)",
+  relacao_maquinas: "Relação de Máquinas e Equipamentos (NR-12)",
   ferias_rh: "Férias e Escala (RH)",
 };
 
