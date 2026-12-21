@@ -17,7 +17,7 @@ import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { PERIODICIDADES, ROTULO_PERIODICIDADE } from "@/lib/precificacao/calcular";
-import { useEhGestorPrecos, usePrecosReferencia } from "@/lib/hooks/usePrecificacao";
+import { usePode, usePrecosReferencia } from "@/lib/hooks/usePrecificacao";
 import FichaComposicao from "./FichaComposicao";
 import SeloEstimado from "./SeloEstimado";
 
@@ -35,7 +35,8 @@ export default function CatalogoPrecos() {
   const [original, setOriginal] = useState<PrecoCatalogo | null>(null);
   const [marca, setMarca] = useState<MarcaOrcamento>("chabra");
   const [ficha, setFicha] = useState<PrecoCatalogo | null>(null);
-  const { data: gestor = false } = useEhGestorPrecos();
+  const { data: gestor = false } = usePode("catalogo"); // 0.3.420: “Mudar preços do catálogo”
+  const { data: verCustos = false } = usePode("ver_custos");
   // 0.3.411 (v420): os serviços de todos os planos do cadastro (e os do Plano Essencial de antes).
   const { data: planos = [] } = usePlanos();
   const servicosPlano = useMemo(() => servicosDosPlanos(planos), [planos]);
@@ -198,7 +199,7 @@ export default function CatalogoPrecos() {
           </table>
         </div>
       )}
-      {ficha && <FichaComposicao item={ficha} marca={marca} gestor={gestor} onClose={() => setFicha(null)} />}
+      {ficha && <FichaComposicao item={ficha} marca={marca} gestor={verCustos} podeEditar={gestor} onClose={() => setFicha(null)} />}
     </div>
   );
 }

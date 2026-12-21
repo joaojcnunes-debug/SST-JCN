@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { BookOpen, ListChecks, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePode } from "@/lib/hooks/usePrecificacao";
 import {
   useBaseIa, useCadastroBaseIa, useCadastroRegrasIa, useRegrasIa,
   type ItemBaseIa, type NovaRegra, type NovoItemBase, type RegraServicoIa,
@@ -22,11 +22,11 @@ const campo = "w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 t
 const quando = (s: string) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export default function AssistenteIaGestorPage() {
-  const { data: gestor, isLoading } = useEhGestorPrecos();
+  const { data: gestor, isLoading } = usePode("assistente_ia");
   const [aba, setAba] = useState<"base" | "regras">("base");
 
   if (isLoading) return <LoadingSkeleton />;
-  if (!gestor) return <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">O cadastro do assistente IA é só do gestor de preços.</p>;
+  if (!gestor) return <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">O cadastro do assistente IA é só de quem tem a permissão “Configurar o Assistente IA”.</p>;
 
   return (
     <div className="space-y-4">

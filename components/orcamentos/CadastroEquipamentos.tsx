@@ -8,13 +8,14 @@
 
 import { useState } from "react";
 import { Gauge, Loader2, Lock, Pencil, Plus, Save, Trash2, X } from "lucide-react";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePode } from "@/lib/hooks/usePrecificacao";
 import { TIPOS_EQUIPAMENTO, useEquipamentosComercial, useExcluirEquipamentoComercial, useSalvarEquipamentoComercial, type EquipamentoParaGravar } from "@/lib/hooks/useEquipamentosComercial";
 import { ROTULO_FORMA_EQUIPAMENTO, custoDiaEquipamento, type Equipamento, type FormaEquipamento } from "@/lib/precificacao/calcular";
 import { fmtBRL } from "@/lib/orcamentos/modelo";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
+import SoLeitura from "./SoLeitura";
 import { inp, rot } from "./estilos";
 
 const caixa = "space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm";
@@ -26,7 +27,11 @@ const novo = (): EquipamentoParaGravar => ({
 });
 
 export default function CadastroEquipamentos() {
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  return <SoLeitura chave="cadastros"><CadastroEquipamentosConteudo /></SoLeitura>;
+}
+
+function CadastroEquipamentosConteudo() {
+  const { data: gestor, isLoading: carregandoGestor } = usePode("ver_custos");
   const { data: equipamentos = [], isLoading } = useEquipamentosComercial(!!gestor);
   const [edit, setEdit] = useState<EquipamentoParaGravar | null>(null);
   const salvar = useSalvarEquipamentoComercial();
@@ -36,7 +41,7 @@ export default function CadastroEquipamentos() {
   if (!gestor) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só o gestor de preços cadastra os equipamentos e os custos deles.
+        <Lock className="size-4 text-gray-400" /> Só quem tem “Ver custo e margem” (ou um cadastro de custo) vê os equipamentos e os custos deles.
       </p>
     );
   }

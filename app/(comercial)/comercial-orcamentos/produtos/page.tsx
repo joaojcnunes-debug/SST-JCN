@@ -16,7 +16,7 @@ export default function ProdutosPage() {
         <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
           Os produtos que a empresa revende (EPI, extintores e recargas, placas de sinalização, kits de primeiros socorros, material de
           treinamento) e o custo de compra. O preço sugerido sai da Base de custos de cada marca (impostos na venda de produtos e margem
-          de revenda). Só o gestor de preços vê esta tela.
+          de revenda). Vê quem tem “Ver custo e margem”; muda quem tem “Cadastros de custo”.
         </p>
       </div>
       <CadastroProdutos />

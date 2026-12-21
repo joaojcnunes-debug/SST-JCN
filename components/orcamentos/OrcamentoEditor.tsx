@@ -95,7 +95,7 @@ import AssistenteIa from "./AssistenteIa";
 import AmostrasDoItem from "./AmostrasDoItem";
 import { useProdutosLista } from "@/lib/hooks/useProdutosRevenda";
 import { juntarObservacoes } from "@/lib/comercial/ia/prompts";
-import { useEhGestorPrecos, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
+import { usePode, usePrecificarOrcamento } from "@/lib/hooks/usePrecificacao";
 import type { Direcionadores } from "@/lib/precificacao/calcular";
 import type { EmpresaComercial } from "@/lib/comercial/oportunidades";
 
@@ -155,7 +155,7 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
   const [anexarExames, setAnexarExames] = useState(!!existente?.dados.anexarExames);
   // 0.3.370 (precificação, Fase 2): os dados do cliente para o preço. Orçamento antigo abre sem (e sem semáforo) até alguém ligar.
   const [dir, setDir] = useState<Direcionadores | null>(existente ? existente.dados.direcionadores ?? null : dirDoCartao(undefined));
-  const { data: gestorPrecos = false } = useEhGestorPrecos();
+  const { data: gestorPrecos = false } = usePode("ver_custos"); // 0.3.420: custo e margem para quem tem “Ver custo e margem”
 
   // As oportunidades a vender da empresa (o que o Comercial já indicou). 0.3.343: vindo do cartão do grupo (?grupo=…), as do grupo.
   // 0.3.371: o orçamento guarda o grupo (dados.idGrupoComercial), para o quadro dos meses e a venda ao aprovar.

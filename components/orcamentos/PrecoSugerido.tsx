@@ -195,7 +195,7 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
               : gestor && <Numero rotulo="Custo · margem / mês" valor={`${fmtBRL(m?.custo ?? 0)} · ${fmtBRL(m?.margem ?? 0)}`} cinza />}
           </div>
           {gestor && (m?.implantacao ?? 0) > 0 && (
-            <p className="text-xs text-gray-600">Só você (gestor de preços) vê: custo {fmtBRL(m?.custo ?? 0)} e margem {fmtBRL(m?.margem ?? 0)} por mês.</p>
+            <p className="text-xs text-gray-600">Só quem tem “Ver custo e margem” vê: custo {fmtBRL(m?.custo ?? 0)} e margem {fmtBRL(m?.margem ?? 0)} por mês.</p>
           )}
           {/* 0.3.371 (Fase 3): a seção dos treinamentos do grupo tem o seu sugerido (fora do mensal). */}
           {modelo === "grupo" && nItens > 0 && (
@@ -245,7 +245,7 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
         <details className="rounded-md border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs text-amber-900">
           <summary className="cursor-pointer font-medium">Sugerido incompleto: {p.semPreco!.length} serviço(s) do plano ainda sem preço na base de custos</summary>
           <p className="mt-1">{p.semPreco!.join(" · ")}</p>
-          <p className="mt-1 text-amber-800">Eles ficam fora do sugerido até o gestor de preços ligar cada um a um item calculado do catálogo.</p>
+          <p className="mt-1 text-amber-800">Eles ficam fora do sugerido até quem muda os preços do catálogo ligar cada um a um item calculado do catálogo.</p>
         </details>
       )}
       {p && !p.erro && !mensal && nItens === 0 && (
@@ -257,7 +257,7 @@ export function QuadroPrecoSugerido({ modelo, p, carregando, gestor, semaforoTel
       {semaforoTela === "vermelho" && !somenteLeitura && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
           O valor está abaixo do piso. Dá para salvar o rascunho, mas o PDF e o envio só saem com o valor no piso ou acima, ou com o desconto aprovado
-          por um gestor de preços (salve e use “Pedir aprovação do desconto”, no alto da página).
+          por quem tem “Aprovar desconto” (salve e use “Pedir aprovação do desconto”, no alto da página).
         </p>
       )}
     </div>

@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { FlaskConical, Loader2, Lock, Pencil, Plus, Save, Trash2, X } from "lucide-react";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePode } from "@/lib/hooks/usePrecificacao";
 import { useEquipamentosComercial } from "@/lib/hooks/useEquipamentosComercial";
 import {
   useAnalisesLab, useExcluirAnalise, useExcluirLaboratorio, useLaboratorios, useSalvarAnalise, useSalvarLaboratorio,
@@ -18,6 +18,7 @@ import { fmtBRL } from "@/lib/orcamentos/modelo";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
+import SoLeitura from "./SoLeitura";
 import { inp, rot } from "./estilos";
 
 const caixa = "space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm";
@@ -31,7 +32,11 @@ const novaAnalise = (idLab: string): AnaliseParaGravar => ({
 });
 
 export default function CadastroLaboratorios() {
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  return <SoLeitura chave="cadastros"><CadastroLaboratoriosConteudo /></SoLeitura>;
+}
+
+function CadastroLaboratoriosConteudo() {
+  const { data: gestor, isLoading: carregandoGestor } = usePode("ver_custos");
   const { data: labs = [], isLoading } = useLaboratorios(!!gestor);
   const { data: analises = [] } = useAnalisesLab(!!gestor);
   const { data: equipamentos = [] } = useEquipamentosComercial(!!gestor);
@@ -46,7 +51,7 @@ export default function CadastroLaboratorios() {
   if (!gestor) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só o gestor de preços cadastra os laboratórios e os custos das análises.
+        <Lock className="size-4 text-gray-400" /> Só quem tem “Ver custo e margem” (ou um cadastro de custo) vê os laboratórios e os custos das análises.
       </p>
     );
   }

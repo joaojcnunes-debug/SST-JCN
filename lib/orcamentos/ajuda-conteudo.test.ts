@@ -22,7 +22,7 @@ test("todo item do menu do Orçamentos tem um tópico na Ajuda (tela nova = tóp
 });
 
 test("as telas do gestor ficam no grupo com cadeado", () => {
-  for (const id of ["base-custos", "clinicas", "equipamentos", "laboratorios", "produtos", "painel", "assistente-ia"]) {
+  for (const id of ["base-custos", "clinicas", "equipamentos", "laboratorios", "produtos", "painel", "assistente-ia", "permissoes"]) {
     assert.equal(AJUDA_ORCAMENTOS.find((t) => t.id === id)?.grupo, GRUPO_GESTOR, id);
   }
 });

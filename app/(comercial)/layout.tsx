@@ -8,12 +8,12 @@
 
 import { type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calculator, FileText, FlaskConical, Gauge, Package, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags, LifeBuoy } from "lucide-react";
+import { BarChart3, Calculator, FileText, FlaskConical, Gauge, Package, Grid3x3, Handshake, Home, LayoutTemplate, ListChecks, Sparkles, Stethoscope, Table2, Tags, LifeBuoy, ShieldCheck } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRequireModule } from "@/lib/hooks/useRequireModule";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePermissoesComercial, type PermissoesComercial } from "@/lib/hooks/usePrecificacao";
 
 const NAVEGACAO: NavSection = { label: "Navegação", items: [{ href: "/inicio", label: "Início", icon: Home }] };
 
@@ -62,14 +62,25 @@ const EQUIPAMENTOS = { href: "/comercial-orcamentos/equipamentos", label: "Equip
 const LABORATORIOS = { href: "/comercial-orcamentos/laboratorios", label: "Laboratórios", icon: FlaskConical };
 // 0.3.417 (v425): os produtos de revenda (custo de compra; só o gestor).
 const PRODUTOS = { href: "/comercial-orcamentos/produtos", label: "Produtos", icon: Package };
-const ORCAMENTOS_GESTOR: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, BASE_CUSTOS, CLINICAS, EQUIPAMENTOS, LABORATORIOS, PRODUTOS, PAINEL, ASSISTENTE_IA, AJUDA] }, NAVEGACAO];
-const ORCAMENTOS_EQUIPE: NavSection[] = [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, AJUDA] }, NAVEGACAO];
+// 0.3.420 (v427, pedido do usuário): permissões por pessoa no lugar do "gestor de preços" único.
+const PERMISSOES = { href: "/comercial-orcamentos/permissoes", label: "Permissões", icon: ShieldCheck };
+
+/** O menu do Orçamentos de cada pessoa: as telas de custo abrem com "Ver custo" (só leitura sem a permissão de editar). */
+function menuOrcamentos(p: PermissoesComercial | undefined): NavSection[] {
+  const extra = [
+    ...(p?.ver_custos ? [BASE_CUSTOS, CLINICAS, EQUIPAMENTOS, LABORATORIOS, PRODUTOS] : []),
+    ...(p?.painel ? [PAINEL] : []),
+    ...(p?.assistente_ia ? [ASSISTENTE_IA] : []),
+    ...(p?.permissoes ? [PERMISSOES] : []),
+  ];
+  return [{ ...ORCAMENTOS[0], items: [...ORCAMENTOS[0].items, ...extra, AJUDA] }, NAVEGACAO];
+}
 
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();
   useRequireModule("comercial");
   const orcamentos = (usePathname() ?? "").startsWith("/comercial-orcamentos");
-  const { data: gestorPrecos } = useEhGestorPrecos();
+  const { data: permissoes } = usePermissoesComercial();
 
   return (
     <div className="casca min-h-screen">
@@ -77,7 +88,7 @@ export default function ComercialLayout({ children }: { children: ReactNode }) {
         title={orcamentos ? "Orçamentos" : "Comercial"}
         subtitle={orcamentos ? "Comercial" : "Oportunidades"}
         logoHref={orcamentos ? "/comercial-orcamentos" : "/comercial"}
-        sections={orcamentos ? (gestorPrecos ? ORCAMENTOS_GESTOR : ORCAMENTOS_EQUIPE) : OPORTUNIDADES}
+        sections={orcamentos ? menuOrcamentos(permissoes) : OPORTUNIDADES}
         backHref="/modulos?c=comercial"
       />
       <div className="casca-folha md:pl-[220px] print:pl-0">

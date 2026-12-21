@@ -10,11 +10,11 @@
 // escopo" (quem faz a hora técnica avulsa e as horas de uma visita extra, com o preço de cada uma).
 
 import { useEffect, useMemo, useState } from "react";
-import { Car, History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { Car, Eye, History, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { ROTULO_FORMA, custoHora, custoKmDoCarro, dePct, formaDaFuncao, paraPct, precoHoraTecnica, type FormaPagamento, type ParametrosCusto } from "@/lib/precificacao/calcular";
 import {
-  useEhGestorPrecos,
+  usePode,
   useExcluirFuncao,
   useFuncoesCustos,
   useNovaVersaoCustos,
@@ -61,7 +61,9 @@ const TODOS_CAMPOS = [...CAMPOS, ...CAMPOS_CARRO, ...CAMPOS_VIAGEM, { campo: "cu
 type Forma = Pick<VersaoCustos, "id_versao" | "status" | "observacao"> & ParametrosCusto;
 
 export default function BaseCustos() {
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  const { data: gestor, isLoading: carregandoGestor } = usePode("ver_custos");
+  // 0.3.420 (v427): editar exige “Base de custos”; com só “Ver custo e margem” a tela abre para ler.
+  const { data: podeEditar = false } = usePode("base_custos");
   const { data: versoes = [], isLoading } = useVersoesCustos(!!gestor);
   const { data: funcoes = [] } = useFuncoesCustos(!!gestor);
   const [marca, setMarca] = useState<MarcaOrcamento>("chabra");
@@ -71,7 +73,7 @@ export default function BaseCustos() {
   if (!gestor) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só o gestor de preços acessa a base de custos.
+        <Lock className="size-4 text-gray-400" /> Só quem tem “Ver custo e margem” vê a base de custos.
       </p>
     );
   }
@@ -96,7 +98,7 @@ export default function BaseCustos() {
           })}
         </div>
         {vigente?.status === "estimado" && <SeloEstimado />}
-        {vigente && (
+        {vigente && podeEditar && (
           <button type="button" disabled={novaVersao.isPending}
             onClick={async () => {
               if (await confirmar({
@@ -115,8 +117,15 @@ export default function BaseCustos() {
         <p className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-sm text-gray-500">Esta marca ainda não tem base de custos.</p>
       ) : (
         <>
-          <Parametros key={vigente.id_versao} v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
-          <Funcoes v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
+          {!podeEditar && (
+            <p className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+              <Eye className="size-4 shrink-0" /> Só leitura: para editar, peça a permissão &quot;Base de custos&quot; a quem gerencia as permissões do comercial.
+            </p>
+          )}
+          <fieldset disabled={!podeEditar} className="min-w-0 space-y-4">
+            <Parametros key={vigente.id_versao} v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
+            <Funcoes v={vigente} funcoes={funcoes.filter((f) => f.id_versao === vigente.id_versao)} />
+          </fieldset>
         </>
       )}
 

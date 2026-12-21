@@ -16,7 +16,7 @@ export default function ClinicasPage() {
         <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
           As clínicas credenciadas e o atendimento próprio, e quanto custa cada exame em cada um. A Tabela de exames do orçamento
           sugere o preço de cada exame (pelo mais barato ou pelo prestador escolhido) e avisa quando o valor fica abaixo do piso.
-          Só o gestor de preços vê esta tela.
+          Vê quem tem “Ver custo e margem”; muda quem tem “Cadastros de custo”.
         </p>
       </div>
       <CadastroClinicas />

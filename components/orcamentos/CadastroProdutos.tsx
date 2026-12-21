@@ -7,7 +7,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Loader2, Lock, Package, Pencil, Plus, Save, Trash2, X } from "lucide-react";
-import { useEhGestorPrecos, useVersoesCustos } from "@/lib/hooks/usePrecificacao";
+import { usePode, useVersoesCustos } from "@/lib/hooks/usePrecificacao";
 import {
   CATEGORIAS_PRODUTO, useExcluirProdutoRevenda, useProdutosRevenda, useSalvarProdutoRevenda,
   type ProdutoParaGravar, type ProdutoRevenda,
@@ -18,6 +18,7 @@ import { fmtBRL } from "@/lib/orcamentos/modelo";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/utils";
+import SoLeitura from "./SoLeitura";
 import { inp, rot } from "./estilos";
 
 const caixa = "space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm";
@@ -29,7 +30,11 @@ const novo = (): ProdutoParaGravar => ({
 });
 
 export default function CadastroProdutos() {
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  return <SoLeitura chave="cadastros"><CadastroProdutosConteudo /></SoLeitura>;
+}
+
+function CadastroProdutosConteudo() {
+  const { data: gestor, isLoading: carregandoGestor } = usePode("ver_custos");
   const { data: produtos = [], isLoading } = useProdutosRevenda(!!gestor);
   const { data: versoes = [] } = useVersoesCustos(!!gestor);
   const [edit, setEdit] = useState<ProdutoParaGravar | null>(null);
@@ -40,7 +45,7 @@ export default function CadastroProdutos() {
   if (!gestor) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só o gestor de preços cadastra os produtos e os custos de compra.
+        <Lock className="size-4 text-gray-400" /> Só quem tem “Ver custo e margem” (ou um cadastro de custo) vê os produtos e os custos de compra.
       </p>
     );
   }

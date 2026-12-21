@@ -60,7 +60,7 @@ export default function TabelaPortePage() {
           {vazio && !erroConta && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               <strong>Nenhum serviço do {nomePlano} tem preço calculado ainda</strong>, por isso a tabela está em R$ 0. Ela se preenche sozinha à
-              medida que o gestor de preços liga os itens do catálogo aos serviços do plano e monta a composição de cada um
+              medida que quem muda os preços do catálogo liga os itens do catálogo aos serviços do plano e monta a composição de cada um
               (<Link href="/comercial-orcamentos/catalogo" className="underline">Catálogo de preços</Link>).
             </div>
           )}
