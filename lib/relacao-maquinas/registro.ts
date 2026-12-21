@@ -1,0 +1,204 @@
+/**
+ * Relação de Máquinas e Equipamentos (0.3.421, banco v428): o que vai para a tabela `relacao_maquinas`.
+ * Puro (sem Supabase), testado em registro.test.ts. Sem ligação com o inventário de equipamentos da JCN.
+ *
+ * Cada máquina guarda os dados de identificação da NR-12 (itens 12.12.7 e 12.12.7.1). Em cada campo dá para marcar a
+ * ORIGEM do dado: "*" = obtido no manual do fabricante; "**" = obtido na etiqueta de outra máquina do mesmo fabricante.
+ * As notas do rodapé do PDF só aparecem quando a marca é usada.
+ */
+
+export type StatusRelacao = "rascunho" | "finalizado";
+export type OrigemDado = "manual" | "outra_maquina";
+
+export const NAO_IDENTIFICADO = "Não identificado";
+
+/** Campos de texto de cada máquina, na ordem das linhas do PDF. */
+export const CAMPOS_MAQUINA = [
+  { chave: "setor", rotulo: "Setor" },
+  { chave: "fabricante", rotulo: "Razão social do fabricante" },
+  { chave: "cnpj_fabricante", rotulo: "CNPJ do fabricante" },
+  { chave: "endereco_fabricante", rotulo: "Endereço do fabricante" },
+  { chave: "tipo", rotulo: "Tipo" },
+  { chave: "modelo", rotulo: "Modelo" },
+  { chave: "capacidade", rotulo: "Capacidade" },
+  { chave: "numero_serie", rotulo: "Nº de série" },
+  { chave: "ano_fabricacao", rotulo: "Ano de fabricação" },
+  { chave: "registro_crea", rotulo: "Registro no CREA" },
+  { chave: "peso", rotulo: "Peso" },
+] as const;
+
+export type CampoMaquina = (typeof CAMPOS_MAQUINA)[number]["chave"];
+
+/** Campos que o botão "Copiar fabricante de outra máquina" leva junto. */
+export const CAMPOS_FABRICANTE: CampoMaquina[] = ["fabricante", "cnpj_fabricante", "endereco_fabricante", "registro_crea"];
+
+export interface Maquina {
+  id: string;
+  tag: string;
+  nome: string;
+  /** Caminho da foto no bucket `fotos` (relacao-maquinas/...). */
+  foto: string | null;
+  setor: string;
+  fabricante: string;
+  cnpj_fabricante: string;
+  endereco_fabricante: string;
+  tipo: string;
+  modelo: string;
+  capacidade: string;
+  numero_serie: string;
+  ano_fabricacao: string;
+  registro_crea: string;
+  peso: string;
+  /** Origem marcada por campo (sem chave = dado lido na própria máquina). */
+  origem: Partial<Record<CampoMaquina, OrigemDado>>;
+}
+
+export interface RelacaoMaquinas {
+  id: string;
+  empresa_id: string;
+  unidade: string;
+  revisao: number;
+  status: StatusRelacao;
+  endereco: string | null;
+  data_levantamento: string;
+  responsavel_tecnico: string | null;
+  observacoes: string | null;
+  maquinas: Maquina[];
+  qtd_maquinas: number;
+  finalizado_em: string | null;
+  criado_por: string | null;
+  criado_em: string;
+  atualizado_por: string | null;
+  atualizado_em: string;
+}
+
+export const MARCA_ORIGEM: Record<OrigemDado, string> = { manual: "*", outra_maquina: "**" };
+
+export const NOTA_ORIGEM: Record<OrigemDado, string> = {
+  manual: "* Informação obtida no manual do fabricante.",
+  outra_maquina: "** Dado do fabricante obtido nas etiquetas de outras máquinas do mesmo fabricante.",
+};
+
+export const RODAPE_NR12 = "Dados de identificação conforme NR-12, itens 12.12.7 e 12.12.7.1.";
+
+/** TAG no formato MQ-01, MQ-02… */
+export const formatarTag = (n: number) => `MQ-${String(n).padStart(2, "0")}`;
+
+/** Próxima TAG livre: maior número MQ-nn já usado + 1 (TAGs fora do padrão não contam). */
+export function proximaTag(maquinas: Pick<Maquina, "tag">[]): string {
+  const nums = maquinas.map((m) => /^MQ-(\d+)$/i.exec(m.tag.trim())?.[1]).filter(Boolean).map(Number);
+  return formatarTag(nums.length ? Math.max(...nums) + 1 : 1);
+}
+
+export function novaMaquina(existentes: Pick<Maquina, "tag">[], id: string, setor = ""): Maquina {
+  return {
+    id,
+    tag: proximaTag(existentes),
+    nome: "",
+    foto: null,
+    setor,
+    fabricante: "",
+    cnpj_fabricante: "",
+    endereco_fabricante: "",
+    tipo: "",
+    modelo: "",
+    capacidade: "",
+    numero_serie: "",
+    ano_fabricacao: "",
+    registro_crea: "",
+    peso: "",
+    origem: {},
+  };
+}
+
+/** Cópia de uma máquina com TAG nova e sem foto (máquinas iguais lado a lado). */
+export function duplicarMaquina(m: Maquina, existentes: Pick<Maquina, "tag">[], id: string): Maquina {
+  return { ...m, id, tag: proximaTag(existentes), foto: null, origem: { ...m.origem } };
+}
+
+/** Copia os dados do fabricante de outra máquina e marca a origem "**" (quando o destino não tem a etiqueta). */
+export function copiarFabricante(destino: Maquina, origem: Maquina, marcar = true): Maquina {
+  const out: Maquina = { ...destino, origem: { ...destino.origem } };
+  for (const c of CAMPOS_FABRICANTE) {
+    out[c] = origem[c];
+    if (marcar && origem[c].trim() && origem[c].trim() !== NAO_IDENTIFICADO) out.origem[c] = "outra_maquina";
+  }
+  return out;
+}
+
+/** Valor como sai no PDF: texto + marca de origem ("23 kg*"); vazio vira "—". */
+export function valorComMarca(m: Maquina, campo: CampoMaquina): string {
+  const v = (m[campo] ?? "").trim();
+  if (!v) return "—";
+  const o = m.origem?.[campo];
+  return o && v !== NAO_IDENTIFICADO ? `${v}${MARCA_ORIGEM[o]}` : v;
+}
+
+/** Notas do rodapé: a da NR-12 sempre; "*" e "**" só se alguma máquina usar. */
+export function notasRodape(maquinas: Maquina[]): string[] {
+  const usadas = new Set<OrigemDado>();
+  for (const m of maquinas) {
+    for (const [c, o] of Object.entries(m.origem ?? {})) {
+      const v = (m[c as CampoMaquina] ?? "").trim();
+      if (o && v && v !== NAO_IDENTIFICADO) usadas.add(o);
+    }
+  }
+  return [RODAPE_NR12, ...(["manual", "outra_maquina"] as const).filter((o) => usadas.has(o)).map((o) => NOTA_ORIGEM[o])];
+}
+
+/** CNPJ com máscara quando tem 14 dígitos; senão devolve como digitado. */
+export function formatarCnpj(v: string): string {
+  const d = v.replace(/\D/g, "");
+  if (d.length !== 14) return v;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
+/** Endereço da empresa numa linha ("Rua X, 52, Lojas A e B, Várzea, Teresópolis/RJ"), do cadastro (busca na Receita). */
+export function enderecoDaEmpresa(e: {
+  logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; municipio?: string | null; uf?: string | null;
+} | null | undefined): string {
+  if (!e) return "";
+  const cidade = [e.municipio, e.uf].map((x) => (x ?? "").trim()).filter(Boolean).join("/");
+  return [e.logradouro, e.numero, e.complemento, e.bairro, cidade].map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+}
+
+/** Divide em páginas de N máquinas (colunas do PDF). */
+export function emPaginas<T>(itens: T[], porPagina = 4): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < itens.length; i += porPagina) out.push(itens.slice(i, i + porPagina));
+  return out;
+}
+
+/** Normaliza o nome da unidade para comparar revisões. */
+export function chaveUnidade(nome: string): string {
+  return nome.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
+
+export function proximaRevisao(existentes: Pick<RelacaoMaquinas, "empresa_id" | "unidade" | "revisao">[], empresaId: string, unidade: string): number {
+  const k = chaveUnidade(unidade);
+  const revs = existentes.filter((c) => c.empresa_id === empresaId && chaveUnidade(c.unidade) === k).map((c) => c.revisao);
+  return revs.length ? Math.max(...revs) + 1 : 0;
+}
+
+export function pendenciasParaSalvar(d: { empresaId: string | null; unidade: string; maquinas: Maquina[] }): string[] {
+  const p: string[] = [];
+  if (!d.empresaId) p.push("Escolha a empresa.");
+  if (!d.unidade.trim()) p.push("Informe a unidade ou local.");
+  const tags = d.maquinas.map((m) => m.tag.trim().toUpperCase()).filter(Boolean);
+  const repetidas = [...new Set(tags.filter((t, i) => tags.indexOf(t) !== i))];
+  if (repetidas.length) p.push(`TAG repetida: ${repetidas.join(", ")}.`);
+  return p;
+}
+
+export function pendenciasParaFinalizar(d: { empresaId: string | null; unidade: string; responsavel: string; maquinas: Maquina[] }): string[] {
+  const p = pendenciasParaSalvar(d);
+  if (!d.responsavel.trim()) p.push("Informe o responsável técnico.");
+  if (d.maquinas.length === 0) p.push("Inclua ao menos uma máquina.");
+  const semNome = d.maquinas.filter((m) => !m.nome.trim()).map((m) => m.tag || "sem TAG");
+  if (semNome.length) p.push(`Informe o nome da máquina: ${semNome.join(", ")}.`);
+  const semTag = d.maquinas.filter((m) => !m.tag.trim()).length;
+  if (semTag) p.push("Toda máquina precisa de TAG.");
+  return p;
+}
+
+export const rotuloRevisao = (n: number) => `Rev. ${String(n).padStart(2, "0")}`;

@@ -491,6 +491,23 @@ export const CATALOGO: Novidade[] = [
     versoes: ["0.3.387"],
   },
   {
+    id: "relacao-maquinas-equipamentos",
+    data: "2026-12-21",
+    tipo: "novidade",
+    titulo: "Relação de Máquinas e Equipamentos (NR-12)",
+    texto:
+      "Card novo em Segurança do Trabalho para levantar as máquinas do cliente: para cada máquina, TAG (MQ-01, MQ-02…), " +
+      "nome, foto (tirada no celular), setor, fabricante (razão social, CNPJ e endereço), tipo, modelo, capacidade, nº de " +
+      "série, ano de fabricação, registro no CREA e peso. Cada campo tem o botão N/I (Não identificado) e a marca da origem " +
+      "do dado: * quando veio do manual do fabricante e ** quando veio da etiqueta de outra máquina do mesmo fabricante; o " +
+      "botão Copiar fabricante de outra máquina já preenche e marca. O PDF sai em paisagem, 4 máquinas por página, com o " +
+      "rodapé da NR-12 (itens 12.12.7 e 12.12.7.1) e as notas * e ** quando usadas. Finalizada, a relação não muda: use " +
+      "Nova revisão. Não tem ligação com o inventário de equipamentos da empresa.",
+    onde: "Início › Segurança do Trabalho › Relação de Máquinas e Equipamentos",
+    impacto: "O Admin libera o módulo em Usuários. Admin e Técnico salvam e finalizam; Visualizador só consulta. Só o Admin reabre ou apaga.",
+    versoes: ["0.3.421"],
+  },
+  {
     id: "brigada-incendio-salvar-pdf",
     data: "2026-12-07",
     tipo: "novidade",

@@ -39,6 +39,7 @@ import {
   BarChart3,
   Flame,
   Palmtree,
+  Tags,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUserStore } from "@/lib/store";
@@ -190,6 +191,18 @@ const CARDS: HubCardCfg[] = [
     categoria: "seguranca",
     skipStats: true,
     staticLabel: "Dimensionamento · NT 2-11 CBMERJ",
+  },
+  // v428 (0.3.421): relação das máquinas do cliente (NR-12 12.12.7). Sem ligação com o inventário de equipamentos da JCN.
+  {
+    modulo: "relacao_maquinas",
+    href: "/relacao-maquinas",
+    title: "Relação de Máquinas e Equipamentos",
+    description: "Levantamento das máquinas do cliente com foto, fabricante, modelo, série e CREA, em PDF pela NR-12",
+    icon: <Tags className="size-12" />,
+    accent: "#475569",
+    categoria: "seguranca",
+    skipStats: true,
+    staticLabel: "Inventário do cliente · NR-12",
   },
   {
     modulo: "consolidacao_psicossocial",
