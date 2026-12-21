@@ -16,7 +16,7 @@ export default function EquipamentosPage() {
         <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
           Os equipamentos de medição (dosímetro, decibelímetro, bomba de amostragem, IBUTG, luxímetro…), próprios ou alugados, e o
           custo de 1 dia de uso. Na ficha de composição de cada serviço do Catálogo de preços você diz quantos dias de cada um ele usa,
-          e o custo entra no preço. Só o gestor de preços vê esta tela.
+          e o custo entra no preço. Vê quem tem “Ver custo e margem”; muda quem tem “Cadastros de custo”.
         </p>
       </div>
       <CadastroEquipamentos />

@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Lock, Pencil, Plus, Save, Stethoscope, Trash2, X } from "lucide-react";
 import { useCatalogoPrecos, useSalvarPreco } from "@/lib/hooks/useOrcamentos";
-import { useEhGestorPrecos, useFuncoesCustos, useVersoesCustos } from "@/lib/hooks/usePrecificacao";
+import { usePode, useFuncoesCustos, useVersoesCustos } from "@/lib/hooks/usePrecificacao";
 import {
   useCustosExames,
   useExamesSugeridos,
@@ -26,6 +26,7 @@ import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import SeloEstimado from "./SeloEstimado";
 import { cn } from "@/lib/utils";
+import SoLeitura from "./SoLeitura";
 import { inp, rot } from "./estilos";
 
 const caixa = "space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm";
@@ -34,14 +35,18 @@ const btn = "inline-flex items-center gap-1.5 rounded-md border border-gray-300 
 const prestadorNovo = (): PrestadorParaGravar => ({ id_prestador: null, nome: "", tipo: "credenciada", cidade: "", uf: "", contato: "", observacao: "", ativo: true });
 
 export default function CadastroClinicas() {
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  return <SoLeitura chave="cadastros"><CadastroClinicasConteudo /></SoLeitura>;
+}
+
+function CadastroClinicasConteudo() {
+  const { data: gestor, isLoading: carregandoGestor } = usePode("ver_custos");
   const { data: prestadores = [], isLoading } = usePrestadores();
 
   if (carregandoGestor || isLoading) return <LoadingSkeleton />;
   if (!gestor) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só o gestor de preços cadastra as clínicas e os custos dos exames.
+        <Lock className="size-4 text-gray-400" /> Só quem tem “Ver custo e margem” (ou um cadastro de custo) vê as clínicas e os custos dos exames.
       </p>
     );
   }

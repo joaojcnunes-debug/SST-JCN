@@ -54,6 +54,7 @@ const ROUTE_LABELS: Record<string, string> = {
   laboratorios:          "Laboratórios",
   produtos:              "Produtos",
   ajuda:                 "Ajuda",
+  permissoes:            "Permissões",
   novo:                  "Novo",
   intervencoes:          "Intervenções",
   vendas:                "Vendas",

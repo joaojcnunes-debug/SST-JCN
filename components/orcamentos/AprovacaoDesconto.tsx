@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { BadgeCheck, Hourglass, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useCancelarAprovacao, useDecidirAprovacao, usePedidosAprovacao, usePedirAprovacao } from "@/lib/hooks/useOrcamentos";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePode } from "@/lib/hooks/usePrecificacao";
 import { useUserStore } from "@/lib/store";
 import { fmtBRL, type Orcamento, type PedidoAprovacao } from "@/lib/orcamentos/modelo";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ const valores = (p: Pick<PedidoAprovacao, "valor" | "sugerido" | "piso">) =>
 
 export default function AprovacaoDesconto({ o }: { o: Orcamento }) {
   const { data: pedidos = [] } = usePedidosAprovacao(o.id_orcamento);
-  const { data: gestor = false } = useEhGestorPrecos();
+  const { data: gestor = false } = usePode("aprovar_desconto"); // 0.3.420: quem tem “Aprovar desconto”
   const email = useUserStore((s) => s.user?.email?.toLowerCase() ?? "");
   const pedir = usePedirAprovacao();
   const decidir = useDecidirAprovacao();
@@ -64,7 +64,7 @@ export default function AprovacaoDesconto({ o }: { o: Orcamento }) {
           <div className="flex flex-wrap items-center gap-2">
             <ShieldAlert className="size-4 shrink-0" />
             <p className="flex-1">
-              O valor está <strong>abaixo do piso</strong>: o PDF e o envio ficam bloqueados até um gestor de preços aprovar o desconto.
+              O valor está <strong>abaixo do piso</strong>: o PDF e o envio ficam bloqueados até alguém com a permissão “Aprovar desconto” aprovar.
               {ultimo?.decisao === "recusado" && <> O último pedido foi recusado{ultimo.comentario ? `: “${ultimo.comentario}”` : ""}.</>}
             </p>
             {!abrindo && (
@@ -75,7 +75,7 @@ export default function AprovacaoDesconto({ o }: { o: Orcamento }) {
           </div>
           {abrindo && (
             <div className="mt-2 space-y-2">
-              <label className="block text-xs font-semibold text-red-900" htmlFor="justificativa-desconto">Por que este valor? (o gestor lê antes de decidir)</label>
+              <label className="block text-xs font-semibold text-red-900" htmlFor="justificativa-desconto">Por que este valor? (quem aprova lê antes de decidir)</label>
               <textarea id="justificativa-desconto" value={justificativa} onChange={(e) => setJustificativa(e.target.value)} rows={2}
                 className="w-full rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-sm text-gray-900" placeholder="Ex.: cliente de grupo grande, contrato de 24 meses…" />
               <p className="text-xs text-red-800">Vale o que está <strong>salvo</strong>: se mudou algo no orçamento abaixo, salve o rascunho antes de pedir.</p>

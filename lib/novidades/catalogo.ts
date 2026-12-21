@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-permissoes",
+    data: "2026-12-21",
+    tipo: "novidade",
+    titulo: "Comercial: permissões de quem pode o quê no Orçamentos",
+    texto:
+      "Tela nova \"Permissões\" no menu do Orçamentos: marque, pessoa por pessoa, quem vê custo e margem, muda os preços do catálogo, " +
+      "a Base de custos e os cadastros de custo, abre o Painel do comercial, configura o Assistente IA, aprova desconto e gerencia as permissões. " +
+      "Sem a permissão de mudar, as telas de custo abrem só para ler. A trava vale também no banco.",
+    onde: "Comercial › Orçamentos › Permissões",
+    impacto: "Quem era gestor de preços continua com tudo. As outras pessoas ficam como antes até alguém liberar.",
+    versoes: ["0.3.420"],
+  },
+  {
     id: "orcamentos-ajuda",
     data: "2026-12-18",
     tipo: "novidade",

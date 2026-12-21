@@ -124,7 +124,7 @@ function SidebarUpdateButton() {
 }
 
 /** Subpáginas do Orçamentos que têm item próprio no menu: nelas, o item "Orçamentos" não fica marcado. */
-const TELAS_ORCAMENTOS = ["catalogo", "planos", "modelos", "porte", "custos", "clinicas", "equipamentos", "laboratorios", "produtos", "painel", "assistente-ia", "ajuda"];
+const TELAS_ORCAMENTOS = ["catalogo", "planos", "modelos", "porte", "custos", "clinicas", "equipamentos", "laboratorios", "produtos", "painel", "assistente-ia", "permissoes", "ajuda"];
 
 /** Variante semântica do item — controla cor do ícone em estado inativo */
 export type NavItemVariant =

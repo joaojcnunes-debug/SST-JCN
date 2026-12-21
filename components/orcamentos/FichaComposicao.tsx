@@ -40,13 +40,14 @@ const rot = "text-xs font-semibold text-gray-600";
 const fmtNum = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const fmtH = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} h`;
 
-export default function FichaComposicao({ item, marca, gestor, onClose }: { item: PrecoCatalogo; marca: MarcaOrcamento; gestor: boolean; onClose: () => void }) {
+// 0.3.420 (v427): `gestor` = vê o custo (“Ver custo e margem”); `podeEditar` = “Mudar preços do catálogo” (senão a ficha é só para ler).
+export default function FichaComposicao({ item, marca, gestor, podeEditar = gestor, onClose }: { item: PrecoCatalogo; marca: MarcaOrcamento; gestor: boolean; podeEditar?: boolean; onClose: () => void }) {
   const [dir, setDir] = useState<Direcionadores>(CLIENTE_REFERENCIA);
   return (
     <Modal open onClose={onClose} title={`Composição · ${item.nome}`} size={gestor ? "3xl" : "md"}>
       <div className="space-y-4 text-sm">
         <ClienteSimulado dir={dir} onMudar={setDir} />
-        {gestor ? <EditorGestor item={item} marca={marca} dir={dir} /> : <SoPreco item={item} marca={marca} dir={dir} />}
+        {gestor ? <EditorGestor item={item} marca={marca} dir={dir} podeEditar={podeEditar} /> : <SoPreco item={item} marca={marca} dir={dir} />}
       </div>
     </Modal>
   );
@@ -118,7 +119,7 @@ function Numero({ rotulo, valor, forte }: { rotulo: string; valor: string; forte
 
 const ETAPA_VAZIA = (ordem: number, funcao: string): EtapaItem => ({ nome: "", funcao, horas_fixas: 0, horas_por_trabalhador: 0, horas_por_setor: 0, horas_por_unidade: 0, horas_por_turma: 0, soma_horas_encontro: false, ordem });
 
-function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaOrcamento; dir: Direcionadores }) {
+function EditorGestor({ item, marca, dir, podeEditar }: { item: PrecoCatalogo; marca: MarcaOrcamento; dir: Direcionadores; podeEditar: boolean }) {
   const { data: versoes = [] } = useVersoesCustos();
   const { data: todasFuncoes = [] } = useFuncoesCustos();
   const { data: ficha, isLoading } = useComposicao(item.id_preco);
@@ -402,7 +403,7 @@ function EditorGestor({ item, marca, dir }: { item: PrecoCatalogo; marca: MarcaO
 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
         <p className="text-xs text-gray-500">O valor do catálogo (usado nos orçamentos por enquanto) é o preço da Chabra para o cliente de referência.</p>
-        <button type="button" disabled={!mudou || salvar.isPending} onClick={() => salvar.mutate({ idPreco: item.id_preco, composicao: comp, etapas, equipamentos: equips, ...(mudouLab ? { usaLaboratorio: usaLab } : {}) })}
+        <button type="button" disabled={!podeEditar || !mudou || salvar.isPending} title={podeEditar ? undefined : "Só leitura: precisa da permissão “Mudar preços do catálogo”"} onClick={() => salvar.mutate({ idPreco: item.id_preco, composicao: comp, etapas, equipamentos: equips, ...(mudouLab ? { usaLaboratorio: usaLab } : {}) })}
           className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
           {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar composição
         </button>

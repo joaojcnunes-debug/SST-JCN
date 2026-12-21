@@ -12,7 +12,7 @@ import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { usePainelComercial } from "@/lib/hooks/useOrcamentos";
 import { useUsoIaPainel } from "@/lib/hooks/useComercialIa";
 import { fmtTokens, resumirUsoIa } from "@/lib/comercial/ia/uso";
-import { useEhGestorPrecos } from "@/lib/hooks/usePrecificacao";
+import { usePode } from "@/lib/hooks/usePrecificacao";
 import { LISTA_MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { fmtBRL } from "@/lib/orcamentos/modelo";
 import { MESES_CURTOS, resumirPainel, vendedorasDoPainel, type ResumoPainel } from "@/lib/orcamentos/painel";
@@ -25,13 +25,13 @@ export default function PainelComercialPage() {
   const [ano, setAno] = useState(anoAtual);
   const [marca, setMarca] = useState<MarcaOrcamento | "">("");
   const [vendedora, setVendedora] = useState("");
-  const { data: gestor, isLoading: carregandoGestor } = useEhGestorPrecos();
+  const { data: gestor, isLoading: carregandoGestor } = usePode("painel");
   const { data: linhas = [], isLoading, error } = usePainelComercial(ano, marca, gestor === true);
   const vendedoras = useMemo(() => vendedorasDoPainel(linhas), [linhas]);
   const { meses, total } = useMemo(() => resumirPainel(linhas, vendedora), [linhas, vendedora]);
 
   if (carregandoGestor) return <LoadingSkeleton />;
-  if (!gestor) return <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">O painel do comercial é só do gestor de preços.</p>;
+  if (!gestor) return <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">O painel do comercial é só de quem tem a permissão “Painel do comercial”.</p>;
 
   return (
     <div className="space-y-4">
@@ -115,7 +115,7 @@ function UsoIa({ ano }: { ano: number }) {
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Sparkles className="size-4 text-violet-600" /> Uso do assistente IA em {ano}</h2>
-      <p className="mb-3 text-xs text-gray-500">Gerações por pessoa e por mês (limite de 40 por pessoa por dia; o gestor de preços não tem limite). Tokens = entrada + saída.</p>
+      <p className="mb-3 text-xs text-gray-500">Gerações por pessoa e por mês (limite de 40 por pessoa por dia; quem tem “Configurar o Assistente IA” não tem limite). Tokens = entrada + saída.</p>
       {isLoading ? (
         <p className="text-sm text-gray-500">Carregando…</p>
       ) : pessoas.length === 0 ? (

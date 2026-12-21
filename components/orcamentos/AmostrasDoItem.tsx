@@ -66,7 +66,7 @@ export default function AmostrasDoItem({ amostras, somenteLeitura, onMudar }: {
         })}
         {!somenteLeitura && (
           isLoading ? null : lista.length === 0 ? (
-            <p className="text-[11px] text-gray-500">Nenhuma análise cadastrada: o gestor de preços cadastra em Orçamentos › Laboratórios e análises.</p>
+            <p className="text-[11px] text-gray-500">Nenhuma análise cadastrada: quem tem “Cadastros de custo” cadastra em Orçamentos › Laboratórios e análises.</p>
           ) : livres.length > 0 && (
             <button type="button" onClick={() => onMudar([...amostras, { idAnalise: livres[0].idAnalise, nome: nomeDaAnalise(livres[0]), amostras: 1 }])}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-800 hover:underline">

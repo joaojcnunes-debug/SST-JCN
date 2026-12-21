@@ -16,7 +16,7 @@ export default function LaboratoriosPage() {
         <p className="mt-0.5 max-w-3xl text-sm text-gray-500">
           Os laboratórios e as análises de cada um (agente, método, meio de coleta, custo e prazo). No orçamento, o item de uma
           avaliação que usa laboratório recebe os agentes a avaliar e o número de amostras, e o custo entra no preço sugerido.
-          Só o gestor de preços vê esta tela.
+          Vê quem tem “Ver custo e margem”; muda quem tem “Cadastros de custo”.
         </p>
       </div>
       <CadastroLaboratorios />

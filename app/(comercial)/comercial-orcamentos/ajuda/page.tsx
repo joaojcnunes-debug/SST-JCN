@@ -31,7 +31,7 @@ function ConteudoAjudaOrcamentos() {
           <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900"><LifeBuoy className="size-5 text-marca-primary" /> Como funciona o Orçamentos</h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
             Para que serve cada tela do menu e como montar um orçamento do começo ao PDF. Os tópicos marcados com
-            {" "}<Lock className="inline size-3.5 text-amber-600" /> são telas que só o gestor de preços vê. Use a busca ou o índice.
+            {" "}<Lock className="inline size-3.5 text-amber-600" /> são telas que dependem de uma permissão do comercial (veja Permissões). Use a busca ou o índice.
           </p>
         </div>
         <ImprimirTopicos rotulo="Exportar PDF" className="print:hidden flex shrink-0 items-center gap-2 rounded-lg bg-marca-primary px-4 py-2 text-sm font-medium text-white hover:bg-marca-accent" />

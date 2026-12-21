@@ -12,8 +12,8 @@ export { filtrarAjuda, type BlocoAjuda, type TopicoAjuda } from "@/lib/gestao/aj
 const COMECO = "Começando";
 const MONTAR = "Montar um orçamento";
 const TELAS = "Telas da equipe";
-/** Telas que só o gestor de preços vê (a página marca com cadeado). */
-export const GRUPO_GESTOR = "Telas do gestor de preços";
+/** Telas que dependem de uma permissão do comercial (a página marca com cadeado). 0.3.420: antes "Telas do gestor de preços". */
+export const GRUPO_GESTOR = "Telas com permissão";
 
 export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
   // ── Começando ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -26,7 +26,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
       { tipo: "p", texto: "O Orçamentos monta a **proposta comercial** para o cliente e gera o **PDF** no visual da marca (**Chabra**, **Holos** ou **JCN Consultoria**). O sistema sugere o preço de cada serviço a partir dos custos reais da empresa, para ninguém vender abaixo do que custa." },
       { tipo: "p", texto: "As telas se ligam assim:" },
       { tipo: "passos", itens: [
-        "**Base de custos** (gestor): quanto custa a hora de cada pessoa da equipe, o km rodado, os impostos, a comissão e a margem de cada marca.",
+        "**Base de custos** (com permissão): quanto custa a hora de cada pessoa da equipe, o km rodado, os impostos, a comissão e a margem de cada marca.",
         "**Catálogo de preços**: cada serviço, treinamento e exame, com o preço calculado a partir da Base de custos (ou digitado).",
         "**Planos**: o que entra em cada plano mensal (os serviços) e o que não entra.",
         "**Orçamento**: a pessoa escolhe o modelo, o cliente e os itens; o sistema mostra o **preço sugerido** e o **piso**.",
@@ -39,18 +39,20 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     id: "quem-ve",
     grupo: COMECO,
     titulo: "Quem vê o quê",
-    resumo: "A equipe do Comercial e o gestor de preços.",
+    resumo: "A equipe do Comercial e as permissões de cada pessoa.",
     blocos: [
-      { tipo: "p", texto: "O **gestor de preços** é quem está na lista de gestores de preço do Comercial (o perfil Admin sozinho não basta). Ele cadastra os custos, vê o custo e a margem e aprova os descontos." },
-      { tipo: "tabela", cabecalho: ["", "Equipe do Comercial", "Gestor de preços"], linhas: [
-        ["Menu", "Orçamentos, Catálogo de preços, Planos, Catálogo de modelos, Tabela por porte e Ajuda", "Tudo da equipe + Base de custos, Clínicas e exames, Equipamentos, Laboratórios, Produtos, Painel do comercial e Assistente IA"],
-        ["Preço sugerido, piso e semáforo", "Vê", "Vê"],
-        ["Custo e margem", "Não vê", "Vê (\"Só você (gestor de preços) vê…\")"],
-        ["Pedir aprovação de desconto", "Pode", "Pode"],
-        ["Aprovar ou recusar desconto", "Não", "Pode"],
-        ["Catálogo: modo calculado, periodicidade e serviço do plano", "Não muda", "Muda"],
+      { tipo: "p", texto: "Todo mundo liberado no Comercial monta orçamentos, vê o preço sugerido, o piso e o semáforo e pode pedir aprovação de desconto. O resto depende das **permissões** de cada pessoa, marcadas na tela **Permissões** (veja o tópico \"Permissões\")." },
+      { tipo: "tabela", cabecalho: ["Permissão", "O que libera"], linhas: [
+        ["**Ver custo e margem**", "Vê o custo e a margem no orçamento e no catálogo, e abre (só para ler) Base de custos, Clínicas e exames, Equipamentos, Laboratórios e Produtos."],
+        ["**Mudar preços do catálogo**", "No catálogo: modo calculado, periodicidade, serviço do plano e a composição do item. Já inclui \"Ver custo e margem\"."],
+        ["**Base de custos**", "Muda a Base de custos e cria versão nova. Já inclui \"Ver custo e margem\"."],
+        ["**Cadastros de custo**", "Muda Clínicas e exames, Equipamentos, Laboratórios e Produtos. Já inclui \"Ver custo e margem\"."],
+        ["**Painel do comercial**", "Abre o Painel do comercial."],
+        ["**Configurar o Assistente IA**", "Abre o cadastro do Assistente IA e usa a IA sem o limite diário."],
+        ["**Aprovar desconto**", "Recebe o aviso e aprova ou recusa os pedidos de desconto."],
+        ["**Gerenciar permissões**", "Abre a tela Permissões e marca o que cada pessoa pode."],
       ] },
-      { tipo: "dica", texto: "Os tópicos com cadeado nesta Ajuda são telas que só o gestor de preços vê. Vale ler para entender de onde vem o preço." },
+      { tipo: "dica", texto: "Os tópicos com cadeado nesta Ajuda são telas que dependem de uma permissão. Vale ler para entender de onde vem o preço." },
     ],
   },
 
@@ -112,7 +114,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
       ] },
       { tipo: "p", texto: "**Detalhar a distância e o pedágio de cada unidade** abre uma linha por unidade/obra, com km e pedágio próprios. **Visitas no orçamento** (Treinamentos e Avulso) serve quando a equipe faz vários serviços na mesma ida: o deslocamento é ajustado para esse número de visitas." },
       { tipo: "p", texto: "**Fora do escopo:** marque **Oferecer hora técnica e visita extra** para o PDF trazer o valor da hora técnica adicional e da visita extra, caso o cliente peça algo a mais." },
-      { tipo: "dica", texto: "Selo amarelo **Valores estimados – trocar pelos custos reais**: a Base de custos da marca ainda tem valores de exemplo. O preço funciona, mas confirme com o gestor antes de fechar." },
+      { tipo: "dica", texto: "Selo amarelo **Valores estimados – trocar pelos custos reais**: a Base de custos da marca ainda tem valores de exemplo. O preço funciona, mas confirme com quem cuida da Base de custos antes de fechar." },
     ],
   },
   {
@@ -150,7 +152,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         "**Grupo de empresas:** inclua as empresas (do sistema ou digitadas) com o valor individual de cada uma e digite o **Valor do grupo, com desconto**. O valor do grupo precisa ser menor que a soma.",
         "**Valor por vida:** valor por vida, mínimo de vidas e as funções com o número de colaboradores.",
       ] },
-      { tipo: "dica", texto: "Se aparecer \"Sugerido incompleto: N serviço(s) do plano ainda sem preço\", esses serviços ainda não estão ligados a um item calculado do catálogo. Avise o gestor de preços." },
+      { tipo: "dica", texto: "Se aparecer \"Sugerido incompleto: N serviço(s) do plano ainda sem preço\", esses serviços ainda não estão ligados a um item calculado do catálogo. Avise quem tem a permissão \"Mudar preços do catálogo\"." },
     ],
   },
   {
@@ -175,13 +177,13 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     id: "desconto",
     grupo: MONTAR,
     titulo: "Desconto abaixo do piso (aprovação)",
-    resumo: "Como pedir e como o gestor aprova.",
+    resumo: "Como pedir e como o desconto é aprovado.",
     blocos: [
       { tipo: "passos", itens: [
         "Com o valor abaixo do piso, **salve o rascunho** (vale o que está salvo).",
         "No alto do orçamento, clique **Pedir aprovação do desconto**, escreva **por que este valor** (obrigatório) e **Enviar o pedido**.",
-        "O orçamento fica **Aguardando aprovação** e não muda. Os gestores de preço recebem aviso no sino e por e-mail.",
-        "O gestor lê a justificativa e clica **Aprovar o desconto** ou **Recusar** (com comentário). Quem pediu é avisado e o orçamento volta a rascunho.",
+        "O orçamento fica **Aguardando aprovação** e não muda. Quem tem a permissão **Aprovar desconto** recebe aviso no sino e por e-mail.",
+        "Quem aprova lê a justificativa e clica **Aprovar o desconto** ou **Recusar** (com comentário). Quem pediu é avisado e o orçamento volta a rascunho.",
         "Aprovado: o PDF e o envio ficam liberados.",
       ] },
       { tipo: "dica", texto: "Se mudar o valor, os itens ou os dados do cliente depois da aprovação, ela deixa de valer e é preciso pedir de novo. Data, forma de pagamento e observações podem mudar sem perder a aprovação." },
@@ -196,7 +198,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     blocos: [
       { tipo: "tabela", cabecalho: ["Situação", "O que significa", "Botões"], linhas: [
         ["**Rascunho**", "Em montagem; o único que muda e que pode ser excluído.", "Marcar como enviado · Excluir rascunho"],
-        ["**Aguardando aprovação**", "Pedido de desconto aberto; não muda até o gestor decidir.", "Aprovar / Recusar (gestor) · Cancelar o pedido"],
+        ["**Aguardando aprovação**", "Pedido de desconto aberto; não muda até alguém decidir.", "Aprovar / Recusar (permissão Aprovar desconto) · Cancelar o pedido"],
         ["**Enviado**", "Mandado ao cliente; fica como está.", "Cliente aprovou · Cliente recusou · Voltar a rascunho"],
         ["**Aprovado** / **Recusado**", "Resposta do cliente.", "Desfazer a decisão"],
       ] },
@@ -245,9 +247,9 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         ["**Tipo**", "Serviço, Treinamento ou Exame (a unidade padrão acompanha)."],
         ["**Nome**, **Unidade**, **Ativo**", "Como sai no orçamento; inativo não aparece para escolher."],
         ["**Valor padrão (R$)**", "No item manual, o valor digitado. No calculado, fica travado e mostra \"Calculado · R$ …\"."],
-        ["**Como o valor é definido** (gestor)", "**Calculado pela base de custos** (o sistema calcula pela composição) ou **Manual (digitado, com motivo)**."],
-        ["**Periodicidade** (gestor)", "Avulso, Mensal, A cada 6 meses, Anual, Bienal, A cada 36 meses. No plano, o preço é dividido por ela para virar valor mensal."],
-        ["**Serviço do plano** (gestor)", "Liga o item a um serviço dos planos: é assim que o serviço ganha preço no mensal sugerido. Um serviço só pode estar ligado a um item."],
+        ["**Como o valor é definido** (permissão Mudar preços do catálogo)", "**Calculado pela base de custos** (o sistema calcula pela composição) ou **Manual (digitado, com motivo)**."],
+        ["**Periodicidade** (permissão Mudar preços do catálogo)", "Avulso, Mensal, A cada 6 meses, Anual, Bienal, A cada 36 meses. No plano, o preço é dividido por ela para virar valor mensal."],
+        ["**Serviço do plano** (permissão Mudar preços do catálogo)", "Liga o item a um serviço dos planos: é assim que o serviço ganha preço no mensal sugerido. Um serviço só pode estar ligado a um item."],
       ] },
       { tipo: "lista", itens: [
         "**Preços da Chabra / Holos / JCN Consultoria:** mostra o Valor padrão e o Piso dos itens calculados na base de custos daquela marca.",
@@ -299,7 +301,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     ],
   },
 
-  // ── Telas do gestor de preços ──────────────────────────────────────────────────────────────────────────────────
+  // ── Telas com permissão ───────────────────────────────────────────────────────────────────────────────────────
   {
     id: "ordem-cadastro",
     grupo: GRUPO_GESTOR,
@@ -434,7 +436,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     titulo: "Painel do comercial",
     resumo: "Números do ano por mês e por vendedora.",
     blocos: [
-      { tipo: "p", texto: "Filtros de ano, marca e vendedora. Cartões de orçamentos enviados, conversão, desconto médio sobre o sugerido e margem estimada, e a tabela mês a mês (com os pedidos de desconto). Cada orçamento conta uma vez, mesmo com várias versões. Embaixo, o uso do assistente IA por pessoa (limite de 40 gerações por dia; o gestor não tem limite)." },
+      { tipo: "p", texto: "Filtros de ano, marca e vendedora. Cartões de orçamentos enviados, conversão, desconto médio sobre o sugerido e margem estimada, e a tabela mês a mês (com os pedidos de desconto). Cada orçamento conta uma vez, mesmo com várias versões. Embaixo, o uso do assistente IA por pessoa (limite de 40 gerações por dia; quem tem \"Configurar o Assistente IA\" não tem limite)." },
     ],
   },
   {
@@ -447,6 +449,21 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         "**Base de conhecimento:** assuntos (ex.: PCMSO, NR-07) que a IA usa para responder a **Dúvida do cliente**. Assunto novo começa desligado: marque **Ligado (a IA usa)**.",
         "**Regras de serviço:** na prospecção pelo CNPJ, o sistema acha o grau de risco e oferece os serviços das regras daquele grau (sem grau marcado, vale para todos), com o motivo para a abordagem.",
       ] },
+    ],
+  },
+  {
+    id: "permissoes",
+    grupo: GRUPO_GESTOR,
+    titulo: "Permissões do comercial",
+    resumo: "Quem pode o quê no Orçamentos, pessoa por pessoa.",
+    blocos: [
+      { tipo: "p", texto: "A tela lista todas as pessoas liberadas no Comercial e as 8 permissões (veja o tópico \"Quem vê o quê\"). Marque as caixas da pessoa e clique **Salvar** na linha dela. Só quem tem **Gerenciar permissões** abre esta tela." },
+      { tipo: "passos", itens: [
+        "Use a busca para achar a pessoa pelo nome ou e-mail.",
+        "Marque o que ela pode. \"Mudar preços do catálogo\", \"Base de custos\" e \"Cadastros de custo\" já marcam \"Ver custo e margem\" (a caixa fica travada).",
+        "Clique **Salvar** na linha. A mudança vale na hora (a pessoa só precisa recarregar a página).",
+      ] },
+      { tipo: "dica", texto: "Sem permissão de mudar, a tela de cadastro abre **só para ler**, com o aviso azul no alto. O sistema não deixa tirar \"Gerenciar permissões\" da última pessoa que tem." },
     ],
   },
 ];
@@ -462,19 +479,19 @@ export const PERGUNTAS_ORCAMENTOS: TopicoAjuda[] = [
     id: "faq-estimado",
     grupo: "Perguntas frequentes",
     titulo: "O que é o selo amarelo \"Valores estimados\"?",
-    blocos: [{ tipo: "p", texto: "A Base de custos da marca ainda está com valores de exemplo. O preço sugerido funciona, mas pode não ser o real. O gestor de preços troca para \"Custos reais\" quando preencher os valores da empresa. O selo não bloqueia nada." }],
+    blocos: [{ tipo: "p", texto: "A Base de custos da marca ainda está com valores de exemplo. O preço sugerido funciona, mas pode não ser o real. Quem tem a permissão Base de custos troca para \"Custos reais\" quando preencher os valores da empresa. O selo não bloqueia nada." }],
   },
   {
     id: "faq-sem-sugerido",
     grupo: "Perguntas frequentes",
     titulo: "Por que o item não tem preço sugerido nem cor?",
-    blocos: [{ tipo: "p", texto: "Só os itens **calculados** do catálogo têm sugerido. Itens manuais, itens livres e itens de orçamentos antigos ficam com o valor digitado. Se o item deveria ser calculado, avise o gestor de preços." }],
+    blocos: [{ tipo: "p", texto: "Só os itens **calculados** do catálogo têm sugerido. Itens manuais, itens livres e itens de orçamentos antigos ficam com o valor digitado. Se o item deveria ser calculado, avise quem tem a permissão \"Mudar preços do catálogo\"." }],
   },
   {
     id: "faq-produto",
     grupo: "Perguntas frequentes",
     titulo: "O produto aparece como \"sem sugerido\"",
-    blocos: [{ tipo: "p", texto: "Falta preencher \"Impostos na venda de produtos\" e \"Margem de revenda\" na Base de custos da marca, ou o produto está sem custo de compra no cadastro. Quem resolve é o gestor de preços." }],
+    blocos: [{ tipo: "p", texto: "Falta preencher \"Impostos na venda de produtos\" e \"Margem de revenda\" na Base de custos da marca, ou o produto está sem custo de compra no cadastro. Quem resolve é quem tem \"Base de custos\" (ou \"Cadastros de custo\", para o custo de compra)." }],
   },
   {
     id: "faq-plano-incompleto",
@@ -486,7 +503,7 @@ export const PERGUNTAS_ORCAMENTOS: TopicoAjuda[] = [
     id: "faq-nao-muda",
     grupo: "Perguntas frequentes",
     titulo: "Não consigo mudar o orçamento",
-    blocos: [{ tipo: "p", texto: "Só o rascunho muda. Se já foi enviado (ou aprovado/recusado), use **Criar versão nova para alterar**. Se está **Aguardando aprovação**, espere o gestor decidir ou **Cancele o pedido**." }],
+    blocos: [{ tipo: "p", texto: "Só o rascunho muda. Se já foi enviado (ou aprovado/recusado), use **Criar versão nova para alterar**. Se está **Aguardando aprovação**, espere quem aprova decidir ou **Cancele o pedido**." }],
   },
   {
     id: "faq-mudou-aprovacao",
