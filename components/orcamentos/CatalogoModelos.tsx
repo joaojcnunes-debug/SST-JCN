@@ -86,7 +86,8 @@ export default function CatalogoModelos() {
                   <td className="px-3 py-2 text-gray-700">{MARCAS[m.marca]?.nome ?? m.marca}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-gray-900">{valor(m)}</td>
                   <td className="px-3 py-2 text-center">
-                    <input type="checkbox" checked={m.ativo} aria-label={`Modelo ${m.nome} ativo`}
+                    <input type="checkbox" checked={m.ativo} aria-label={`Modelo ${m.nome} ativo`} disabled={!perm?.editar}
+                      title={perm?.editar ? undefined : "Ativar ou desativar pede a permissão Editar"}
                       onChange={(e) => salvar.mutate({ id_modelo: m.id_modelo, nome: m.nome, descricao: m.descricao, ativo: e.target.checked, soCabecalho: true })} />
                   </td>
                   <td className="px-3 py-2">

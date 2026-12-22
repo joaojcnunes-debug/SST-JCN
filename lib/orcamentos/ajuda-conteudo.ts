@@ -190,7 +190,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         "Aprovado: o PDF e o envio ficam liberados.",
       ] },
       { tipo: "dica", texto: "Se mudar o valor, os itens ou os dados do cliente depois da aprovação, ela deixa de valer e é preciso pedir de novo. Data, forma de pagamento e observações podem mudar sem perder a aprovação." },
-      { tipo: "p", texto: "Quem pediu pode **Cancelar o pedido** enquanto ele está aberto. O histórico fica em **Pedidos de desconto**." },
+      { tipo: "p", texto: "Só quem pediu pode **Cancelar o pedido** enquanto ele está aberto (quem aprova usa Aprovar ou Recusar). O histórico fica em **Pedidos de desconto**." },
     ],
   },
   {
@@ -201,7 +201,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     blocos: [
       { tipo: "tabela", cabecalho: ["Situação", "O que significa", "Botões"], linhas: [
         ["**Rascunho**", "Em montagem; o único que muda e que pode ser excluído.", "Marcar como enviado · Excluir rascunho"],
-        ["**Aguardando aprovação**", "Pedido de desconto aberto; não muda até alguém decidir.", "Aprovar / Recusar (permissão Aprovar desconto) · Cancelar o pedido"],
+        ["**Aguardando aprovação**", "Pedido de desconto aberto; não muda até alguém decidir.", "Aprovar / Recusar (permissão Aprovar desconto) · Cancelar o pedido (só quem pediu)"],
         ["**Enviado**", "Mandado ao cliente; fica como está.", "Cliente aprovou · Cliente recusou · Voltar a rascunho"],
         ["**Aprovado** / **Recusado**", "Resposta do cliente.", "Desfazer a decisão"],
       ] },
@@ -246,6 +246,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     resumo: "Os valores padrão dos serviços, treinamentos e exames.",
     blocos: [
       { tipo: "p", texto: "Cada item do catálogo entra preenchido no orçamento (com o detalhe da **Descrição**) e pode ser trocado lá. Os exames alimentam a tabela de exames." },
+      { tipo: "p", texto: "**Novo item** e o lápis pedem a permissão **Editar** do Comercial; a lixeira pede **Excluir**. Sem elas, o catálogo é só consulta." },
       { tipo: "tabela", cabecalho: ["Campo", "Para que serve"], linhas: [
         ["**Tipo**", "Serviço, Treinamento ou Exame (a unidade padrão acompanha)."],
         ["**Nome**, **Unidade**, **Ativo**", "Como sai no orçamento; inativo não aparece para escolher."],

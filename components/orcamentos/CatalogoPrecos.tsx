@@ -37,6 +37,9 @@ export default function CatalogoPrecos() {
   const [ficha, setFicha] = useState<PrecoCatalogo | null>(null);
   const { data: gestor = false } = usePode("catalogo"); // 0.3.420: “Mudar preços do catálogo”
   const { data: verCustos = false } = usePode("ver_custos");
+  // 0.3.428 (v434): criar/alterar pede "Editar"; apagar pede "Excluir" (regra do Comercial confidencial, igual ao banco).
+  const { data: podeEditar = false } = usePode("editar");
+  const { data: podeExcluir = false } = usePode("excluir");
   // 0.3.411 (v420): os serviços de todos os planos do cadastro (e os do Plano Essencial de antes).
   const { data: planos = [] } = usePlanos();
   const servicosPlano = useMemo(() => servicosDosPlanos(planos), [planos]);
@@ -75,10 +78,12 @@ export default function CatalogoPrecos() {
           {(Object.keys(MARCAS) as MarcaOrcamento[]).filter((k) => LISTA_MARCAS.includes(MARCAS[k])).map((k) => <option key={k} value={k}>Preços da {MARCAS[k].nome}</option>)}
         </select>
         {estimado && <SeloEstimado />}
-        <button type="button" onClick={() => abrir({ tipo: tipo || "servico", nome: "", unidade: UNIDADE_PADRAO[tipo || "servico"], valor: 0, descricao: "", modo: "manual", periodicidade_meses: 0 })}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-marca-primary px-3 py-2 text-sm font-medium text-marca-primary hover:bg-marca-light">
-          <Plus className="size-4" /> Novo item
-        </button>
+        {podeEditar && (
+          <button type="button" onClick={() => abrir({ tipo: tipo || "servico", nome: "", unidade: UNIDADE_PADRAO[tipo || "servico"], valor: 0, descricao: "", modo: "manual", periodicidade_meses: 0 })}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-marca-primary px-3 py-2 text-sm font-medium text-marca-primary hover:bg-marca-light">
+            <Plus className="size-4" /> Novo item
+          </button>
+        )}
       </div>
 
       {forma && (
@@ -187,11 +192,15 @@ export default function CatalogoPrecos() {
                     {(p.modo === "calculado" || gestor) && (
                       <button type="button" onClick={() => setFicha(p)} aria-label={`Ver composição de ${p.nome}`} title="Ver composição" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-800"><Calculator className="size-4" /></button>
                     )}
-                    <button type="button" onClick={() => abrir({ ...p }, p)} aria-label={`Editar ${p.nome}`} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-800"><Pencil className="size-4" /></button>
-                    <button type="button" aria-label={`Excluir ${p.nome}`} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"
-                      onClick={async () => { if (await confirmar({ title: "Excluir do catálogo?", description: `"${p.nome}" sai do catálogo. Os orçamentos já feitos não mudam.`, confirmLabel: "Excluir", variant: "danger" })) excluir.mutate(p.id_preco); }}>
-                      <Trash2 className="size-4" />
-                    </button>
+                    {podeEditar && (
+                      <button type="button" onClick={() => abrir({ ...p }, p)} aria-label={`Editar ${p.nome}`} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-800"><Pencil className="size-4" /></button>
+                    )}
+                    {podeExcluir && (
+                      <button type="button" aria-label={`Excluir ${p.nome}`} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"
+                        onClick={async () => { if (await confirmar({ title: "Excluir do catálogo?", description: `"${p.nome}" sai do catálogo. Os orçamentos já feitos não mudam.`, confirmLabel: "Excluir", variant: "danger" })) excluir.mutate(p.id_preco); }}>
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

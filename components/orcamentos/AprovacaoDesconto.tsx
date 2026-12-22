@@ -115,10 +115,13 @@ export default function AprovacaoDesconto({ o }: { o: Orcamento }) {
                   className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
                   <ThumbsDown className="size-4" /> Recusar
                 </button>
-                <button type="button" disabled={cancelar.isPending} onClick={() => cancelar.mutate(aberto.id_aprovacao)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-                  <X className="size-4" /> Cancelar o pedido
-                </button>
+                {/* 0.3.428 (v434): só quem pediu cancela; quem aprova usa Aprovar ou Recusar. */}
+                {aberto.pedido_por === email && (
+                  <button type="button" disabled={cancelar.isPending} onClick={() => cancelar.mutate(aberto.id_aprovacao)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                    <X className="size-4" /> Cancelar o pedido
+                  </button>
+                )}
               </div>
             </div>
           ) : (
