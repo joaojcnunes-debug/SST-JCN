@@ -16,6 +16,7 @@ import AprovacaoDesconto from "@/components/orcamentos/AprovacaoDesconto";
 import { COR_SITUACAO } from "@/components/orcamentos/estilos";
 import { confirmar, ConfirmHost } from "@/components/ui/confirm";
 import { useExcluirOrcamento, useMudarSituacao, useNovaVersao, useOrcamento, useOrcamentos } from "@/lib/hooks/useOrcamentos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { useComercial, useRegistrarVenda } from "@/lib/hooks/useComercial";
 import { MARCAS } from "@/lib/orcamentos/marcas";
 import { rotuloDoModelo, ROTULO_SITUACAO, bloqueadoPeloPiso, dataCurta, fmtBRL, produtosDosItens, rotuloNumero } from "@/lib/orcamentos/modelo";
@@ -32,6 +33,10 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
   const excluir = useExcluirOrcamento();
   const registrar = useRegistrarVenda();
   const { data: comercial = [] } = useComercial();
+  // 0.3.425 (v432): "Editar" muda a situação e registra venda; "Excluir" apaga o rascunho.
+  const { data: perm } = usePermissoesComercial();
+  const podeEditar = !!perm?.editar;
+  const podeExcluir = !!perm?.excluir;
 
   if (isLoading) return <LoadingSkeleton />;
   if (!o) return <p className="text-sm text-gray-500">Orçamento não encontrado.</p>;
@@ -100,20 +105,20 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
 
       {/* Situação e versões */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-        {o.situacao === "rascunho" && (
+        {podeEditar && o.situacao === "rascunho" && (
           <>
             <button type="button" onClick={() => situacao.mutate({ id: o.id_orcamento, situacao: "enviado" })} disabled={bloqueadoPeloPiso(o.dados.precificacao)}
               title={bloqueadoPeloPiso(o.dados.precificacao) ? "Valor abaixo do piso: peça a aprovação do desconto antes de enviar" : undefined}
               className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
               <Send className="size-4" /> Marcar como enviado
             </button>
-            <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
+            {podeExcluir && <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
               onClick={async () => { if (await confirmar({ title: "Excluir este rascunho?", description: "O rascunho é apagado de vez.", confirmLabel: "Excluir", variant: "danger" })) excluir.mutate(o.id_orcamento, { onSuccess: () => router.replace("/comercial-orcamentos") }); }}>
               <Trash2 className="size-4" /> Excluir rascunho
-            </button>
+            </button>}
           </>
         )}
-        {o.situacao === "enviado" && (
+        {podeEditar && o.situacao === "enviado" && (
           <>
             <button type="button" onClick={() => situacao.mutate({ id: o.id_orcamento, situacao: "aprovado" })} className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
               <ThumbsUp className="size-4" /> Cliente aprovou
@@ -126,12 +131,12 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
             </button>
           </>
         )}
-        {(o.situacao === "aprovado" || o.situacao === "recusado") && (
+        {podeEditar && (o.situacao === "aprovado" || o.situacao === "recusado") && (
           <button type="button" onClick={() => situacao.mutate({ id: o.id_orcamento, situacao: "enviado" })} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             <Undo2 className="size-4" /> Desfazer a decisão
           </button>
         )}
-        {o.situacao !== "rascunho" && o.situacao !== "aguardando_aprovacao" && maisNova && (
+        {podeEditar && o.situacao !== "rascunho" && o.situacao !== "aguardando_aprovacao" && maisNova && (
           <button type="button" onClick={() => novaVersao.mutate(o, { onSuccess: (novo) => router.push(`/comercial-orcamentos/${encodeURIComponent(novo)}`) })}
             className="inline-flex items-center gap-1.5 rounded-md border border-marca-primary px-3 py-1.5 text-sm font-medium text-marca-primary hover:bg-marca-light">
             <CopyPlus className="size-4" /> Criar versão nova para alterar
@@ -152,7 +157,7 @@ export default function OrcamentoPage({ params }: { params: Promise<{ id: string
 
       <AprovacaoDesconto o={o} />
 
-      {vendas.length > 0 && (
+      {podeEditar && vendas.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
           <p className="mb-2 text-sm font-semibold text-emerald-900">Aprovado: registrar a venda no Comercial?</p>
           <div className="flex flex-wrap gap-2">

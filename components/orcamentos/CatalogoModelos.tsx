@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, FilePlus2, LayoutTemplate, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { useExcluirModeloPronto, useModelosProntos, useSalvarModeloPronto } from "@/lib/hooks/useOrcamentos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { buscar } from "@/lib/busca/texto";
 import { MARCAS } from "@/lib/orcamentos/marcas";
 import { rotuloDoModelo, ehMensal, fmtBRL, totalOrcamento, type ModeloPronto } from "@/lib/orcamentos/modelo";
@@ -20,6 +21,8 @@ export default function CatalogoModelos() {
   const { data: modelos = [], isLoading } = useModelosProntos();
   const salvar = useSalvarModeloPronto();
   const excluir = useExcluirModeloPronto();
+  // 0.3.425 (v432): renomear pede "Editar"; apagar pede "Excluir".
+  const { data: perm } = usePermissoesComercial();
   const [busca, setBusca] = useState("");
   const [editando, setEditando] = useState<{ id: string; nome: string; descricao: string } | null>(null);
 
@@ -103,13 +106,13 @@ export default function CatalogoModelos() {
                             className="inline-flex items-center gap-1 rounded-md border border-marca-primary px-2 py-1 text-xs font-medium text-marca-primary hover:bg-marca-light">
                             <FilePlus2 className="size-3.5" /> Usar
                           </Link>
-                          <button type="button" onClick={() => setEditando({ id: m.id_modelo, nome: m.nome, descricao: m.descricao ?? "" })} aria-label={`Renomear ${m.nome}`} className="rounded p-1.5 text-gray-500 hover:bg-gray-100"><Pencil className="size-4" /></button>
-                          <button type="button" aria-label={`Excluir ${m.nome}`} className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-700"
+                          {perm?.editar && <button type="button" onClick={() => setEditando({ id: m.id_modelo, nome: m.nome, descricao: m.descricao ?? "" })} aria-label={`Renomear ${m.nome}`} className="rounded p-1.5 text-gray-500 hover:bg-gray-100"><Pencil className="size-4" /></button>}
+                          {perm?.excluir && <button type="button" aria-label={`Excluir ${m.nome}`} className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-700"
                             onClick={async () => {
                               if (await confirmar({ title: "Excluir o modelo?", description: `"${m.nome}" sai do catálogo. Os orçamentos feitos com ele não mudam.`, confirmLabel: "Excluir", variant: "danger" })) excluir.mutate(m.id_modelo);
                             }}>
                             <Trash2 className="size-4" />
-                          </button>
+                          </button>}
                         </>
                       )}
                     </div>

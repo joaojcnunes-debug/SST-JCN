@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Loader2, Pencil, Plus, Star, Stethoscope, Trash2, X } from "lucide-react";
 import { useExcluirPlano, usePlanos, useSalvarPlano, type PlanoParaGravar } from "@/lib/hooks/usePlanos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { useCatalogoPrecos } from "@/lib/hooks/useOrcamentos";
 import {
   SERVICOS_ESSENCIAL,
@@ -44,6 +45,10 @@ export default function CadastroPlanos() {
   const { data: precos = [] } = useCatalogoPrecos();
   const salvar = useSalvarPlano();
   const excluir = useExcluirPlano();
+  // 0.3.425 (v432): criar/alterar pede "Editar"; apagar pede "Excluir".
+  const { data: perm } = usePermissoesComercial();
+  const podeEditar = !!perm?.editar;
+  const podeExcluir = !!perm?.excluir;
   const [forma, setForma] = useState<PlanoParaGravar | null>(null);
 
   const proximaOrdem = planos.reduce((m, p) => Math.max(m, p.ordem), 0) + 1;
@@ -74,10 +79,12 @@ export default function CadastroPlanos() {
       <ConfirmHost />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600">{planos.length} plano(s). O padrão vem marcado nos orçamentos novos.</p>
-        <button type="button" onClick={() => setForma(planoNovo(proximaOrdem))}
-          className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
-          <Plus className="size-4" /> Plano novo
-        </button>
+        {podeEditar && (
+          <button type="button" onClick={() => setForma(planoNovo(proximaOrdem))}
+            className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+            <Plus className="size-4" /> Plano novo
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -116,9 +123,9 @@ export default function CadastroPlanos() {
                   </td>
                   <td className="px-3 py-2 text-center">{p.ativo ? "Sim" : "Não"}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <button type="button" onClick={() => editar(p)} title="Editar" aria-label={`Editar ${p.nome}`} className="rounded p-1 text-gray-500 hover:bg-gray-100"><Pencil className="size-4" /></button>
-                    <button type="button" onClick={() => duplicar(p)} title="Duplicar" aria-label={`Duplicar ${p.nome}`} className="rounded p-1 text-gray-500 hover:bg-gray-100"><Copy className="size-4" /></button>
-                    {!p.padrao && (
+                    {podeEditar && <><button type="button" onClick={() => editar(p)} title="Editar" aria-label={`Editar ${p.nome}`} className="rounded p-1 text-gray-500 hover:bg-gray-100"><Pencil className="size-4" /></button>
+                    <button type="button" onClick={() => duplicar(p)} title="Duplicar" aria-label={`Duplicar ${p.nome}`} className="rounded p-1 text-gray-500 hover:bg-gray-100"><Copy className="size-4" /></button></>}
+                    {podeExcluir && !p.padrao && (
                       <button type="button" onClick={() => remover(p)} title="Excluir" aria-label={`Excluir ${p.nome}`} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-700"><Trash2 className="size-4" /></button>
                     )}
                   </td>

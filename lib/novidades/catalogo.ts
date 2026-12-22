@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-confidencial",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "O Comercial agora é confidencial",
+    texto:
+      "Oportunidades, Matriz AIHA e Orçamentos só abrem para quem o dono do Comercial liberou — ser Admin não basta mais. " +
+      "Na tela Permissões ele marca, pessoa por pessoa, Acessar (ver), Editar (criar e alterar orçamentos, modelos e planos e registrar venda) " +
+      "e Excluir (apagar rascunhos, modelos e planos e desfazer venda). Quem não tem a permissão não vê os botões, e o sistema também recusa a gravação.",
+    onde: "Início › Comercial › Orçamentos › Permissões",
+    versoes: ["0.3.425"],
+  },
+  {
     id: "relacao-maquinas-apreciacao-ligadas",
     data: "2026-12-22",
     tipo: "melhoria",

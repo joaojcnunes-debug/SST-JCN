@@ -228,9 +228,11 @@ function modulosDosGrupos(): Map<string, string[]> {
     if (!grupo.isDirectory() || !grupo.name.startsWith("(")) continue;
     const layout = join(raizApp, grupo.name, "layout.tsx");
     if (!existsSync(layout)) continue;
-    const m = readFileSync(layout, "utf8").match(/useRequireModule\(([^)]*)\);/);
-    if (!m) continue;
-    const modulos = [...m[1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
+    const texto = readFileSync(layout, "utf8");
+    const m = texto.match(/useRequireModule\(([^)]*)\);/);
+    // 0.3.425 (v432): o Comercial confidencial usa a guarda própria (useRequireComercial), mas segue mapeado como "comercial".
+    const modulos = m ? [...m[1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1]) : /useRequireComercial\(\)/.test(texto) ? ["comercial"] : null;
+    if (!modulos) continue;
     for (const pasta of readdirSync(join(raizApp, grupo.name), { withFileTypes: true })) {
       if (pasta.isDirectory()) porPasta.set(pasta.name, modulos);
     }

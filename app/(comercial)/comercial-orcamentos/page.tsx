@@ -12,6 +12,7 @@ import { FileDown, FileText, Plus, Search } from "lucide-react";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { COR_SITUACAO } from "@/components/orcamentos/estilos";
 import { useOrcamentos } from "@/lib/hooks/useOrcamentos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { buscar } from "@/lib/busca/texto";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import { rotuloDoModelo, ROTULO_SITUACAO, dataCurta, ehMensal, fmtBRL, rotuloNumero, type SituacaoOrcamento } from "@/lib/orcamentos/modelo";
@@ -33,6 +34,7 @@ function Conteudo() {
   const antigoCatalogo = params.get("aba") === "catalogo";
   useEffect(() => { if (antigoCatalogo) router.replace("/comercial-orcamentos/catalogo"); }, [antigoCatalogo, router]);
   const situacaoInicial = params.get("situacao");
+  const podeEditar = !!usePermissoesComercial().data?.editar;
 
   return (
     <div className="space-y-4">
@@ -47,9 +49,12 @@ function Conteudo() {
             trocados em cada orçamento; o que já foi enviado não muda — alterar cria uma versão nova.
           </p>
         </div>
-        <Link href="/comercial-orcamentos/novo" className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90">
-          <Plus className="size-4" /> Novo orçamento
-        </Link>
+        {/* 0.3.425 (v432): só quem tem "Editar" cria orçamento. */}
+        {podeEditar && (
+          <Link href="/comercial-orcamentos/novo" className="inline-flex items-center gap-1.5 rounded-md bg-marca-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90">
+            <Plus className="size-4" /> Novo orçamento
+          </Link>
+        )}
       </div>
       {antigoCatalogo ? <LoadingSkeleton /> : <Lista situacaoInicial={situacaoInicial && situacaoInicial in ROTULO_SITUACAO ? (situacaoInicial as SituacaoOrcamento) : ""} />}
     </div>

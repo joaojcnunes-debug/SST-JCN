@@ -2,6 +2,8 @@
 
 // Comercial › Orçamentos › Permissões (0.3.420, banco v427 — pedido do usuário). Quem gerencia as permissões marca, pessoa
 // por pessoa, o que cada uma do Comercial pode ver e fazer. A trava é do banco (comercial_pode); a tela só organiza.
+// 0.3.425 (v432): o Comercial é confidencial — só o dono gerencia; a lista traz todos os usuários ativos e o dono libera
+// Acessar, Editar e Excluir (Admin não entra sozinho). A linha do dono e a caixa "Gerenciar permissões" não mudam aqui.
 // Mexer em custo (catálogo, base, cadastros) inclui ver o custo: a caixa “Ver custo e margem” fica marcada e travada.
 
 import { useMemo, useState } from "react";
@@ -12,7 +14,7 @@ import { mensagemErro } from "@/lib/errors";
 import {
   CHAVES_PERMISSAO,
   ROTULO_PERMISSAO,
-  comImplicacoes,
+  marcarPermissao,
   usePermissoesLista,
   usePode,
   useSalvarPermissoes,
@@ -44,7 +46,7 @@ export default function PermissoesComercialTela() {
   if (!pode) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
-        <Lock className="size-4 text-gray-400" /> Só quem tem &quot;Gerenciar permissões&quot; mexe nesta tela.
+        <Lock className="size-4 text-gray-400" /> Só o dono do Comercial mexe nesta tela.
       </p>
     );
   }
@@ -52,7 +54,8 @@ export default function PermissoesComercialTela() {
 
   const atual = (l: LinhaPermissao) => rascunho[l.email] ?? soPermissoes(l);
   const mudou = (l: LinhaPermissao) => !!rascunho[l.email] && CHAVES_PERMISSAO.some((c) => rascunho[l.email][c] !== !!l[c]);
-  const marcar = (l: LinhaPermissao, c: ChavePermissao, v: boolean) => setRascunho((r) => ({ ...r, [l.email]: comImplicacoes({ ...atual(l), [c]: v }) }));
+  const marcar = (l: LinhaPermissao, c: ChavePermissao, v: boolean) => setRascunho((r) => ({ ...r, [l.email]: marcarPermissao(atual(l), c, v) }));
+  const comAcesso = lista.filter((l) => l.acessar).length;
   const gravar = (l: LinhaPermissao) =>
     salvar.mutate({ email: l.email, perm: atual(l) }, {
       onSuccess: () => { toast.success(`Permissões de ${l.nome ?? l.email} salvas`); setRascunho((r) => { const n = { ...r }; delete n[l.email]; return n; }); },
@@ -72,14 +75,15 @@ export default function PermissoesComercialTela() {
           ))}
         </dl>
         <p className="mt-2 text-xs text-gray-500">
-          Sem nenhuma caixa, a pessoa faz orçamentos e vê o Catálogo, os Planos, os Modelos e a Tabela por porte (sem custo nem margem).
-          Quem muda preços, a Base de custos ou os cadastros também vê o custo.
+          O Comercial é confidencial: sem <b>Acessar</b>, a pessoa não vê o módulo, nem sendo Admin. Só com Acessar, ela vê as oportunidades e os
+          orçamentos (sem custo nem margem) e não altera nada; <b>Editar</b> cria e altera, <b>Excluir</b> apaga. Desmarcar Acessar tira tudo.
+          Quem muda preços, a Base de custos ou os cadastros também vê o custo. Só o dono gerencia esta tela.
         </p>
       </section>
 
       <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-gray-900">Pessoas com acesso ao Comercial ({lista.length})</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Usuários do sistema ({lista.length}) · com acesso ao Comercial: {comAcesso}</h2>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pessoa…" aria-label="Buscar pessoa"
             className="w-64 rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-verde-primary focus:outline-none" />
         </div>
@@ -99,14 +103,14 @@ export default function PermissoesComercialTela() {
                   <tr key={l.email} className={cn("border-t border-gray-100", mudou(l) && "bg-amber-50/60")}>
                     <td className="py-2 pr-2">
                       <p className="font-medium text-gray-900">{l.nome ?? l.email}</p>
-                      <p className="text-[11px] text-gray-500">{l.email}{l.perfil ? ` · ${l.perfil}` : ""}</p>
+                      <p className="text-[11px] text-gray-500">{l.email}{l.perfil ? ` · ${l.perfil}` : ""}{l.permissoes ? " · dono do Comercial" : ""}</p>
                     </td>
                     {CHAVES_PERMISSAO.map((c) => {
-                      const travada = c === "ver_custos" && verCustoTravado(p);
+                      const travada = (c === "ver_custos" && verCustoTravado(p)) || c === "permissoes" || l.permissoes;
                       return (
                         <td key={c} className="py-2 pr-2 text-center">
                           <input type="checkbox" checked={p[c]} disabled={travada || salvar.isPending}
-                            title={travada ? "Vem junto de quem mexe em custo" : ROTULO_PERMISSAO[c].libera}
+                            title={l.permissoes || c === "permissoes" ? "Só o dono do Comercial; não muda pela tela" : travada ? "Vem junto de quem mexe em custo" : ROTULO_PERMISSAO[c].libera}
                             aria-label={`${ROTULO_PERMISSAO[c].nome} — ${l.nome ?? l.email}`}
                             onChange={(e) => marcar(l, c, e.target.checked)} className="size-4 accent-verde-primary" />
                         </td>

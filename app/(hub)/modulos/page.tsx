@@ -47,6 +47,7 @@ import { useConfiguracoes } from "@/lib/hooks/useConfiguracoes";
 import { useHomeStats, type ModuloStats } from "@/lib/hooks/useHomeStats";
 import { useComercial } from "@/lib/hooks/useComercial";
 import { useOrcamentos } from "@/lib/hooks/useOrcamentos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { useMeuPapelGestao } from "@/lib/hooks/useGestaoAcesso";
 import { vePresencaAuditoria } from "@/lib/hooks/useUsuario";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -398,6 +399,9 @@ function InicioContent() {
   // v231: Presença também para a gerência (função com ve_presenca_auditoria).
   const vePresenca = vePresencaAuditoria(user);
   const modulosPermitidos = new Set(user?.modulos_permitidos ?? []);
+  // 0.3.425 (v432): o Comercial é confidencial — o cartão só aparece para quem o dono liberou ("Acessar"), mesmo Admin.
+  const { data: permComercial } = usePermissoesComercial();
+  const podeComercial = !!permComercial?.acessar;
 
   // Cards visíveis ordenados por pendência dentro de cada categoria.
   const cardsDisponiveis = CARDS.filter(
@@ -425,14 +429,14 @@ function InicioContent() {
   // O card Empresa não conta: não é um módulo liberado (e, desde a 0.3.391, só aparece junto de algum módulo).
   const temCards =
     cardsDisponiveis.length > 0 ||
-    modulosPermitidos.has("comercial") ||
+    podeComercial ||
     modulosPermitidos.has("gestao_gerencial") ||
     temGestaoChabra ||
     isAdmin ||
     vePresenca;
   // 0.3.391: o card Empresas só aparece para quem usa algum módulo do sistema (ou é Admin). Quem só entra na Gestão
   // (ex.: a conta só com a Gestão Chabra marcada) via Empresas junto, sem ter pedido.
-  const veEmpresas = isAdmin || cardsDisponiveis.length > 0 || modulosPermitidos.has("comercial") || modulosPermitidos.has("gestao_gerencial");
+  const veEmpresas = isAdmin || cardsDisponiveis.length > 0 || podeComercial || modulosPermitidos.has("gestao_gerencial");
 
   // Clientes não usam o hub — redirecionados para o portal
   useEffect(() => {
@@ -604,7 +608,7 @@ function InicioContent() {
               Admin: <span className="font-mono">sst.jcnconsultoria@gmail.com</span>
             </p>
           </div>
-        ) : verComercial && modulosPermitidos.has("comercial") ? (
+        ) : verComercial && podeComercial ? (
           <ComercialCards />
         ) : categoriaAtiva === null ? (
           /* ── Nível 1: seleção de categoria ── */
@@ -613,7 +617,7 @@ function InicioContent() {
             // + Empresa (quem usa algum módulo, 0.3.391) + Gestão Gerencial (quem tem o módulo)
             // + PDFs (admin) + Gestão Chabra (quem está no roster) + Presença (admin ou gerência, v231).
             const totalCards =
-              visibleCats.length + (veEmpresas ? 1 : 0) + (modulosPermitidos.has("gestao_gerencial") ? 1 : 0) + (modulosPermitidos.has("comercial") ? 1 : 0) + (isAdmin ? 1 : 0) + (vePresenca ? 1 : 0) + (temGestaoChabra ? 1 : 0);
+              visibleCats.length + (veEmpresas ? 1 : 0) + (modulosPermitidos.has("gestao_gerencial") ? 1 : 0) + (podeComercial ? 1 : 0) + (isAdmin ? 1 : 0) + (vePresenca ? 1 : 0) + (temGestaoChabra ? 1 : 0);
             return (
               <div
                 className={cn(
@@ -649,7 +653,7 @@ function InicioContent() {
                   );
                 })}
                 {veEmpresas && <EmpresaDirectCard />}
-                {modulosPermitidos.has("comercial") && <ComercialDirectCard />}
+                {podeComercial && <ComercialDirectCard />}
                 {modulosPermitidos.has("gestao_gerencial") && <GestaoGerencialDirectCard />}
                 {isAdmin && <PdfDirectCard />}
                 {temGestaoChabra && <GestaoChabraDirectCard />}

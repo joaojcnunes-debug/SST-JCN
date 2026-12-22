@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronRight, ChevronsLeft, ChevronsRight, Home, Smartphone } from "lucide-react";
@@ -132,7 +133,9 @@ export default function ModuleTopbar({ recolher = true, avisos = 0, onAvisos }: 
   // Fora da Gestão (sem onAvisos): quem usa a Gestão vê o contador na sigla e abre a lista ali mesmo.
   const { data: papelGestao } = useMeuPapelGestao();
   // 0.3.338: quem tem o Comercial também vê o sino (os avisos de oportunidade nova, v374), mesmo sem papel na Gestão.
-  const temComercial = !!user?.modulos_permitidos?.includes("comercial");
+  // 0.3.425 (v432): o aviso vai para quem o dono liberou no Comercial ("Acessar"), não mais para o módulo.
+  const { data: permComercial } = usePermissoesComercial();
+  const temComercial = !!permComercial?.acessar;
   // 0.3.400: quem tem Férias e Escala também recebe os avisos de férias no sino.
   const temFerias = !!user?.modulos_permitidos?.includes("ferias_rh");
   const notifGlobal = !onAvisos && (!!papelGestao || temComercial || temFerias) && user?.perfil !== "Cliente";
