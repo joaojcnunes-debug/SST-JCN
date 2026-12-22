@@ -2035,6 +2035,9 @@ export interface FichaMaquina {
   id_ficha: string;
   id_apreciacao: string;
   id_maquina: string | null;
+  /** v431: relação de máquinas de onde a ficha foi trazida, e o id da máquina dentro dela. */
+  id_relacao?: string | null;
+  id_maquina_relacao?: string | null;
   numero_ordem: number;
 
   maquina_descricao: string | null;

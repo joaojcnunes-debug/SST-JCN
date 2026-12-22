@@ -26,6 +26,7 @@ import {
   useReabrirRelacao,
   useRelacaoMaquinas,
   useRelacoesMaquinas,
+  useFichasApreciacaoDaEmpresa,
   useSalvarRelacao,
   useTempoDaRelacao,
 } from "@/lib/relacao-maquinas/useRelacaoMaquinas";
@@ -38,7 +39,7 @@ import TrazerDaInspecao from "./TrazerDaInspecao";
 import BotaoHistoricoDocumento from "@/components/auditoria/BotaoHistoricoDocumento";
 import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
 import { useUsuariosParaAssociar } from "@/lib/hooks/useInspecaoAssociados";
-import { maquinasDaInspecao, type MaquinaInspecao } from "@/lib/relacao-maquinas/registro";
+import { maquinasDaInspecao, situacaoApreciacao, type MaquinaInspecao } from "@/lib/relacao-maquinas/registro";
 
 /**
  * Relação de Máquinas e Equipamentos (0.3.421, banco v428): criar/abrir uma relação por empresa e unidade.
@@ -91,6 +92,8 @@ export default function EditorRelacao({ id }: { id?: string }) {
   const iniciar = useIniciarSessao("relacao_maquinas");
   const tempo = useTempoDaRelacao({ rel, usuario: user, supervisor, podeEditar });
   const [trazerAberto, setTrazerAberto] = useState(false);
+  // 0.3.424 (banco v431): situação da Apreciação de Máquinas de cada máquina (vazio para quem não vê a Apreciação).
+  const { data: fichasApreciacao, isSuccess: apreciacaoLida } = useFichasApreciacaoDaEmpresa(rel?.empresa_id);
   // 0.3.422: responsável técnico escolhido do cadastro, como na Inspeção (texto livre dava várias grafias para a mesma pessoa).
   const { data: usuarios } = useUsuariosParaAssociar();
   const contas = useMemo(
@@ -424,6 +427,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
             onChange={(nova) => setMaquinas((ms) => ms.map((x) => (x.id === m.id ? nova : x)))}
             onMover={(dir) => mover(i, dir)}
             onDuplicar={() => setMaquinas((ms) => [...ms.slice(0, i + 1), duplicarMaquina(m, ms, novoId()), ...ms.slice(i + 1)])}
+            apreciacao={apreciacaoLida ? situacaoApreciacao(m, fichasApreciacao ?? []) : undefined}
             onRemover={() => {
               if (window.confirm(`Remover ${m.tag}${m.nome ? ` (${m.nome})` : ""} da relação?`)) setMaquinas((ms) => ms.filter((x) => x.id !== m.id));
             }}

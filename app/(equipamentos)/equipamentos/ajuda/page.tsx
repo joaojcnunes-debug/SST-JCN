@@ -23,10 +23,10 @@ function ConteudoAjudaEquipamentosPage() {
           <p className="mt-1 text-sm text-gray-600">
             Este módulo é o patrimônio interno da JCN Consultoria — o que é nosso. Máquinas
             de empresas clientes ficam na aba Máquinas da inspeção e na{" "}
-            <Link href="/apreciacao-maquinas/relacao-maquinas" className="font-semibold text-blue-700 hover:underline">
-              Relação de Máquinas
+            <Link href="/relacao-maquinas" className="font-semibold text-blue-700 hover:underline">
+              Relação de Máquinas e Equipamentos
             </Link>{" "}
-            do módulo Apreciação.
+            (Segurança do Trabalho), que a Apreciação usa.
           </p>
         </div>
         <ImprimirTopicos rotulo="Exportar PDF" className="print:hidden shrink-0 flex items-center gap-2 rounded-lg bg-marca-primary px-4 py-2 text-sm font-medium text-white hover:bg-marca-accent transition-colors" />

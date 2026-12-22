@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   apontaTempoNaRelacao,
+  maquinaJaNaApreciacao,
+  situacaoApreciacao,
   copiarFabricante,
   duplicarMaquina,
   emPaginas,
@@ -129,4 +131,29 @@ test("aponta tempo: responsável técnico (sem acento) ou quem criou", () => {
   assert.equal(apontaTempoNaRelacao(rel, { nome: "Maria", email: "maria@x.com" }), false);
   assert.equal(apontaTempoNaRelacao({ responsavel_tecnico: "", criado_por: null }, { nome: "", email: "" }), false);
   assert.equal(apontaTempoNaRelacao(rel, null), false);
+});
+
+test("apreciação: situação da máquina pela ligação ou por nome + série", () => {
+  const m = { id: "m1", nome: "Serra fita", numero_serie: "SN-1" };
+  const f = (o: Partial<import("./registro").FichaApreciacaoResumo>) => ({ id_apreciacao: "A", id_maquina_relacao: null, nome: null, serie: null, status: "RASCUNHO" as const, data: null, ...o });
+  assert.equal(situacaoApreciacao(m, []), null);
+  // ligada a outra máquina não conta, mesmo com o mesmo nome
+  assert.equal(situacaoApreciacao(m, [f({ id_maquina_relacao: "m2", nome: "Serra fita", serie: "SN-1" })]), null);
+  // sem ligação: nome + série, sem acento e sem diferença de maiúsculas
+  assert.equal(situacaoApreciacao(m, [f({ nome: "SERRA  FITA", serie: "sn-1", id_apreciacao: "B" })])?.id_apreciacao, "B");
+  // finalizada ganha do rascunho mais novo
+  const r = situacaoApreciacao(m, [
+    f({ id_maquina_relacao: "m1", id_apreciacao: "R", status: "RASCUNHO", data: "2026-12-20" }),
+    f({ id_maquina_relacao: "m1", id_apreciacao: "F", status: "FINALIZADO", data: "2026-01-10" }),
+  ]);
+  assert.deepEqual(r, { id_apreciacao: "F", status: "FINALIZADO", data: "2026-01-10" });
+  // máquina sem nome nunca casa por nome
+  assert.equal(situacaoApreciacao({ id: "x", nome: "", numero_serie: "" }, [f({ nome: "", serie: "" })]), null);
+});
+
+test("apreciação: máquina já está na apreciação", () => {
+  const m = { id: "m1", nome: "Prensa", numero_serie: "" };
+  assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: "m1", maquina_descricao: "Outro nome", serie: null }]), true);
+  assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: null, maquina_descricao: "prensa", serie: null }]), true);
+  assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: "m9", maquina_descricao: "Prensa", serie: null }]), false);
 });

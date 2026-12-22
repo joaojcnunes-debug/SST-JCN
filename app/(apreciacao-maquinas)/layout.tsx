@@ -28,7 +28,7 @@ export default function ApreciacaoMaquinasLayout({ children }: { children: React
         label: "Apreciação de Máquinas",
         items: [
           { href: "/apreciacao-maquinas",                  label: "Visão geral",       icon: Cog },
-          { href: "/apreciacao-maquinas/relacao-maquinas", label: "Relação de Máquinas", icon: List },
+          { href: "/relacao-maquinas",                     label: "Relação de Máquinas", icon: List },
           { href: "/apreciacao-maquinas/texto-padrao",     label: "Texto Padrão",      icon: FileText },
           { href: "/apreciacao-maquinas/ajuda",            label: "Ajuda",             icon: HelpCircle },
         ],

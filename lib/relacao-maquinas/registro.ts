@@ -267,3 +267,52 @@ export function apontaTempoNaRelacao(
   if (nome && semAcento(rel.responsavel_tecnico) === nome) return true;
   return !!u.email && !!rel.criado_por && rel.criado_por.trim().toLowerCase() === u.email.trim().toLowerCase();
 }
+
+// ── 0.3.424 (banco v431): ligação com a Apreciação de Máquinas ─────────────────────────────────────────────────────────
+
+/** Uma ficha de apreciação resumida, com a situação da apreciação a que pertence. */
+export interface FichaApreciacaoResumo {
+  id_apreciacao: string;
+  id_maquina_relacao: string | null;
+  nome: string | null;
+  serie: string | null;
+  status: "RASCUNHO" | "FINALIZADO";
+  data: string | null;
+}
+
+export interface SituacaoApreciacao {
+  id_apreciacao: string;
+  status: "RASCUNHO" | "FINALIZADO";
+  data: string | null;
+}
+
+const chaveNomeSerie = (nome: string | null | undefined, serie: string | null | undefined) =>
+  `${semAcento(nome)}|${semAcento(serie)}`;
+
+/** A ficha é desta máquina? Pela ligação (trazida da relação) ou, sem ligação, pelo mesmo nome + nº de série. */
+function fichaDaMaquina(m: Pick<Maquina, "id" | "nome" | "numero_serie">, f: FichaApreciacaoResumo): boolean {
+  if (f.id_maquina_relacao) return f.id_maquina_relacao === m.id;
+  return !!semAcento(m.nome) && chaveNomeSerie(f.nome, f.serie) === chaveNomeSerie(m.nome, m.numero_serie);
+}
+
+/**
+ * Situação da apreciação de uma máquina da relação: vale a finalizada mais recente; sem finalizada, o rascunho mais
+ * recente; sem nenhuma, null ("sem apreciação").
+ */
+export function situacaoApreciacao(m: Pick<Maquina, "id" | "nome" | "numero_serie">, fichas: FichaApreciacaoResumo[]): SituacaoApreciacao | null {
+  const minhas = fichas.filter((f) => fichaDaMaquina(m, f));
+  if (!minhas.length) return null;
+  const ordem = (f: FichaApreciacaoResumo) => `${f.status === "FINALIZADO" ? 1 : 0}|${f.data ?? ""}`;
+  const melhor = minhas.reduce((a, b) => (ordem(b) > ordem(a) ? b : a));
+  return { id_apreciacao: melhor.id_apreciacao, status: melhor.status, data: melhor.data };
+}
+
+/** A máquina da relação já está nesta apreciação (trazida antes ou ficha com o mesmo nome + série)? */
+export function maquinaJaNaApreciacao(
+  m: Pick<Maquina, "id" | "nome" | "numero_serie">,
+  fichas: { id_maquina_relacao: string | null; maquina_descricao: string | null; serie: string | null }[],
+): boolean {
+  return fichas.some((f) =>
+    fichaDaMaquina(m, { id_apreciacao: "", id_maquina_relacao: f.id_maquina_relacao, nome: f.maquina_descricao, serie: f.serie, status: "RASCUNHO", data: null }),
+  );
+}

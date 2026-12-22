@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relacao-maquinas-apreciacao-ligadas",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Relação de Máquinas e Apreciação de Máquinas agora conversam",
+    texto:
+      "Na Apreciação de Máquinas, o botão Trazer da Relação de Máquinas cria as fichas já preenchidas (nome, setor, fabricante, " +
+      "tipo, modelo, série, ano, capacidade e foto) com as máquinas da Relação de Máquinas e Equipamentos da empresa; a máquina " +
+      "que já está na apreciação não entra de novo. Na Relação, cada máquina mostra a situação da apreciação: apreciada (com a data), " +
+      "apreciação em rascunho ou sem apreciação, com link para abrir. O item Relação de Máquinas do menu da Apreciação agora abre o card " +
+      "Relação de Máquinas e Equipamentos.",
+    onde: "Início › Segurança do Trabalho › Apreciação de Máquinas › abrir uma apreciação › Máquinas; e Relação de Máquinas e Equipamentos",
+    versoes: ["0.3.424"],
+  },
+  {
     id: "relacao-maquinas-tempo-reabrir",
     data: "2026-12-22",
     tipo: "melhoria",

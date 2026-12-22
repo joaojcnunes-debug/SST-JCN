@@ -125,7 +125,7 @@ const PASSOS = [
     descricao:
       "Cadastre os dados de identificação: fabricante, modelo, ano, número de série, localização e responsável pela operação.",
     dicas: [
-      "Consulte a Relação de Máquinas do módulo Inventário para importar dados já cadastrados.",
+      "Use \"Trazer da Relação de Máquinas\" para criar as fichas com as máquinas da Relação de Máquinas e Equipamentos da empresa (ou \"Importar da inspeção\"). Lá, cada máquina passa a mostrar a situação da apreciação.",
       "Registre o estado de conservação geral na observação inicial.",
     ],
   },

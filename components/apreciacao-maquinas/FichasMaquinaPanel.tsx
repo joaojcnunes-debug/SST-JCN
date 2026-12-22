@@ -14,6 +14,7 @@ import {
   Download,
   X,
   Check,
+  Tags,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -28,6 +29,7 @@ import {
 import { useApreciacaoMaquinasStore } from "@/lib/apreciacao-maquinas/store";
 import { agruparFichasPorSetor, type FichaMaquina } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
+import TrazerDaRelacao from "@/components/apreciacao-maquinas/TrazerDaRelacao";
 
 const inputClass =
   "w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:bg-gray-50 disabled:text-gray-500";
@@ -142,6 +144,8 @@ export default function FichasMaquinaPanel({
   const [novaDescricao, setNovaDescricao] = useState("");
   const [adicionando, setAdicionando] = useState(false);
   const [confirmandoExcluir, setConfirmandoExcluir] = useState<string | null>(null);
+  // 0.3.424 (banco v431): trazer as máquinas da Relação de Máquinas e Equipamentos da empresa.
+  const [trazerRelacao, setTrazerRelacao] = useState(false);
 
   const { grupos, flat, seqDe } = agruparFichasPorSetor(fichas);
 
@@ -226,6 +230,17 @@ export default function FichasMaquinaPanel({
           Cada máquina tem checklist, riscos e fotos próprios.
         </p>
         {!disabled && (
+          <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTrazerRelacao(true)}
+            disabled={!idEmpresa}
+            title={idEmpresa ? "Trazer as máquinas da Relação de Máquinas e Equipamentos da empresa" : "O laudo precisa de uma empresa"}
+            className="inline-flex items-center gap-1 rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 hover:bg-orange-100 disabled:opacity-50"
+          >
+            <Tags className="size-3" />
+            Trazer da Relação de Máquinas
+          </button>
           <button
             type="button"
             onClick={handleImportar}
@@ -235,8 +250,12 @@ export default function FichasMaquinaPanel({
             {importar.isPending ? <Loader2 className="size-3 animate-spin" /> : <Download className="size-3" />}
             Importar da inspeção
           </button>
+          </div>
         )}
       </div>
+      {idEmpresa && (
+        <TrazerDaRelacao open={trazerRelacao} onClose={() => setTrazerRelacao(false)} idApreciacao={idApreciacao} idEmpresa={idEmpresa} fichas={fichas} />
+      )}
 
       {grupos.map((grupo) => (
         <div key={grupo.setor} className="space-y-1">
