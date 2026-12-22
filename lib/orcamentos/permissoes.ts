@@ -18,7 +18,7 @@ export const ROTULO_PERMISSAO: Record<ChavePermissao, { nome: string; libera: st
   painel: { nome: "Painel do comercial", libera: "Conversão, desconto, margem e uso da IA por vendedora." },
   assistente_ia: { nome: "Configurar o Assistente IA", libera: "Assuntos e regras do assistente; uso sem o limite diário." },
   aprovar_desconto: { nome: "Aprovar desconto", libera: "Aprova ou recusa desconto abaixo do piso e recebe o aviso do pedido." },
-  permissoes: { nome: "Gerenciar permissões", libera: "Só o dono do Comercial: libera quem vê, edita e exclui. Não muda pela tela." },
+  permissoes: { nome: "Gerenciar permissões", libera: "Libera quem vê, edita e exclui. Só o dono passa ou tira; quem recebe não mexe no dono nem em outro gestor." },
 };
 
 /** Quem mexe em custo enxerga o custo (a mesma regra do banco, comercial_pode). */
@@ -28,10 +28,19 @@ export function comImplicacoes(p: PermissoesComercial): PermissoesComercial {
 
 /**
  * 0.3.425 (v432): marcar uma caixa na tela de Permissões. Sem "Acessar" nada vale: desmarcar Acessar tira tudo; marcar
- * qualquer outra liga o Acessar. "Gerenciar permissões" não muda pela tela (é do dono).
+ * qualquer outra liga o Acessar. 0.3.429 (v435): "Gerenciar permissões" só muda quando quem marca é o dono (souDono);
+ * para os outros fica como está.
  */
-export function marcarPermissao(p: PermissoesComercial, c: ChavePermissao, v: boolean): PermissoesComercial {
-  if (c === "permissoes") return p;
-  if (c === "acessar" && !v) return { ...(Object.fromEntries(CHAVES_PERMISSAO.map((k) => [k, false])) as PermissoesComercial), permissoes: p.permissoes };
+export function marcarPermissao(p: PermissoesComercial, c: ChavePermissao, v: boolean, souDono = false): PermissoesComercial {
+  if (c === "permissoes") return souDono ? { ...p, permissoes: v, acessar: p.acessar || v } : p;
+  if (c === "acessar" && !v) return { ...(Object.fromEntries(CHAVES_PERMISSAO.map((k) => [k, false])) as PermissoesComercial), permissoes: souDono ? false : p.permissoes };
   return comImplicacoes({ ...p, [c]: v, acessar: c === "acessar" ? v : p.acessar || v });
+}
+
+/**
+ * 0.3.429 (v435): quem está na tela pode mexer nesta linha? A do dono nunca muda; a de quem também gerencia (inclusive a
+ * própria) só o dono muda. É a mesma regra do banco (comercial_salvar_permissoes).
+ */
+export function podeMexerNaLinha(linha: { dono: boolean; permissoes: boolean }, souDono: boolean): boolean {
+  return !linha.dono && (souDono || !linha.permissoes);
 }

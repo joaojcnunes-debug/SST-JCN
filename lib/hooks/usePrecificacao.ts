@@ -109,10 +109,11 @@ const CHAVE_MINHAS = ["comercial-minhas-permissoes"];
 export function usePermissoesComercial() {
   return useQuery({
     queryKey: CHAVE_MINHAS,
-    queryFn: async (): Promise<PermissoesComercial> => {
+    // 0.3.429 (v435): "dono" = o dono do Comercial (só ele passa ou tira "Gerenciar permissões").
+    queryFn: async (): Promise<PermissoesComercial & { dono: boolean }> => {
       const { data, error } = await (sb() as any).rpc("comercial_minhas_permissoes"); // eslint-disable-line @typescript-eslint/no-explicit-any
       if (error) throw error;
-      return { ...SEM_PERMISSAO, ...((data ?? {}) as Partial<PermissoesComercial>) };
+      return { ...SEM_PERMISSAO, dono: false, ...((data ?? {}) as Partial<PermissoesComercial & { dono: boolean }>) };
     },
     staleTime: 5 * 60_000,
   });
@@ -124,7 +125,13 @@ export function usePode(chave: ChavePermissao) {
   return { data: q.data ? q.data[chave] : undefined, isLoading: q.isLoading };
 }
 
-export type LinhaPermissao = PermissoesComercial & { email: string; nome: string | null; perfil: string | null; atualizado_por: string | null; atualizado_em: string | null };
+/** 0.3.429 (v435): quem está na tela é o dono do Comercial? */
+export function useSouDonoComercial() {
+  const q = usePermissoesComercial();
+  return { data: q.data ? q.data.dono : undefined, isLoading: q.isLoading };
+}
+
+export type LinhaPermissao = PermissoesComercial & { email: string; nome: string | null; perfil: string | null; dono: boolean; atualizado_por: string | null; atualizado_em: string | null };
 const CHAVE_LISTA = ["comercial-permissoes-lista"];
 export function usePermissoesLista(habilitado: boolean) {
   return useQuery({

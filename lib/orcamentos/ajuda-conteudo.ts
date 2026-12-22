@@ -53,7 +53,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         ["**Painel do comercial**", "Abre o Painel do comercial."],
         ["**Configurar o Assistente IA**", "Abre o cadastro do Assistente IA e usa a IA sem o limite diário."],
         ["**Aprovar desconto**", "Recebe o aviso e aprova ou recusa os pedidos de desconto."],
-        ["**Gerenciar permissões**", "Só o dono do Comercial. Abre a tela Permissões e marca o que cada pessoa pode."],
+        ["**Gerenciar permissões**", "Abre a tela Permissões e marca o que cada pessoa pode. Só o dono do Comercial passa ou tira esta permissão; quem recebe não mexe no dono nem em outro gestor."],
       ] },
       { tipo: "dica", texto: "Os tópicos com cadeado nesta Ajuda são telas que dependem de uma permissão. Vale ler para entender de onde vem o preço." },
     ],
@@ -461,14 +461,15 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     titulo: "Permissões do comercial",
     resumo: "Quem pode o quê no Orçamentos, pessoa por pessoa.",
     blocos: [
-      { tipo: "p", texto: "A tela lista todos os usuários do sistema e as permissões (veja o tópico \"Quem vê o quê\"). Marque as caixas da pessoa e clique **Salvar** na linha dela. Só o **dono do Comercial** abre esta tela: o Comercial é confidencial, e nem o Admin do sistema entra sem ser liberado aqui." },
+      { tipo: "p", texto: "A tela lista todos os usuários do sistema e as permissões (veja o tópico \"Quem vê o quê\"). Marque as caixas da pessoa e clique **Salvar** na linha dela. Abre esta tela o **dono do Comercial** e quem ele liberou com **Gerenciar permissões**: o Comercial é confidencial, e nem o Admin do sistema entra sem ser liberado aqui." },
       { tipo: "passos", itens: [
         "Use a busca para achar a pessoa pelo nome ou e-mail.",
         "Marque **Acessar o Comercial** para a pessoa entrar. Marcar qualquer outra caixa já marca Acessar; desmarcar Acessar tira tudo.",
         "Marque o que ela pode. \"Mudar preços do catálogo\", \"Base de custos\" e \"Cadastros de custo\" já marcam \"Ver custo e margem\" (a caixa fica travada).",
         "Clique **Salvar** na linha. A mudança vale na hora (a pessoa só precisa recarregar a página).",
       ] },
-      { tipo: "dica", texto: "Sem permissão de mudar, a tela de cadastro abre **só para ler**, com o aviso azul no alto. A linha do dono do Comercial fica travada: as permissões dele não mudam pela tela." },
+      { tipo: "p", texto: "**Passar a gestão para alguém de confiança (só o dono):** marque **Gerenciar permissões** na linha da pessoa e clique **Salvar**. Ela passa a abrir esta tela e a liberar as outras pessoas, mas não mexe na linha do dono, na de outro gestor nem na própria, e não passa a gestão adiante. Para tirar, o dono desmarca a caixa e salva." },
+      { tipo: "dica", texto: "Sem permissão de mudar, a tela de cadastro abre **só para ler**, com o aviso azul no alto. A linha do dono do Comercial fica travada: as permissões dele não mudam pela tela. Para quem não é o dono, a linha de quem também gerencia fica travada." },
     ],
   },
 ];
