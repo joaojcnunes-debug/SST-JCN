@@ -215,6 +215,14 @@ export interface MaquinaInspecao {
   numero_serie: string | null;
   tag: string | null;
   ano_fabricacao: number | null;
+  /** 0.3.430 (v436): os mesmos dados da Relação, guardados na máquina da inspeção. */
+  cnpj_fabricante?: string | null;
+  endereco_fabricante?: string | null;
+  capacidade?: string | null;
+  registro_crea?: string | null;
+  peso?: string | null;
+  ano_nao_identificado?: boolean;
+  origem_dados?: Partial<Record<CampoMaquina, OrigemDado>> | null;
   setores: string[];
   /** 1ª foto (caminho no bucket `fotos`). */
   foto: string | null;
@@ -223,7 +231,7 @@ export interface MaquinaInspecao {
 /**
  * Converte as máquinas escolhidas da inspeção em máquinas da relação (cópia: mudar depois na inspeção não muda aqui).
  * TAG da inspeção é mantida quando é livre na relação; vazia ou repetida, ganha a próxima MQ-nn.
- * CNPJ, endereço do fabricante, capacidade, CREA e peso não existem na inspeção: ficam em branco para completar.
+ * 0.3.430 (v436): CNPJ e endereço do fabricante, capacidade, CREA, peso, o N/I do ano e as marcas * / ** também vêm.
  */
 export function maquinasDaInspecao(escolhidas: MaquinaInspecao[], existentes: Pick<Maquina, "tag">[], novoId: () => string): Maquina[] {
   const usadas: Pick<Maquina, "tag">[] = [...existentes];
@@ -241,7 +249,13 @@ export function maquinasDaInspecao(escolhidas: MaquinaInspecao[], existentes: Pi
       tipo: (mi.tipo ?? "").trim(),
       modelo: (mi.modelo ?? "").trim(),
       numero_serie: (mi.numero_serie ?? "").trim(),
-      ano_fabricacao: mi.ano_fabricacao ? String(mi.ano_fabricacao) : "",
+      ano_fabricacao: mi.ano_nao_identificado ? NAO_IDENTIFICADO : mi.ano_fabricacao ? String(mi.ano_fabricacao) : "",
+      cnpj_fabricante: (mi.cnpj_fabricante ?? "").trim(),
+      endereco_fabricante: (mi.endereco_fabricante ?? "").trim(),
+      capacidade: (mi.capacidade ?? "").trim(),
+      registro_crea: (mi.registro_crea ?? "").trim(),
+      peso: (mi.peso ?? "").trim(),
+      origem: origemValida(mi.origem_dados),
       id_origem_inspecao: mi.id,
     };
     usadas.push(m);
@@ -338,4 +352,41 @@ export function valoresTextoRelacao(
     numero_revisao: String(r.revisao),
     tipo_relatorio: "Relação de Máquinas e Equipamentos (NR-12, item 12.12.7)",
   };
+}
+
+/** 0.3.430 (v436): só as chaves e valores conhecidos da origem do dado (o jsonb do banco pode vir com lixo). */
+export function origemValida(o: unknown): Partial<Record<CampoMaquina, OrigemDado>> {
+  const out: Partial<Record<CampoMaquina, OrigemDado>> = {};
+  if (!o || typeof o !== "object") return out;
+  for (const { chave } of CAMPOS_MAQUINA) {
+    const v = (o as Record<string, unknown>)[chave];
+    if (chave !== "setor" && (v === "manual" || v === "outra_maquina")) out[chave] = v;
+  }
+  return out;
+}
+
+/**
+ * 0.3.430 (v436): campos da máquina da INSPEÇÃO que têm marca de origem, com a chave usada na Relação
+ * (na inspeção o fabricante fica na coluna `marca`).
+ */
+export const ORIGEM_CAMPO_INSPECAO = {
+  marca: "fabricante",
+  cnpj_fabricante: "cnpj_fabricante",
+  endereco_fabricante: "endereco_fabricante",
+  registro_crea: "registro_crea",
+  tipo: "tipo",
+  modelo: "modelo",
+  numero_serie: "numero_serie",
+  ano_fabricacao: "ano_fabricacao",
+  capacidade: "capacidade",
+  peso: "peso",
+} as const satisfies Record<string, CampoMaquina>;
+export type CampoOrigemInspecao = keyof typeof ORIGEM_CAMPO_INSPECAO;
+
+/** Os dados do fabricante que "Copiar fabricante de outra máquina" leva na inspeção. */
+export const CAMPOS_FABRICANTE_INSPECAO = ["marca", "cnpj_fabricante", "endereco_fabricante", "registro_crea"] as const;
+
+/** Próxima marca ao clicar no botão de origem: nenhuma → * → ** → nenhuma. */
+export function proximaOrigem(atual: OrigemDado | null | undefined): OrigemDado | null {
+  return atual == null ? "manual" : atual === "manual" ? "outra_maquina" : null;
 }

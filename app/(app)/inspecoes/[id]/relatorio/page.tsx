@@ -85,6 +85,7 @@ import {
   rotuloSituacao,
 } from "@/lib/inspecoes/extintores";
 import { useTipoIcone } from "@/lib/hooks/useV3";
+import { identificacao } from "@/lib/inspecoes/maquina-identificacao";
 import type {
   EpiEpc,
   Extintor,
@@ -1772,8 +1773,9 @@ function MaquinasGrid({ maquinas }: { maquinas: InspecaoMaquina[] }) {
     <div className="space-y-2">
       {maquinas.map((m) => {
         const grau = m.grau_risco ? GRAU_MAQ[m.grau_risco] : null;
-        const temIdent =
-          m.marca || m.modelo || m.numero_serie || m.tag || m.potencia || m.tensao || m.ano_fabricacao;
+        // 0.3.430 (v436): os mesmos dados da Relação de Máquinas, com as marcas * / **.
+        const ident = identificacao(m);
+        const temIdent = ident.length > 0;
         return (
           <div
             key={m.id_maquina_inspecao}
@@ -1799,13 +1801,11 @@ function MaquinasGrid({ maquinas }: { maquinas: InspecaoMaquina[] }) {
 
             {temIdent && (
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-gray-500">
-                {m.marca && <span>Marca: {m.marca}</span>}
-                {m.modelo && <span>Modelo: {m.modelo}</span>}
-                {m.numero_serie && <span>N/S: {m.numero_serie}</span>}
-                {m.tag && <span>TAG: {m.tag}</span>}
-                {m.ano_fabricacao && <span>Ano: {m.ano_fabricacao}</span>}
-                {m.potencia && <span>Potência: {m.potencia}</span>}
-                {m.tensao && <span>Tensão: {m.tensao}</span>}
+                {ident.map((i) => (
+                  <span key={i.rotulo}>
+                    {i.rotulo}: {i.valor}
+                  </span>
+                ))}
               </div>
             )}
 

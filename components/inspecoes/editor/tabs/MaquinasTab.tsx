@@ -34,6 +34,19 @@ import { redimensionarParaBase64 } from "@/lib/imagem/redimensionar";
 import { cn } from "@/lib/utils";
 import SetorMultiSelect from "../SetorMultiSelect";
 import type { InspecaoMaquina, Setor } from "@/lib/supabase/types";
+import {
+  CAMPOS_FABRICANTE_INSPECAO,
+  MARCA_ORIGEM,
+  NAO_IDENTIFICADO,
+  ORIGEM_CAMPO_INSPECAO,
+  origemValida,
+  proximaOrigem,
+  type CampoMaquina,
+  type CampoOrigemInspecao,
+  formatarCnpj,
+  type OrigemDado,
+} from "@/lib/relacao-maquinas/registro";
+import { identificacao } from "@/lib/inspecoes/maquina-identificacao";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -86,6 +99,14 @@ interface FormState {
   ano_fabricacao: string;
   potencia: string;
   tensao: string;
+  // 0.3.430 (v436): os mesmos dados da Relação de Máquinas
+  cnpj_fabricante: string;
+  endereco_fabricante: string;
+  capacidade: string;
+  registro_crea: string;
+  peso: string;
+  ano_nao_identificado: boolean;
+  origem_dados: Partial<Record<CampoMaquina, OrigemDado>>;
   ids_setores: string[];
   protecao_fixa: boolean | null;
   protecao_movel: boolean | null;
@@ -110,6 +131,13 @@ const EMPTY: FormState = {
   ano_fabricacao: "",
   potencia: "",
   tensao: "",
+  cnpj_fabricante: "",
+  endereco_fabricante: "",
+  capacidade: "",
+  registro_crea: "",
+  peso: "",
+  ano_nao_identificado: false,
+  origem_dados: {},
   ids_setores: [],
   protecao_fixa: null,
   protecao_movel: null,
@@ -236,6 +264,90 @@ export default function MaquinasTab({
     setForm((p) => ({ ...p, [key]: value }));
   }
 
+  // 0.3.430 (v436): marca de origem (nenhuma → * → **) e "Não identificado", como na Relação de Máquinas.
+  function girarOrigem(k: CampoOrigemInspecao) {
+    const chave = ORIGEM_CAMPO_INSPECAO[k];
+    setForm((p) => {
+      const origem = { ...p.origem_dados };
+      const prox = proximaOrigem(origem[chave]);
+      if (prox) origem[chave] = prox;
+      else delete origem[chave];
+      return { ...p, origem_dados: origem };
+    });
+  }
+
+  function alternarNI(k: CampoOrigemInspecao) {
+    if (k === "ano_fabricacao") {
+      setForm((p) => ({ ...p, ano_nao_identificado: !p.ano_nao_identificado, ano_fabricacao: "" }));
+      return;
+    }
+    setForm((p) => ({ ...p, [k]: p[k] === NAO_IDENTIFICADO ? "" : NAO_IDENTIFICADO }));
+  }
+
+  /** Copia os dados do fabricante de outra máquina desta inspeção e marca com ** (dado de outra máquina). */
+  function copiarFabricanteDe(o: InspecaoMaquina) {
+    setForm((p) => {
+      const origem = { ...p.origem_dados };
+      const next = { ...p };
+      for (const k of CAMPOS_FABRICANTE_INSPECAO) {
+        const v = ((o[k] as string | null) ?? "").trim();
+        next[k] = v;
+        if (v && v !== NAO_IDENTIFICADO) origem[ORIGEM_CAMPO_INSPECAO[k]] = "outra_maquina";
+        else delete origem[ORIGEM_CAMPO_INSPECAO[k]];
+      }
+      return { ...next, origem_dados: origem };
+    });
+    toast.success(`Fabricante copiado de ${o.nome}, marcado com ** (dado de outra máquina)`);
+  }
+
+  /** Campo de texto com os botões N/I e de origem do dado. Chamado como função (não como componente) para o campo não perder o foco a cada letra. */
+  function campoIdent({ k, label, placeholder, className }: { k: CampoOrigemInspecao; label: string; placeholder?: string; className?: string }) {
+    const ehAno = k === "ano_fabricacao";
+    const ni = ehAno ? form.ano_nao_identificado : form[k] === NAO_IDENTIFICADO;
+    const origem = form.origem_dados[ORIGEM_CAMPO_INSPECAO[k]] ?? null;
+    return (
+      <div className={className}>
+        <label className="mb-1 block text-xs font-medium text-gray-700">
+          <Dica texto={DICAS_MAQUINA[k]}>{label}</Dica>
+        </label>
+        <div className="flex gap-1">
+          <input
+            value={ehAno && ni ? NAO_IDENTIFICADO : (form[k] as string)}
+            disabled={ehAno && ni}
+            inputMode={ehAno ? "numeric" : undefined}
+            onChange={(e) => f(k, ehAno ? e.target.value.replace(/\D/g, "").slice(0, 4) : e.target.value)}
+            onBlur={k === "cnpj_fabricante" ? (e) => f("cnpj_fabricante", formatarCnpj(e.target.value)) : undefined}
+            placeholder={placeholder}
+            aria-label={label}
+            className={cn(
+              "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-marca-primary focus:outline-none disabled:bg-gray-50",
+              ni && "italic text-gray-500",
+            )}
+          />
+          <button
+            type="button"
+            onClick={() => alternarNI(k)}
+            className={cn("shrink-0 rounded-md border px-1.5 text-[10px] font-semibold", ni ? "border-gray-500 bg-gray-600 text-white" : "border-gray-300 bg-white text-gray-500 hover:bg-gray-50")}
+            title="Não identificado"
+            aria-label={`${label}: não identificado`}
+            aria-pressed={ni}
+          >
+            N/I
+          </button>
+          <button
+            type="button"
+            onClick={() => girarOrigem(k)}
+            className={cn("w-8 shrink-0 rounded-md border text-xs font-bold", origem ? "border-amber-400 bg-amber-50 text-amber-800" : "border-gray-300 bg-white text-gray-300 hover:bg-gray-50")}
+            title={`${origem === "manual" ? "* Informação obtida no manual do fabricante" : origem === "outra_maquina" ? "** Dado obtido nas etiquetas de outra máquina do mesmo fabricante" : "Dado lido na própria máquina"} (clique para trocar)`}
+            aria-label={`${label}: origem do dado`}
+          >
+            {origem ? MARCA_ORIGEM[origem] : "·"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function openNew() {
     setEditando(null);
     setForm(EMPTY);
@@ -256,6 +368,13 @@ export default function MaquinasTab({
       ano_fabricacao: m.ano_fabricacao?.toString() ?? "",
       potencia: m.potencia ?? "",
       tensao: m.tensao ?? "",
+      cnpj_fabricante: m.cnpj_fabricante ?? "",
+      endereco_fabricante: m.endereco_fabricante ?? "",
+      capacidade: m.capacidade ?? "",
+      registro_crea: m.registro_crea ?? "",
+      peso: m.peso ?? "",
+      ano_nao_identificado: !!m.ano_nao_identificado,
+      origem_dados: origemValida(m.origem_dados),
       ids_setores: m.ids_setores ?? [],
       protecao_fixa: m.protecao_fixa,
       protecao_movel: m.protecao_movel,
@@ -357,9 +476,16 @@ export default function MaquinasTab({
         modelo: form.modelo || null,
         numero_serie: form.numero_serie || null,
         tag: form.tag || null,
-        ano_fabricacao: form.ano_fabricacao ? parseInt(form.ano_fabricacao) : null,
+        ano_fabricacao: form.ano_nao_identificado ? null : form.ano_fabricacao ? parseInt(form.ano_fabricacao) : null,
         potencia: form.potencia || null,
         tensao: form.tensao || null,
+        cnpj_fabricante: form.cnpj_fabricante.trim() || null,
+        endereco_fabricante: form.endereco_fabricante.trim() || null,
+        capacidade: form.capacidade.trim() || null,
+        registro_crea: form.registro_crea.trim() || null,
+        peso: form.peso.trim() || null,
+        ano_nao_identificado: form.ano_nao_identificado,
+        origem_dados: form.origem_dados,
         protecao_fixa: form.protecao_fixa,
         protecao_movel: form.protecao_movel,
         intertravamento: form.intertravamento,
@@ -789,12 +915,12 @@ export default function MaquinasTab({
               )}
             </div>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-gray-500">
-              {m.marca && <span>Marca: {m.marca}</span>}
-              {m.modelo && <span>Modelo: {m.modelo}</span>}
-              {m.numero_serie && <span>N/S: {m.numero_serie}</span>}
-              {m.tag && <span>TAG: {m.tag}</span>}
-              {m.potencia && <span>Potência: {m.potencia}</span>}
-              {m.tensao && <span>Tensão: {m.tensao}</span>}
+              {/* 0.3.430 (v436): os mesmos dados da Relação de Máquinas, com as marcas * / ** */}
+              {identificacao(m).map((i) => (
+                <span key={i.rotulo}>
+                  {i.rotulo}: {i.valor}
+                </span>
+              ))}
             </div>
             {/* safety icons row */}
             <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
@@ -1018,27 +1144,63 @@ export default function MaquinasTab({
                     className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-marca-primary focus:outline-none"
                   />
                 </div>
-                {(
-                  [
-                    { k: "tipo", label: "Tipo" },
-                    { k: "marca", label: "Fabricante / Marca" },
-                    { k: "modelo", label: "Modelo" },
-                    { k: "numero_serie", label: "Nº de Série" },
-                    { k: "tag", label: "TAG / Patrimônio" },
-                    { k: "ano_fabricacao", label: "Ano de Fabricação" },
-                  ] as const
-                ).map(({ k, label }) => (
-                  <div key={k}>
-                    <label className="mb-1 block text-xs font-medium text-gray-700">
-                      <Dica texto={DICAS_MAQUINA[k]}>{label}</Dica>
+                {campoIdent({ k: "tipo", label: "Tipo", placeholder: "Ex: Serra fita para ossos" })}
+                {campoIdent({ k: "modelo", label: "Modelo" })}
+                {campoIdent({ k: "numero_serie", label: "Nº de Série" })}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    <Dica texto={DICAS_MAQUINA.tag}>TAG / Patrimônio</Dica>
+                  </label>
+                  <input
+                    value={form.tag}
+                    onChange={(e) => f("tag", e.target.value)}
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-marca-primary focus:outline-none"
+                  />
+                </div>
+                {campoIdent({ k: "ano_fabricacao", label: "Ano de Fabricação", placeholder: "Ex: 2017" })}
+              </div>
+              <p className="mt-1.5 text-[11px] text-gray-400">
+                <b>N/I</b> = não identificado. O botão ao lado marca a origem do dado: <b>*</b> manual do fabricante;{" "}
+                <b>**</b> etiqueta de outra máquina do mesmo fabricante. Sai igual na Relação de Máquinas.
+              </p>
+            </div>
+
+            {/* fabricante (0.3.430, v436: os dados da Relação de Máquinas) */}
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Fabricante</p>
+                {(() => {
+                  const outras = maquinas.filter(
+                    (o) => o.id_maquina_inspecao !== editando?.id_maquina_inspecao && (o.marca ?? "").trim() && o.marca !== NAO_IDENTIFICADO,
+                  );
+                  if (outras.length === 0) return null;
+                  return (
+                    <label className="flex items-center gap-1.5 text-xs text-gray-500">
+                      Copiar de outra máquina:
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const o = outras.find((x) => x.id_maquina_inspecao === e.target.value);
+                          if (o) copiarFabricanteDe(o);
+                        }}
+                        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="">escolha…</option>
+                        {outras.map((o) => (
+                          <option key={o.id_maquina_inspecao} value={o.id_maquina_inspecao}>
+                            {o.nome} · {o.marca}
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                    <input
-                      value={form[k] as string}
-                      onChange={(e) => f(k, e.target.value)}
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-marca-primary focus:outline-none"
-                    />
-                  </div>
-                ))}
+                  );
+                })()}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {campoIdent({ k: "marca", label: "Razão social do fabricante / Marca", placeholder: "Ex: CAF Máquinas Indústria Ltda", className: "sm:col-span-2" })}
+                {campoIdent({ k: "cnpj_fabricante", label: "CNPJ do fabricante", placeholder: "00.000.000/0000-00" })}
+                {campoIdent({ k: "registro_crea", label: "Registro no CREA", placeholder: "Ex: CREA-SP 1930840" })}
+                {campoIdent({ k: "endereco_fabricante", label: "Endereço do fabricante", placeholder: "Rua, nº, bairro, cidade/UF, CEP", className: "sm:col-span-2" })}
               </div>
             </div>
 
@@ -1047,7 +1209,9 @@ export default function MaquinasTab({
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 Capacidade
               </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {campoIdent({ k: "capacidade", label: "Capacidade", placeholder: "Ex: Aprox. 700 kg/h" })}
+                {campoIdent({ k: "peso", label: "Peso", placeholder: "Ex: 60 kg" })}
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-700"><Dica texto={DICAS_MAQUINA.potencia}>Potência</Dica></label>
                   <input
@@ -1364,7 +1528,7 @@ function buildRelatorioHTML(
     ${m.necessita_adequacao_nr12 ? `<span style="border-radius:12px;padding:2px 8px;font-size:10px;font-weight:600;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">Adequação NR-12</span>` : ""}
   </div>
   <div style="font-size:11px;color:#6b7280;margin-bottom:6px;">
-    ${m.marca ? `Marca: ${m.marca} &nbsp;` : ""}${m.modelo ? `Modelo: ${m.modelo} &nbsp;` : ""}${m.numero_serie ? `N/S: ${m.numero_serie} &nbsp;` : ""}${m.tag ? `TAG: ${m.tag} &nbsp;` : ""}${m.potencia ? `Potência: ${m.potencia} &nbsp;` : ""}${m.tensao ? `Tensão: ${m.tensao}` : ""}
+    ${identificacao(m).map((i) => `${i.rotulo}: ${i.valor}`).join(" &nbsp; ")}
   </div>
   <div style="margin-bottom:4px;">${safety}</div>
   ${m.observacoes ? `<div style="font-size:11px;color:#374151;margin-top:4px;">${m.observacoes}</div>` : ""}

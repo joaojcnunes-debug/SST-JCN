@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "inspecao-maquinas-dados-relacao",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Máquinas da inspeção com os dados da Relação de Máquinas",
+    texto:
+      "Na aba Máquinas da inspeção, cada máquina agora tem os mesmos dados da Relação de Máquinas (NR-12): CNPJ e endereço " +
+      "do fabricante, registro no CREA, capacidade e peso, o botão N/I (não identificado) e a origem do dado (* manual do " +
+      "fabricante; ** etiqueta de outra máquina). Dá para copiar o fabricante de outra máquina. Os dados aparecem na lista e " +
+      "no relatório, e o \"Trazer da inspeção\" da Relação passa a trazer tudo.",
+    onde: "Inspeções › aba Máquinas",
+    versoes: ["0.3.430"],
+  },
+  {
     id: "comercial-delegar-permissoes",
     data: "2026-12-22",
     tipo: "melhoria",
