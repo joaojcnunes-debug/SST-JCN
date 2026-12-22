@@ -51,6 +51,8 @@ export interface Maquina {
   peso: string;
   /** Origem marcada por campo (sem chave = dado lido na própria máquina). */
   origem: Partial<Record<CampoMaquina, OrigemDado>>;
+  /** 0.3.422: máquina trazida da aba Máquinas da inspeção (id_maquina_inspecao), para não trazer duas vezes. */
+  id_origem_inspecao?: string | null;
 }
 
 export interface RelacaoMaquinas {
@@ -113,7 +115,7 @@ export function novaMaquina(existentes: Pick<Maquina, "tag">[], id: string, seto
 
 /** Cópia de uma máquina com TAG nova e sem foto (máquinas iguais lado a lado). */
 export function duplicarMaquina(m: Maquina, existentes: Pick<Maquina, "tag">[], id: string): Maquina {
-  return { ...m, id, tag: proximaTag(existentes), foto: null, origem: { ...m.origem } };
+  return { ...m, id, tag: proximaTag(existentes), foto: null, origem: { ...m.origem }, id_origem_inspecao: null };
 }
 
 /** Copia os dados do fabricante de outra máquina e marca a origem "**" (quando o destino não tem a etiqueta). */
@@ -202,3 +204,48 @@ export function pendenciasParaFinalizar(d: { empresaId: string | null; unidade: 
 }
 
 export const rotuloRevisao = (n: number) => `Rev. ${String(n).padStart(2, "0")}`;
+
+/** 0.3.422: máquina como vem da aba Máquinas da inspeção (só o que a relação usa). */
+export interface MaquinaInspecao {
+  id: string;
+  nome: string;
+  tipo: string | null;
+  marca: string | null;
+  modelo: string | null;
+  numero_serie: string | null;
+  tag: string | null;
+  ano_fabricacao: number | null;
+  setores: string[];
+  /** 1ª foto (caminho no bucket `fotos`). */
+  foto: string | null;
+}
+
+/**
+ * Converte as máquinas escolhidas da inspeção em máquinas da relação (cópia: mudar depois na inspeção não muda aqui).
+ * TAG da inspeção é mantida quando é livre na relação; vazia ou repetida, ganha a próxima MQ-nn.
+ * CNPJ, endereço do fabricante, capacidade, CREA e peso não existem na inspeção: ficam em branco para completar.
+ */
+export function maquinasDaInspecao(escolhidas: MaquinaInspecao[], existentes: Pick<Maquina, "tag">[], novoId: () => string): Maquina[] {
+  const usadas: Pick<Maquina, "tag">[] = [...existentes];
+  const out: Maquina[] = [];
+  for (const mi of escolhidas) {
+    const tagInsp = (mi.tag ?? "").trim().toUpperCase();
+    const livre = tagInsp && !usadas.some((u) => u.tag.trim().toUpperCase() === tagInsp);
+    const m: Maquina = {
+      ...novaMaquina(usadas, novoId()),
+      tag: livre ? tagInsp : proximaTag(usadas),
+      nome: (mi.nome ?? "").trim(),
+      foto: mi.foto || null,
+      setor: mi.setores.join(", "),
+      fabricante: (mi.marca ?? "").trim(),
+      tipo: (mi.tipo ?? "").trim(),
+      modelo: (mi.modelo ?? "").trim(),
+      numero_serie: (mi.numero_serie ?? "").trim(),
+      ano_fabricacao: mi.ano_fabricacao ? String(mi.ano_fabricacao) : "",
+      id_origem_inspecao: mi.id,
+    };
+    usadas.push(m);
+    out.push(m);
+  }
+  return out;
+}

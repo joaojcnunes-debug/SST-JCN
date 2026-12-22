@@ -457,7 +457,7 @@ Início, Documentos, Pendências, Não Conformidades, Plano de Ação, EPI, Soli
 | `escala_supervisores` | Escala de Supervisores |
 | `dimensionamento` | Dimensionamento de Quadro |
 | `comercial` | Comercial – Oportunidades de venda (v267; ligado para os Admins) |
-| `relacao_maquinas` | Relação de Máquinas e Equipamentos do cliente (v428, 0.3.421): `/relacao-maquinas`, tabela `relacao_maquinas` (máquinas em jsonb, fotos no bucket `fotos` em `relacao-maquinas/`), revisões e PDF paisagem pela NR-12 12.12.7. Sem ligação com `equipamentos` nem com a Apreciação. Ligado para os Admins. |
+| `relacao_maquinas` | Relação de Máquinas e Equipamentos do cliente (v428, 0.3.421): `/relacao-maquinas`, tabela `relacao_maquinas` (máquinas em jsonb, fotos no bucket `fotos` em `relacao-maquinas/`), revisões e PDF paisagem pela NR-12 12.12.7. Sem ligação com `equipamentos` nem com a Apreciação. Ligado para os Admins. 0.3.422 (v429): "Trazer máquinas da inspeção" (cópia de `inspecao_maquinas` da empresa, guarda `id_origem_inspecao` para não duplicar), responsável escolhido em `useUsuariosParaAssociar` e botão Histórico (`auditoria_doc_regras`). |
 
 A **Gestão (kanban)** não é um módulo de `modulos_permitidos`: o acesso vem do cadastro de membros (`gestao_membros`).
 

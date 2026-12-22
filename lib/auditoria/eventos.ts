@@ -83,6 +83,7 @@ const ROTULO_TABELA: Record<string, string> = {
   equipamentos_devolucoes: "devolução de equipamento",
   transferencias: "transferência",
   frota_veiculos: "veículo",
+  relacao_maquinas: "relação de máquinas",
   frota_checklists: "checklist de saída",
   frota_manutencoes: "manutenção de veículo",
   frota_sinistros: "sinistro",
@@ -141,7 +142,7 @@ export function ehConclusao(ev: Pick<AuditoriaEvento, "acao" | "campos_alterados
 export function nomeDoRegistro(ev: Pick<AuditoriaEvento, "titulo" | "registro_id" | "antes" | "depois">): string {
   if (ev.titulo) return ev.titulo;
   const linha = { ...(ev.antes ?? {}), ...(ev.depois ?? {}) };
-  for (const c of ["nome_empresa", "titulo", "nome", "descricao", "placa", "nr_titulo", "email"]) {
+  for (const c of ["nome_empresa", "titulo", "nome", "descricao", "placa", "nr_titulo", "email", "unidade"]) {
     const v = linha[c];
     if (typeof v === "string" && v.trim()) return v.length > 120 ? v.slice(0, 117) + "…" : v;
   }
@@ -225,6 +226,7 @@ export function rotaDoRegistro(ev: Pick<AuditoriaEvento, "tabela" | "registro_id
     case "investigacoes_acidente": return id ? `/investigacao-acidente/${id}` : null;
     case "equipamentos": return id ? `/equipamentos/${id}` : null;
     case "frota_veiculos": return id ? `/frota/${id}` : null;
+    case "relacao_maquinas": return id ? `/relacao-maquinas/${id}` : null;
     case "usuarios": return "/usuarios";
     default: {
       const insp = pai("id_inspecao");
