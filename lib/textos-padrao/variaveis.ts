@@ -185,6 +185,16 @@ export const VARIAVEIS_POR_MODULO: Record<ModuloTextoPadrao, VariavelDef[]> = {
     { chave: "total_acoes", rotulo: "Total de ações no documento", exemplo: "12" },
     ...VARIAVEIS_DOC,
   ],
+  // 0.3.426 (v433): Relação de Máquinas e Equipamentos.
+  relacao_maquinas: [
+    ...VARIAVEIS_EMPRESA,
+    ...VARIAVEIS_DATA_RESPONSAVEL,
+    { chave: "data_levantamento", rotulo: "Data do levantamento", exemplo: "22/12/2026" },
+    { chave: "total_maquinas", rotulo: "Total de máquinas na relação", exemplo: "12" },
+    { chave: "revisao", rotulo: "Revisão da relação", exemplo: "Revisão 01" },
+    { chave: "local_relacao", rotulo: "Unidade / endereço da relação", exemplo: "Unidade Centro - Rua A, 100" },
+    ...VARIAVEIS_DOC,
+  ],
   // v226 — laudo da QAP (Questionários Psicossociais), mesmas chaves do DRPS
   // onde o dado existe; `titulo_aplicacao`/`unidade_cliente`/`total_respondentes`
   // são só do QPS.

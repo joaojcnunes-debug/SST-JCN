@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relacao-maquinas-texto-padrao",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Texto padrão na Relação de Máquinas",
+    texto:
+      "A Relação de Máquinas e Equipamentos ganhou o seu Texto Padrão, igual ao dos outros laudos: capítulos editáveis (objetivo, " +
+      "metodologia, considerações finais…) com variáveis como empresa, CNPJ, data do levantamento, local e total de máquinas, e as seções " +
+      "Identificação da Empresa, Sumário e a tabela das máquinas, na ordem que você arrastar. O botão Carregar modelo inicial traz um texto " +
+      "pronto pela NR-12 (item 12.12.7). Sem nenhum capítulo, o PDF sai como antes.",
+    onde: "Início › Segurança do Trabalho › Relação de Máquinas e Equipamentos › Texto Padrão",
+    versoes: ["0.3.426"],
+  },
+  {
     id: "comercial-confidencial",
     data: "2026-12-22",
     tipo: "melhoria",

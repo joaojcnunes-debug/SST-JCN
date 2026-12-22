@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/client";
-import { assinarMidiaPdf } from "@/lib/pdf/assinar-midia";
-import { notasRodape, rotuloRevisao, type RelacaoMaquinas } from "@/lib/relacao-maquinas/registro";
+import { assinarCapitulos, assinarMidiaPdf } from "@/lib/pdf/assinar-midia";
+import { notasRodape, rotuloRevisao, valoresTextoRelacao, type RelacaoMaquinas } from "@/lib/relacao-maquinas/registro";
+import { formatarDataBR, montarValoresEmpresa } from "@/lib/textos-padrao/variaveis";
+import type { TextoPadraoCapitulo } from "@/lib/textos-padrao/types";
+import type { Empresa } from "@/lib/supabase/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,12 +28,22 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     const r = row as unknown as RelacaoMaquinas;
     const maquinas = Array.isArray(r.maquinas) ? r.maquinas : [];
 
-    const [{ data: empresa }, { data: logoRow }, fotos] = await Promise.all([
-      supabase.from("empresas").select("nome_empresa, cnpj").eq("id_empresa", r.empresa_id).maybeSingle(),
+    const [{ data: empresa }, { data: logoRow }, fotos, { data: rawCaps }, { data: rawUsuario }] = await Promise.all([
+      supabase.from("empresas").select("*").eq("id_empresa", r.empresa_id).maybeSingle(),
       supabase.from("configuracoes").select("valor").eq("chave", "logo_url").maybeSingle(),
       assinarMidiaPdf(supabase, maquinas.map((m) => m.foto)),
+      // 0.3.426 (v433): Texto Padrão da Relação (capítulos antes/depois da tabela).
+      supabase.from("textos_padrao").select("*").eq("modulo", "relacao_maquinas").order("ordem", { ascending: true }),
+      supabase.from("usuarios").select("nome").eq("email", user.email).maybeSingle(),
     ]);
-    const emp = (empresa ?? {}) as { nome_empresa?: string; cnpj?: string | null };
+    const emp = (empresa ?? {}) as unknown as Empresa;
+    const capitulos = await assinarCapitulos(supabase, (rawCaps ?? []) as unknown as TextoPadraoCapitulo[]);
+    const valores: Record<string, string> = {
+      ...montarValoresEmpresa(empresa ? emp : null),
+      ...valoresTextoRelacao(r),
+      data_atual: formatarDataBR(new Date().toISOString()),
+      usuario_logado: (rawUsuario as { nome?: string | null } | null)?.nome ?? user.email,
+    };
     const shortId = String(id).replace(/-/g, "").slice(0, 8).toUpperCase();
 
     const [{ default: React }, { renderToStaticMarkup }, { default: Template }] = await Promise.all([
@@ -53,6 +66,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         notas: notasRodape(maquinas),
         logoUrl: (logoRow as { valor?: string } | null)?.valor ?? null,
         identificador: `RMQ-${(r.data_levantamento ?? "").slice(0, 4)}-${shortId}`,
+        capitulos,
+        valores,
+        empresaCadastro: empresa ? emp : null,
       }),
     );
 
