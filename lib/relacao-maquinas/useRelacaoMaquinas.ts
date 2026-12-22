@@ -7,9 +7,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { reduzirParaEnvio } from "@/lib/imagem/redimensionar";
-import { proximaRevisao, type Maquina, type RelacaoMaquinas, type StatusRelacao } from "./registro";
+import { proximaRevisao, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
 
-const CHAVE = ["relacao-maquinas"] as const;
+// 0.3.422: chave própria. Antes era ["relacao-maquinas"], a mesma da Relação de Máquinas da Apreciação
+// (lib/hooks/useRelacaoMaquinas.ts), e uma tela podia mostrar por instantes a lista da outra.
+const CHAVE = ["relacao-maquinas-cliente"] as const;
 const db = () => createSupabaseBrowserClient();
 
 export function useRelacoesMaquinas() {
@@ -139,4 +141,103 @@ export async function enviarFotoMaquina(empresaId: string, file: File): Promise<
   });
   if (error) throw new Error(`Não foi possível enviar a foto: ${error.message}`);
   return path;
+}
+
+/** 0.3.422: uma inspeção da empresa com as máquinas da aba Máquinas (para "Trazer máquinas da inspeção"). */
+export interface InspecaoComMaquinas {
+  id_inspecao: string;
+  data_inspecao: string | null;
+  status: string | null;
+  maquinas: MaquinaInspecao[];
+}
+
+type LinhaInspecaoMaquina = {
+  id_maquina_inspecao: string;
+  id_inspecao: string;
+  id_setor: string | null;
+  nome: string;
+  tipo: string | null;
+  marca: string | null;
+  modelo: string | null;
+  numero_serie: string | null;
+  tag: string | null;
+  ano_fabricacao: number | null;
+  ordem: number | null;
+  foto_storage_paths: string[] | null;
+  inspecao_maquinas_setores: { id_setor: string }[] | null;
+  inspecao: { data_inspecao: string | null; status: string | null } | null;
+};
+
+/**
+ * Inspeções da empresa que têm máquina, da mais recente para a mais antiga (mesma leitura da Relação de Máquinas da
+ * Apreciação: aba Máquinas, ativas, inspeção não apagada). Só lê; a cópia vai para a relação ao confirmar.
+ */
+export function useInspecoesComMaquinas(empresaId: string | null | undefined, ligado = true) {
+  return useQuery({
+    queryKey: ["relacao-maquinas-cliente", "inspecoes", empresaId],
+    enabled: !!empresaId && ligado,
+    staleTime: 60_000,
+    queryFn: async (): Promise<InspecaoComMaquinas[]> => {
+      const sb = db();
+      // Duas leituras (sem embed inspecao_maquinas → inspecoes): no JCN essas tabelas não têm chave estrangeira.
+      const { data: insps, error: e0 } = await sb
+        .from("inspecoes")
+        .select("id_inspecao, data_inspecao, status")
+        .eq("id_empresa", empresaId!)
+        .neq("status", "DELETADA");
+      if (e0) throw e0;
+      const dadosInsp = new Map(((insps ?? []) as { id_inspecao: string; data_inspecao: string | null; status: string | null }[]).map((i) => [i.id_inspecao, i]));
+      if (dadosInsp.size === 0) return [];
+      const linhas: LinhaInspecaoMaquina[] = [];
+      const idsInsp = [...dadosInsp.keys()];
+      for (let i = 0; i < idsInsp.length; i += 100) {
+        const { data, error } = await sb
+          .from("inspecao_maquinas")
+          .select(
+            "id_maquina_inspecao, id_inspecao, id_setor, nome, tipo, marca, modelo, numero_serie, tag, ano_fabricacao, ordem, " +
+              "foto_storage_paths, inspecao_maquinas_setores(id_setor)",
+          )
+          .eq("ativo", true)
+          .in("id_inspecao", idsInsp.slice(i, i + 100));
+        if (error) throw error;
+        for (const l of (data ?? []) as unknown as LinhaInspecaoMaquina[]) linhas.push({ ...l, inspecao: dadosInsp.get(l.id_inspecao) ?? null });
+      }
+
+      const idsSetor = new Set<string>();
+      for (const l of linhas) {
+        for (const s of l.inspecao_maquinas_setores ?? []) idsSetor.add(s.id_setor);
+        if (l.id_setor) idsSetor.add(l.id_setor);
+      }
+      const nomeSetor = new Map<string, string>();
+      const ids = [...idsSetor];
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: st, error: e2 } = await sb.from("setores").select("id_setor, setor_ghe").in("id_setor", ids.slice(i, i + 200));
+        if (e2) throw e2;
+        for (const s of (st ?? []) as { id_setor: string; setor_ghe: string | null }[]) if (s.setor_ghe) nomeSetor.set(s.id_setor, s.setor_ghe);
+      }
+
+      const porInspecao = new Map<string, InspecaoComMaquinas>();
+      for (const l of [...linhas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || a.nome.localeCompare(b.nome, "pt-BR"))) {
+        const idsDaMaquina = l.inspecao_maquinas_setores?.length ? l.inspecao_maquinas_setores.map((s) => s.id_setor) : l.id_setor ? [l.id_setor] : [];
+        const insp =
+          porInspecao.get(l.id_inspecao) ??
+          { id_inspecao: l.id_inspecao, data_inspecao: l.inspecao?.data_inspecao ?? null, status: l.inspecao?.status ?? null, maquinas: [] };
+        insp.maquinas.push({
+          id: l.id_maquina_inspecao,
+          nome: l.nome,
+          tipo: l.tipo,
+          marca: l.marca,
+          modelo: l.modelo,
+          numero_serie: l.numero_serie,
+          tag: l.tag,
+          ano_fabricacao: l.ano_fabricacao,
+          setores: idsDaMaquina.map((id) => nomeSetor.get(id)).filter((n): n is string => !!n),
+          foto: l.foto_storage_paths?.find((p) => !!p) ?? null,
+        });
+        porInspecao.set(l.id_inspecao, insp);
+      }
+      return [...porInspecao.values()]
+        .sort((a, b) => (b.data_inspecao ?? "").localeCompare(a.data_inspecao ?? "") || b.id_inspecao.localeCompare(a.id_inspecao));
+    },
+  });
 }

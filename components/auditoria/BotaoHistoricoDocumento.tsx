@@ -15,7 +15,7 @@ import { agruparPorDia, descreverEvento, ehConclusao, quemGravou } from "@/lib/a
 import type { AuditoriaEvento } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
 
-/** As 13 tabelas-documento da v259 (auditoria_doc_regras). */
+/** As tabelas-documento de auditoria_doc_regras (13 da v259 + relacao_maquinas da v429). */
 export type DocTabela =
   | "inspecoes"
   | "empresas"
@@ -29,7 +29,9 @@ export type DocTabela =
   | "qps_aplicacoes"
   | "investigacoes_acidente"
   | "equipamentos"
-  | "frota_veiculos";
+  | "frota_veiculos"
+  /** v429 (0.3.422): Relação de Máquinas e Equipamentos. */
+  | "relacao_maquinas";
 
 export default function BotaoHistoricoDocumento({
   docTabela,

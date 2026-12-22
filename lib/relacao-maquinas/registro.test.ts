@@ -5,6 +5,7 @@ import {
   duplicarMaquina,
   emPaginas,
   formatarCnpj,
+  maquinasDaInspecao,
   NAO_IDENTIFICADO,
   notasRodape,
   novaMaquina,
@@ -93,4 +94,29 @@ test("pendências: TAG repetida trava o salvar; finalizar pede responsável e no
   assert.ok(p.includes("Informe o responsável técnico."));
   assert.ok(p.some((x) => x.includes("MQ-02")));
   assert.ok(pendenciasParaFinalizar({ empresaId: "E1", unidade: "Loja", responsavel: "X", maquinas: [] }).includes("Inclua ao menos uma máquina."));
+});
+
+test("trazer da inspeção: copia os dados, mantém TAG livre e gera TAG para vazia ou repetida", () => {
+  const base = { tipo: "Serra", marca: "CAF", modelo: "SFO", numero_serie: "123", ano_fabricacao: 2017, setores: ["Açougue", "Depósito"], foto: "inspecao-maquinas/INS-1/a.jpg" };
+  let n = 0;
+  const r = maquinasDaInspecao(
+    [
+      { ...base, id: "i1", nome: " Serra fita ", tag: "mq-03" },
+      { ...base, id: "i2", nome: "Moedor", tag: "MQ-01" },
+      { ...base, id: "i3", nome: "Amaciador", tag: null, ano_fabricacao: null, foto: null },
+    ],
+    [{ tag: "MQ-01" }],
+    () => `n${++n}`,
+  );
+  assert.deepEqual(r.map((m) => m.tag), ["MQ-03", "MQ-04", "MQ-05"]);
+  assert.equal(r[0].nome, "Serra fita");
+  assert.equal(r[0].fabricante, "CAF");
+  assert.equal(r[0].setor, "Açougue, Depósito");
+  assert.equal(r[0].ano_fabricacao, "2017");
+  assert.equal(r[0].foto, "inspecao-maquinas/INS-1/a.jpg");
+  assert.equal(r[0].id_origem_inspecao, "i1");
+  assert.equal(r[0].cnpj_fabricante, "");
+  assert.equal(r[2].ano_fabricacao, "");
+  assert.equal(r[2].foto, null);
+  assert.deepEqual(r.map((m) => m.id), ["n1", "n2", "n3"]);
 });

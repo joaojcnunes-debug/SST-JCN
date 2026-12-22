@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CopyPlus, History, Lock, LockOpen, Plus, Save, Tags, Trash2 } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, CopyPlus, History, Lock, LockOpen, Plus, Save, Tags, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import SelectBusca from "@/components/ui/SelectBusca";
 import BotaoGerarPdf from "@/components/ui/BotaoGerarPdf";
@@ -30,6 +30,11 @@ import {
 } from "@/lib/relacao-maquinas/useRelacaoMaquinas";
 import { cn } from "@/lib/utils";
 import CartaoMaquina from "./CartaoMaquina";
+import TrazerDaInspecao from "./TrazerDaInspecao";
+import BotaoHistoricoDocumento from "@/components/auditoria/BotaoHistoricoDocumento";
+import UsuarioCombobox from "@/components/gestao/UsuarioCombobox";
+import { useUsuariosParaAssociar } from "@/lib/hooks/useInspecaoAssociados";
+import { maquinasDaInspecao, type MaquinaInspecao } from "@/lib/relacao-maquinas/registro";
 
 /**
  * Relação de Máquinas e Equipamentos (0.3.421, banco v428): criar/abrir uma relação por empresa e unidade.
@@ -76,6 +81,16 @@ export default function EditorRelacao({ id }: { id?: string }) {
   const reabrir = useReabrirRelacao();
   const novaRevisao = useNovaRevisaoRelacao();
   const apagar = useApagarRelacao();
+  const [trazerAberto, setTrazerAberto] = useState(false);
+  // 0.3.422: responsável técnico escolhido do cadastro, como na Inspeção (texto livre dava várias grafias para a mesma pessoa).
+  const { data: usuarios } = useUsuariosParaAssociar();
+  const contas = useMemo(
+    () =>
+      (usuarios ?? [])
+        .filter((u) => (u.nome ?? "").trim() && (u.email ?? "").trim())
+        .map((u) => ({ id_usuario: u.id_usuario, nome: u.nome.trim(), email: u.email.trim() })),
+    [usuarios],
+  );
 
   const vazio = useMemo<Form>(
     () => ({ empresaId: "", unidade: "Unidade principal", endereco: "", responsavel: user?.nome ?? "", observacoes: "", dataLevantamento: hoje(), maquinas: [] }),
@@ -118,6 +133,15 @@ export default function EditorRelacao({ id }: { id?: string }) {
 
   function adicionar() {
     setMaquinas((ms) => [...ms, novaMaquina(ms, novoId(), ms[ms.length - 1]?.setor ?? "")]);
+  }
+
+  const jaTrazidas = useMemo(() => new Set(f.maquinas.map((m) => m.id_origem_inspecao).filter((x): x is string => !!x)), [f.maquinas]);
+
+  function trazer(escolhidas: MaquinaInspecao[]) {
+    const novas = maquinasDaInspecao(escolhidas, f.maquinas, novoId);
+    setMaquinas((ms) => [...ms, ...novas]);
+    setTrazerAberto(false);
+    if (novas.length) toast.success(`${novas.length} máquina${novas.length === 1 ? " trazida" : "s trazidas"} da inspeção. Complete o que faltar e salve.`);
   }
 
   function mover(i: number, dir: -1 | 1) {
@@ -219,6 +243,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
               </button>
             </>
           )}
+          {rel && <BotaoHistoricoDocumento docTabela="relacao_maquinas" docId={rel.id} />}
           {rel && (
             <BotaoGerarPdf
               label="Gerar PDF"
@@ -289,7 +314,23 @@ export default function EditorRelacao({ id }: { id?: string }) {
           </div>
           <div className="lg:col-span-2">
             <span className={lbl}>Responsável técnico</span>
-            <input className={campo} value={f.responsavel} onChange={(e) => mudar({ responsavel: e.target.value })} aria-label="Responsável técnico" />
+            {contas.length > 0 && !somenteLeitura ? (
+              <UsuarioCombobox
+                usuarios={contas}
+                value={contas.find((c) => c.nome.toLowerCase() === f.responsavel.trim().toLowerCase())?.email ?? ""}
+                placeholder="Digite e selecione o técnico"
+                incluirVazio
+                vazioLabel="Nenhum técnico"
+                onChange={(email) => mudar({ responsavel: contas.find((c) => c.email.toLowerCase() === email.toLowerCase())?.nome ?? "" })}
+              />
+            ) : (
+              <input className={campo} value={f.responsavel} onChange={(e) => mudar({ responsavel: e.target.value })} aria-label="Responsável técnico" />
+            )}
+            {contas.length > 0 && !somenteLeitura && f.responsavel.trim() && !contas.some((c) => c.nome.toLowerCase() === f.responsavel.trim().toLowerCase()) && (
+              <p className="mt-1 text-xs text-amber-700">
+                Nome gravado fora da lista: <strong>{f.responsavel}</strong>. Selecione a pessoa para padronizar.
+              </p>
+            )}
           </div>
           <div>
             <span className={lbl}>Data do levantamento</span>
@@ -314,7 +355,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
       </div>
 
       {f.maquinas.length === 0 && (
-        <div className="glass rounded-2xl p-6 text-center text-sm text-gray-500">Nenhuma máquina ainda. {podeEditar && !somenteLeitura ? "Use “Adicionar máquina”." : ""}</div>
+        <div className="glass rounded-2xl p-6 text-center text-sm text-gray-500">Nenhuma máquina ainda. {podeEditar && !somenteLeitura ? "Use “Trazer máquinas da inspeção” ou “Adicionar máquina”." : ""}</div>
       )}
 
       <div className="space-y-4">
@@ -338,9 +379,21 @@ export default function EditorRelacao({ id }: { id?: string }) {
       </div>
 
       {!somenteLeitura && (
-        <button type="button" onClick={adicionar} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-400 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-          <Plus className="size-4" /> Adicionar máquina
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => (f.empresaId ? setTrazerAberto(true) : toast.error("Escolha a empresa antes."))}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-marca-primary bg-white px-4 py-2 text-sm font-semibold text-marca-primary hover:bg-gray-50"
+          >
+            <ClipboardCheck className="size-4" /> Trazer máquinas da inspeção
+          </button>
+          <button type="button" onClick={adicionar} className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-400 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+            <Plus className="size-4" /> Adicionar máquina
+          </button>
+        </div>
+      )}
+      {f.empresaId && (
+        <TrazerDaInspecao open={trazerAberto} onClose={() => setTrazerAberto(false)} empresaId={f.empresaId} jaTrazidas={jaTrazidas} onTrazer={trazer} />
       )}
 
       {revisoes.length > 0 && (

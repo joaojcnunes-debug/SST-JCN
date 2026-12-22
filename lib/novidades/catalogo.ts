@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relacao-maquinas-trazer-inspecao",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Relação de Máquinas: trazer as máquinas da inspeção, escolher o responsável e ver o histórico",
+    texto:
+      "Na Relação de Máquinas e Equipamentos, o botão Trazer máquinas da inspeção mostra a inspeção mais recente da empresa " +
+      "(dá para escolher outra) com as máquinas da aba Máquinas: marque as que quer e elas entram na relação com nome, foto, " +
+      "setor, fabricante (marca), tipo, modelo, nº de série, ano e TAG. É uma cópia: mudar depois na inspeção não muda a relação, " +
+      "e a máquina já trazida não entra duas vezes. CNPJ, endereço do fabricante, capacidade, CREA e peso ficam para completar. " +
+      "O responsável técnico agora é escolhido na lista de usuários, como na inspeção, e o botão Histórico mostra quem mudou o quê.",
+    onde: "Início › Segurança do Trabalho › Relação de Máquinas e Equipamentos › abrir ou criar uma relação",
+    versoes: ["0.3.422"],
+  },
+  {
     id: "comercial-permissoes",
     data: "2026-12-21",
     tipo: "novidade",
