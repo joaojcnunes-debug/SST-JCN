@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-delegar-permissoes",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Orçamentos: o dono pode passar a gestão das permissões",
+    texto:
+      "Na tela Permissões do Comercial, o dono agora pode marcar Gerenciar permissões para uma pessoa de confiança. Ela passa a " +
+      "liberar quem vê, edita e exclui, mas não mexe na linha do dono, na de outro gestor nem na própria, e não passa a gestão " +
+      "adiante. Só o dono tira a permissão.",
+    onde: "Início › Comercial › Orçamentos › Permissões",
+    versoes: ["0.3.429"],
+  },
+  {
     id: "comercial-botoes-por-permissao",
     data: "2026-12-22",
     tipo: "correcao",
