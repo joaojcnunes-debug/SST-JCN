@@ -1,8 +1,8 @@
 "use client";
 
 // Módulo Comercial (2026-10-05): oportunidades de venda que as AEPs entregues
-// indicaram (AET, DRPS/Questionário). Precisa do módulo "comercial" na conta;
-// os dados vêm da RPC `comercial_dados`, que confere a mesma permissão.
+// indicaram (AET, DRPS/Questionário). 0.3.425 (v432): confidencial — entra só quem tem "Acessar" nas
+// Permissões do comercial (o módulo "comercial" da conta e o perfil Admin não bastam); `comercial_dados` confere o mesmo.
 // 0.3.341 (pedido do João): o Comercial virou 2 cards em Módulos › Comercial — Oportunidades (com a Matriz AIHA) e
 // Orçamentos (com o Catálogo de preços) —, cada um com o seu menu.
 
@@ -12,7 +12,7 @@ import { BarChart3, Calculator, FileText, FlaskConical, Gauge, Package, Grid3x3,
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
-import { useRequireModule } from "@/lib/hooks/useRequireModule";
+import { useRequireComercial } from "@/lib/hooks/useRequireComercial";
 import { usePermissoesComercial, type PermissoesComercial } from "@/lib/hooks/usePrecificacao";
 
 const NAVEGACAO: NavSection = { label: "Navegação", items: [{ href: "/inicio", label: "Início", icon: Home }] };
@@ -78,7 +78,8 @@ function menuOrcamentos(p: PermissoesComercial | undefined): NavSection[] {
 
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   useAuth();
-  useRequireModule("comercial");
+  // 0.3.425 (v432): confidencial — só quem o dono liberou ("Acessar"), mesmo Admin.
+  const liberado = useRequireComercial();
   const orcamentos = (usePathname() ?? "").startsWith("/comercial-orcamentos");
   const { data: permissoes } = usePermissoesComercial();
 
@@ -94,7 +95,7 @@ export default function ComercialLayout({ children }: { children: ReactNode }) {
       <div className="casca-folha md:pl-[220px] print:pl-0">
         <ModuleTopbar />
         <main className="px-4 py-6 md:px-6 print:p-0" style={{ viewTransitionName: "content" }}>
-          {children}
+          {liberado ? children : <p className="text-sm text-gray-500">Conferindo o acesso ao Comercial…</p>}
         </main>
       </div>
     </div>

@@ -100,27 +100,10 @@ export function useEhGestorPrecos() {
 }
 
 // ── 0.3.420 (v427, pedido do usuário): permissões do comercial por pessoa ──────────────────────────────────────────────
-export const CHAVES_PERMISSAO = ["ver_custos", "catalogo", "base_custos", "cadastros", "painel", "assistente_ia", "aprovar_desconto", "permissoes"] as const;
-export type ChavePermissao = (typeof CHAVES_PERMISSAO)[number];
-export type PermissoesComercial = Record<ChavePermissao, boolean>;
-export const SEM_PERMISSAO: PermissoesComercial = Object.fromEntries(CHAVES_PERMISSAO.map((c) => [c, false])) as PermissoesComercial;
-
-/** O que cada permissão libera (tela Permissões e Ajuda). */
-export const ROTULO_PERMISSAO: Record<ChavePermissao, { nome: string; libera: string }> = {
-  ver_custos: { nome: "Ver custo e margem", libera: "Custo e margem no orçamento e na composição; abre Base de custos e cadastros só para ler." },
-  catalogo: { nome: "Mudar preços do catálogo", libera: "Item calculado, ficha de composição, periodicidade e serviço do plano." },
-  base_custos: { nome: "Base de custos", libera: "Editar impostos, margem, deslocamento e funções da equipe." },
-  cadastros: { nome: "Cadastros de custo", libera: "Editar Clínicas e exames, Equipamentos, Laboratórios e Produtos." },
-  painel: { nome: "Painel do comercial", libera: "Conversão, desconto, margem e uso da IA por vendedora." },
-  assistente_ia: { nome: "Configurar o Assistente IA", libera: "Assuntos e regras do assistente; uso sem o limite diário." },
-  aprovar_desconto: { nome: "Aprovar desconto", libera: "Aprova ou recusa desconto abaixo do piso e recebe o aviso do pedido." },
-  permissoes: { nome: "Gerenciar permissões", libera: "Mexer na tela de Permissões do comercial." },
-};
-
-/** Quem mexe em custo enxerga o custo (a mesma regra do banco, comercial_pode). */
-export function comImplicacoes(p: PermissoesComercial): PermissoesComercial {
-  return { ...p, ver_custos: p.ver_custos || p.catalogo || p.base_custos || p.cadastros };
-}
+// 0.3.425: as chaves, os rótulos e as regras de marcar ficam em lib/orcamentos/permissoes.ts (puro, testado).
+export { CHAVES_PERMISSAO, SEM_PERMISSAO, ROTULO_PERMISSAO, comImplicacoes, marcarPermissao } from "@/lib/orcamentos/permissoes";
+export type { ChavePermissao, PermissoesComercial } from "@/lib/orcamentos/permissoes";
+import { SEM_PERMISSAO, type ChavePermissao, type PermissoesComercial } from "@/lib/orcamentos/permissoes";
 
 const CHAVE_MINHAS = ["comercial-minhas-permissoes"];
 export function usePermissoesComercial() {

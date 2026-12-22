@@ -41,8 +41,11 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     titulo: "Quem vê o quê",
     resumo: "A equipe do Comercial e as permissões de cada pessoa.",
     blocos: [
-      { tipo: "p", texto: "Todo mundo liberado no Comercial monta orçamentos, vê o preço sugerido, o piso e o semáforo e pode pedir aprovação de desconto. O resto depende das **permissões** de cada pessoa, marcadas na tela **Permissões** (veja o tópico \"Permissões\")." },
+      { tipo: "p", texto: "O Comercial é **confidencial**: entra só quem o dono do Comercial liberou na tela **Permissões**. Ser Admin do sistema não basta. Quem entra vê os orçamentos, o preço sugerido, o piso e o semáforo; criar, alterar e apagar dependem das permissões abaixo (veja o tópico \"Permissões\")." },
       { tipo: "tabela", cabecalho: ["Permissão", "O que libera"], linhas: [
+        ["**Acessar o Comercial**", "Entra no Comercial (Oportunidades, Matriz AIHA e Orçamentos) e vê tudo, só para ler. Sem ela, o card nem aparece."],
+        ["**Editar**", "Cria e altera orçamentos, modelos e planos, muda a situação do orçamento, pede aprovação de desconto e registra venda (e desfaz a venda que ela mesma registrou)."],
+        ["**Excluir**", "Apaga rascunhos de orçamento, modelos e planos, e desfaz qualquer venda."],
         ["**Ver custo e margem**", "Vê o custo e a margem no orçamento e no catálogo, e abre (só para ler) Base de custos, Clínicas e exames, Equipamentos, Laboratórios e Produtos."],
         ["**Mudar preços do catálogo**", "No catálogo: modo calculado, periodicidade, serviço do plano e a composição do item. Já inclui \"Ver custo e margem\"."],
         ["**Base de custos**", "Muda a Base de custos e cria versão nova. Já inclui \"Ver custo e margem\"."],
@@ -50,7 +53,7 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
         ["**Painel do comercial**", "Abre o Painel do comercial."],
         ["**Configurar o Assistente IA**", "Abre o cadastro do Assistente IA e usa a IA sem o limite diário."],
         ["**Aprovar desconto**", "Recebe o aviso e aprova ou recusa os pedidos de desconto."],
-        ["**Gerenciar permissões**", "Abre a tela Permissões e marca o que cada pessoa pode."],
+        ["**Gerenciar permissões**", "Só o dono do Comercial. Abre a tela Permissões e marca o que cada pessoa pode."],
       ] },
       { tipo: "dica", texto: "Os tópicos com cadeado nesta Ajuda são telas que dependem de uma permissão. Vale ler para entender de onde vem o preço." },
     ],
@@ -457,13 +460,14 @@ export const AJUDA_ORCAMENTOS: TopicoAjuda[] = [
     titulo: "Permissões do comercial",
     resumo: "Quem pode o quê no Orçamentos, pessoa por pessoa.",
     blocos: [
-      { tipo: "p", texto: "A tela lista todas as pessoas liberadas no Comercial e as 8 permissões (veja o tópico \"Quem vê o quê\"). Marque as caixas da pessoa e clique **Salvar** na linha dela. Só quem tem **Gerenciar permissões** abre esta tela." },
+      { tipo: "p", texto: "A tela lista todos os usuários do sistema e as permissões (veja o tópico \"Quem vê o quê\"). Marque as caixas da pessoa e clique **Salvar** na linha dela. Só o **dono do Comercial** abre esta tela: o Comercial é confidencial, e nem o Admin do sistema entra sem ser liberado aqui." },
       { tipo: "passos", itens: [
         "Use a busca para achar a pessoa pelo nome ou e-mail.",
+        "Marque **Acessar o Comercial** para a pessoa entrar. Marcar qualquer outra caixa já marca Acessar; desmarcar Acessar tira tudo.",
         "Marque o que ela pode. \"Mudar preços do catálogo\", \"Base de custos\" e \"Cadastros de custo\" já marcam \"Ver custo e margem\" (a caixa fica travada).",
         "Clique **Salvar** na linha. A mudança vale na hora (a pessoa só precisa recarregar a página).",
       ] },
-      { tipo: "dica", texto: "Sem permissão de mudar, a tela de cadastro abre **só para ler**, com o aviso azul no alto. O sistema não deixa tirar \"Gerenciar permissões\" da última pessoa que tem." },
+      { tipo: "dica", texto: "Sem permissão de mudar, a tela de cadastro abre **só para ler**, com o aviso azul no alto. A linha do dono do Comercial fica travada: as permissões dele não mudam pela tela." },
     ],
   },
 ];

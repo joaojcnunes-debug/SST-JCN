@@ -23,6 +23,7 @@ import EmpresaSelect from "@/components/empresas/EmpresaSelect";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useComercial } from "@/lib/hooks/useComercial";
 import { useCatalogoPrecos, useModelosProntos, useSalvarModeloPronto, useSalvarOrcamento } from "@/lib/hooks/useOrcamentos";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { usePlanos } from "@/lib/hooks/usePlanos";
 import { LISTA_MARCAS, MARCAS, type MarcaOrcamento } from "@/lib/orcamentos/marcas";
 import {
@@ -123,7 +124,10 @@ const empresasDoCartao = (c: EmpresaComercial) =>
 
 export default function OrcamentoEditor({ existente, empresaInicial, grupoInicial, modeloInicial, porInicial }: { existente?: Orcamento | null; empresaInicial?: string | null; grupoInicial?: string | null; modeloInicial?: string | null; porInicial?: OrganizarItens }) {
   const router = useRouter();
-  const somenteLeitura = !!existente && existente.situacao !== "rascunho";
+  // 0.3.425 (v432): sem a permissão "Editar" do Comercial, o orçamento só é visto (a RLS também recusa gravar).
+  const { data: permComercial } = usePermissoesComercial();
+  const semEditar = !!permComercial && !permComercial.editar;
+  const somenteLeitura = (!!existente && existente.situacao !== "rascunho") || semEditar;
   const { data: empresas = [] } = useEmpresas();
   const { data: comercial = [], isLoading: carregandoComercial } = useComercial();
   const { data: catalogo = [], isLoading: carregandoCatalogo } = useCatalogoPrecos();
@@ -370,7 +374,9 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
     <div className="space-y-5">
       {somenteLeitura && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {existente!.situacao === "aguardando_aprovacao"
+          {semEditar
+            ? "Você só pode ver os orçamentos. Para criar ou alterar, peça a permissão Editar ao dono do Comercial."
+            : existente!.situacao === "aguardando_aprovacao"
             ? "Este orçamento está aguardando a aprovação do desconto: não muda até o gestor decidir (ou o pedido ser cancelado)."
             : <>Este orçamento já foi {existente!.situacao === "enviado" ? "enviado" : existente!.situacao === "aprovado" ? "aprovado" : "recusado"}: fica como está. Para alterar, crie uma versão nova.</>}
         </p>

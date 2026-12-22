@@ -17,6 +17,7 @@ import toast from "react-hot-toast";
 import { ROTULO_ORGANIZAR, chavesDaLinha, dadosDoCartao, nomeArquivoCartao, planilhaDoCartao, type OrganizarPor } from "@/lib/comercial/exportar-cartao";
 import { BadgeCheck, Building2, ChevronDown, ChevronRight, ClipboardCheck, Download, FileDown, FileSpreadsheet, FileText, FilterX, Handshake, Loader2, Mail, MapPin, Network, Phone, Search, Undo2 } from "lucide-react";
 import { useComercial, useDesfazerVenda, useRegistrarVenda } from "@/lib/hooks/useComercial";
+import { usePermissoesComercial } from "@/lib/hooks/usePrecificacao";
 import { empresasSemVenda } from "@/lib/comercial/grupo-vendedor";
 import Modal from "@/components/ui/Modal";
 import BotaoCadastroEmpresa from "@/components/comercial/BotaoCadastroEmpresa";
@@ -1060,12 +1061,14 @@ function Venda({
   const registrar = useRegistrarVenda();
   const desfazer = useDesfazerVenda();
   const user = useUserStore((s) => s.user);
+  const { data: perm } = usePermissoesComercial();
   const [aberta, setAberta] = useState(false);
   const [observacao, setObservacao] = useState("");
   const idObs = useId();
 
   if (venda) {
-    const podeDesfazer = user?.perfil === "Admin" || user?.email?.toLowerCase() === venda.porEmail;
+    // 0.3.425 (v432): "Excluir" desfaz qualquer venda; "Editar" só a que a própria pessoa registrou.
+    const podeDesfazer = !!perm?.excluir || (!!perm?.editar && user?.email?.toLowerCase() === venda.porEmail);
     return (
       <div className="text-xs text-violet-900">
         <p className="flex items-center gap-1 font-semibold">
@@ -1094,7 +1097,7 @@ function Venda({
       </div>
     );
   }
-  if (!podeVender || (Array.isArray(idEmpresa) && idEmpresa.length === 0)) return null;
+  if (!podeVender || !perm?.editar || (Array.isArray(idEmpresa) && idEmpresa.length === 0)) return null;
   return (
     <>
       <button
