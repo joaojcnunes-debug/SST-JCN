@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/client";
 import { assinarCapitulos, assinarMidiaPdf } from "@/lib/pdf/assinar-midia";
+import { montarSignatarioTecnico } from "@/lib/pdf/folha-assinatura-tecnico";
 import { notasRodape, rotuloRevisao, valoresTextoRelacao, type RelacaoMaquinas } from "@/lib/relacao-maquinas/registro";
 import { formatarDataBR, montarValoresEmpresa } from "@/lib/textos-padrao/variaveis";
 import type { TextoPadraoCapitulo } from "@/lib/textos-padrao/types";
@@ -45,6 +46,12 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       usuario_logado: (rawUsuario as { nome?: string | null } | null)?.nome ?? user.email,
     };
     const shortId = String(id).replace(/-/g, "").slice(0, 8).toUpperCase();
+    // 0.3.427: folha de assinatura do responsável técnico da relação (selo quando já assinada; senão, linha manual).
+    const { signatario, dataHoraAssinatura } = await montarSignatarioTecnico(supabase, {
+      tabela: "relacao_maquinas",
+      docId: String(id),
+      responsavelNome: r.responsavel_tecnico,
+    });
 
     const [{ default: React }, { renderToStaticMarkup }, { default: Template }] = await Promise.all([
       import("react"),
@@ -69,6 +76,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         capitulos,
         valores,
         empresaCadastro: empresa ? emp : null,
+        signatarios: [signatario],
+        folhaEmpresa: empresa ? { razaoSocial: emp.nome_empresa ?? "", cnpj: emp.cnpj ?? "" } : null,
+        dataHoraAssinatura,
       }),
     );
 

@@ -41,6 +41,19 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relacao-maquinas-assinatura",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Assinatura do responsável técnico na Relação de Máquinas",
+    texto:
+      "O PDF da Relação de Máquinas e Equipamentos ganhou a Folha de Assinaturas do responsável técnico da relação, com o carimbo da " +
+      "empresa. Antes de assinar, sai a linha para assinatura à mão; depois de finalizar, o botão Assinar (certificado A1 ou imagem do " +
+      "cadastro) assina o PDF, e a relação mostra \"Assinado em…\" e Baixar PDF assinado. No Texto Padrão, a seção Assinatura do " +
+      "Responsável Técnico pode ser colocada na ordem que você quiser.",
+    onde: "Início › Segurança do Trabalho › Relação de Máquinas e Equipamentos › abrir uma relação finalizada",
+    versoes: ["0.3.427"],
+  },
+  {
     id: "relacao-maquinas-texto-padrao",
     data: "2026-12-22",
     tipo: "melhoria",

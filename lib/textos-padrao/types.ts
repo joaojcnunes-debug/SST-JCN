@@ -287,6 +287,8 @@ export const MODULO_CONFIGS: Record<ModuloTextoPadrao, ModuloConfig> = {
     ordenacaoUnificada: true,
     fixos: [
       { titulo: "Relação das Máquinas e Equipamentos", slug_fixo: "relacao_tabela", descricao: "Tabela das máquinas (4 por página, com foto e dados da NR-12 12.12.7) — gerada automaticamente.", ordem_base: 2000 },
+      // 0.3.427: folha de assinatura do responsável técnico (linha manual antes de assinar; selo depois).
+      { titulo: "Assinatura do Responsável Técnico", slug_fixo: "relacao_assinatura", descricao: "Folha de assinatura do responsável técnico da relação — gerada automaticamente.", ordem_base: 9000 },
     ],
   },
 };

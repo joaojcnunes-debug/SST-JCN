@@ -1,4 +1,5 @@
 import React from "react";
+import FolhaAssinaturas, { type Signatario } from "@/components/pdf/FolhaAssinaturas";
 import { CAMPOS_MAQUINA, emPaginas, valorComMarca, type Maquina } from "@/lib/relacao-maquinas/registro";
 import { SecaoIdentificacaoEmpresa, SecaoSumario } from "@/components/pdf/SecoesComuns";
 import type { Empresa } from "@/lib/supabase/types";
@@ -30,6 +31,10 @@ export interface RelacaoMaquinasPdfProps {
   valores?: Record<string, string>;
   /** Cadastro da empresa, para a seção "Identificação da Empresa". */
   empresaCadastro?: Partial<Empresa> | null;
+  /** 0.3.427: folha de assinatura do responsável técnico (linha manual antes de assinar; selo depois). */
+  signatarios?: Signatario[];
+  folhaEmpresa?: { razaoSocial: string; cnpj: string } | null;
+  dataHoraAssinatura?: string;
 }
 
 const VERDE = "#1F5C3B";
@@ -48,7 +53,7 @@ export default function RelacaoMaquinasTemplate(p: RelacaoMaquinasPdfProps) {
     if (c.ativo === false) return false;
     if (!!c.bg_imagem_url || (c.titulo ?? "").trim().toLowerCase() === "capa") return false;
     if (c.tipo !== "fixo") return true;
-    return c.slug_fixo === "identificacao_empresa";
+    return c.slug_fixo === "identificacao_empresa" || c.slug_fixo === "relacao_assinatura";
   };
   const { numPorSlug, numPorId } = numerarCapitulos(capitulos, renderizaNumerado);
   const sumarioTitulos = [...capitulos]
@@ -143,6 +148,21 @@ export default function RelacaoMaquinasTemplate(p: RelacaoMaquinasPdfProps) {
     </div>
   );
 
+  // 0.3.427: folha de assinatura. Com a seção "relacao_assinatura" ativa, sai na posição dela; senão, no fim.
+  const temFolha = (p.signatarios?.length ?? 0) > 0;
+  const temAssinaturaFixo = capitulos.some((c) => c.tipo === "fixo" && c.slug_fixo === "relacao_assinatura" && c.ativo !== false);
+  const folha = (quebraAntes: boolean, numero?: number) =>
+    temFolha ? (
+      <FolhaAssinaturas
+        signatarios={p.signatarios ?? []}
+        empresa={p.folhaEmpresa ?? null}
+        dataHoraAssinatura={p.dataHoraAssinatura ?? ""}
+        identificadorDocumento={p.identificador}
+        quebraAntes={quebraAntes}
+        numero={numero}
+      />
+    ) : null;
+
   const renderSecao = (slug: string): React.ReactNode => {
     switch (slug) {
       case "relacao_tabela":
@@ -151,6 +171,8 @@ export default function RelacaoMaquinasTemplate(p: RelacaoMaquinasPdfProps) {
         return <SecaoIdentificacaoEmpresa empresa={p.empresaCadastro ?? null} numero={numPorSlug["identificacao_empresa"]} enderecoDocumento={p.endereco} />;
       case "sumario":
         return <SecaoSumario titulos={sumarioTitulos} />;
+      case "relacao_assinatura":
+        return folha(false, numPorSlug["relacao_assinatura"]);
       default:
         return null;
     }
@@ -194,6 +216,7 @@ export default function RelacaoMaquinasTemplate(p: RelacaoMaquinasPdfProps) {
       `}</style>
 
       {corpo}
+      {!temAssinaturaFixo ? folha(true) : null}
     </div>
   );
 }
