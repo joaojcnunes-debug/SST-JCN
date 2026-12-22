@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ClipboardCheck, CopyPlus, History, Lock, LockOpen, Play, Plus, Save, Tags, Timer, Trash2 } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardCheck, CopyPlus, Download, History, Loader2, Lock, LockOpen, Play, Plus, Save, Tags, Timer, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import SelectBusca from "@/components/ui/SelectBusca";
 import BotaoGerarPdf from "@/components/ui/BotaoGerarPdf";
+import BotaoAssinarPdf from "@/components/ui/BotaoAssinarPdf";
+import { usePdfAssinado, usePdfCongelado } from "@/lib/hooks/usePdfsGerados";
+import { baixarPdfAssinado } from "@/lib/pdf/baixar-assinado";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
 import { useCanEdit, useCurrentUser, useIsAdmin, useIsSupervisor } from "@/lib/hooks/useUsuario";
 import {
@@ -96,6 +99,10 @@ export default function EditorRelacao({ id }: { id?: string }) {
   const { data: fichasApreciacao, isSuccess: apreciacaoLida } = useFichasApreciacaoDaEmpresa(rel?.empresa_id);
   // 0.3.422: responsável técnico escolhido do cadastro, como na Inspeção (texto livre dava várias grafias para a mesma pessoa).
   const { data: usuarios } = useUsuariosParaAssociar();
+  // 0.3.427: assinatura do responsável técnico (só na relação finalizada), como na Apreciação de Máquinas.
+  const { pdfAssinado, recarregar: recarregarAssinado } = usePdfAssinado("relacao_maquinas", id);
+  const { data: pdfCongelado } = usePdfCongelado("relacao_maquinas", id);
+  const [baixandoAssinado, setBaixandoAssinado] = useState(false);
   const contas = useMemo(
     () =>
       (usuarios ?? [])
@@ -215,6 +222,18 @@ export default function EditorRelacao({ id }: { id?: string }) {
     }
   }
 
+  async function baixarAssinado() {
+    if (!pdfAssinado || !rel) return;
+    setBaixandoAssinado(true);
+    try {
+      await baixarPdfAssinado(pdfAssinado.pdf_path, `relacao-maquinas-${rel.id.slice(0, 8)}-assinada.pdf`);
+    } catch {
+      toast.error("Não foi possível baixar o PDF assinado.");
+    } finally {
+      setBaixandoAssinado(false);
+    }
+  }
+
   async function apagarRel() {
     if (!rel || !window.confirm(`Apagar a relação "${rel.unidade}" (${rotuloRevisao(rel.revisao)})? Não dá para desfazer.`)) return;
     try {
@@ -290,6 +309,27 @@ export default function EditorRelacao({ id }: { id?: string }) {
                 setor: rel.unidade,
                 responsavelTecnico: rel.responsavel_tecnico ?? undefined,
               }}
+            />
+          )}
+          {rel && pdfAssinado && (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700">
+                <BadgeCheck className="size-3.5" /> Assinado em {new Date(pdfAssinado.assinado_em).toLocaleDateString("pt-BR")}
+              </span>
+              <button type="button" onClick={() => void baixarAssinado()} disabled={baixandoAssinado} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60">
+                {baixandoAssinado ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Baixar PDF assinado
+              </button>
+            </>
+          )}
+          {rel && finalizado && podeEditar && (
+            <BotaoAssinarPdf
+              reAssinatura={!!pdfAssinado}
+              defaultSignatoryName={rel.responsavel_tecnico ?? undefined}
+              apiPdfUrl={`/api/relacao-maquinas/pdf/${rel.id}`}
+              baseCongeladaUrl={pdfCongelado?.pdf_url ?? undefined}
+              tabelaNome="relacao_maquinas"
+              docId={rel.id}
+              onAssinado={recarregarAssinado}
             />
           )}
           {rel && finalizado && podeEditar && (
