@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { reduzirParaEnvio } from "@/lib/imagem/redimensionar";
-import { apontaTempoNaRelacao, proximaRevisao, type FichaApreciacaoResumo, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
+import { apontaTempoNaRelacao, origemValida, proximaRevisao, type FichaApreciacaoResumo, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
 import { useSessoesLaudo } from "@/lib/hooks/useLaudoSessoes";
 import { useAgora, useAtividadeSessao } from "@/lib/hooks/useDocumentoSessoes";
 import { minhaSessaoAberta, type SessaoDocumento } from "@/lib/inspecoes/sessoes";
@@ -166,6 +166,14 @@ type LinhaInspecaoMaquina = {
   numero_serie: string | null;
   tag: string | null;
   ano_fabricacao: number | null;
+  // 0.3.430 (v436): os dados da Relação guardados na inspeção
+  cnpj_fabricante: string | null;
+  endereco_fabricante: string | null;
+  capacidade: string | null;
+  registro_crea: string | null;
+  peso: string | null;
+  ano_nao_identificado: boolean | null;
+  origem_dados: unknown;
   ordem: number | null;
   foto_storage_paths: string[] | null;
   inspecao_maquinas_setores: { id_setor: string }[] | null;
@@ -199,6 +207,7 @@ export function useInspecoesComMaquinas(empresaId: string | null | undefined, li
           .from("inspecao_maquinas")
           .select(
             "id_maquina_inspecao, id_inspecao, id_setor, nome, tipo, marca, modelo, numero_serie, tag, ano_fabricacao, ordem, " +
+              "cnpj_fabricante, endereco_fabricante, capacidade, registro_crea, peso, ano_nao_identificado, origem_dados, " +
               "foto_storage_paths, inspecao_maquinas_setores(id_setor)",
           )
           .eq("ativo", true)
@@ -235,6 +244,13 @@ export function useInspecoesComMaquinas(empresaId: string | null | undefined, li
           numero_serie: l.numero_serie,
           tag: l.tag,
           ano_fabricacao: l.ano_fabricacao,
+          cnpj_fabricante: l.cnpj_fabricante,
+          endereco_fabricante: l.endereco_fabricante,
+          capacidade: l.capacidade,
+          registro_crea: l.registro_crea,
+          peso: l.peso,
+          ano_nao_identificado: !!l.ano_nao_identificado,
+          origem_dados: origemValida(l.origem_dados),
           setores: idsDaMaquina.map((id) => nomeSetor.get(id)).filter((n): n is string => !!n),
           foto: l.foto_storage_paths?.find((p) => !!p) ?? null,
         });

@@ -65,6 +65,12 @@ export const DICAS_MAQUINA = {
   ano_fabricacao: PLACA,
   potencia: "Potência do motor, com a unidade (ex.: 5 kW, 3 cv).",
   tensao: "Tensão de alimentação (ex.: 220 V, 380 V).",
+  // 0.3.430 (v436): os mesmos dados da Relação de Máquinas (NR-12 12.12.7)
+  cnpj_fabricante: "CNPJ de quem fabricou, como está na placa ou no manual.",
+  endereco_fabricante: "Endereço do fabricante (rua, nº, bairro, cidade/UF, CEP).",
+  registro_crea: "Registro no CREA do fabricante ou do responsável técnico, se aparecer na placa.",
+  capacidade: "Quanto a máquina produz ou aguenta (ex.: aprox. 700 kg/h).",
+  peso: "Peso da máquina, com a unidade (ex.: 60 kg).",
   grau_risco: "Avaliação geral da máquina. Deixe \"não avaliado\" se ainda não analisou.",
   observacoes: "Detalhes técnicos que não couberam acima.",
 } as const;

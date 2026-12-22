@@ -63,8 +63,8 @@ export default function TrazerDaInspecao({ open, onClose, empresaId, jaTrazidas,
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-gray-500">
-            É uma cópia: o que mudar depois na inspeção não muda a relação. CNPJ, endereço do fabricante, capacidade, CREA e peso
-            não existem na inspeção e ficam para completar.
+            É uma cópia: o que mudar depois na inspeção não muda a relação. Vêm todos os dados da máquina, com o N/I e as marcas
+            * e ** (o que a inspeção não tiver fica para completar).
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">

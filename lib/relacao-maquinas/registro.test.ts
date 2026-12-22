@@ -171,3 +171,32 @@ test("valoresTextoRelacao: data, total, revisão e local para o texto padrão (0
   assert.equal(sem.total_maquinas, "0");
   assert.equal(sem.local_relacao, "");
 });
+
+// 0.3.430 (v436): a máquina da inspeção guarda os mesmos dados da Relação.
+test("trazer da inspeção leva CNPJ, endereço, capacidade, CREA, peso, N/I do ano e as marcas", async () => {
+  const { origemValida, proximaOrigem } = await import("./registro");
+  const [m] = maquinasDaInspecao(
+    [
+      {
+        id: "mi-1", nome: "Serra fita", tipo: "Serra", marca: "CAF Ltda", modelo: "SFO", numero_serie: "1", tag: null,
+        ano_fabricacao: null, ano_nao_identificado: true, cnpj_fabricante: "00.000.000/0001-00", endereco_fabricante: "Rua A, 1",
+        capacidade: "700 kg/h", registro_crea: "CREA-SP 1", peso: "60 kg",
+        origem_dados: { fabricante: "outra_maquina", peso: "manual" }, setores: ["Açougue"], foto: null,
+      },
+    ],
+    [],
+    () => "novo",
+  );
+  assert.equal(m.ano_fabricacao, "Não identificado");
+  assert.equal(m.cnpj_fabricante, "00.000.000/0001-00");
+  assert.equal(m.endereco_fabricante, "Rua A, 1");
+  assert.equal(m.capacidade, "700 kg/h");
+  assert.equal(m.registro_crea, "CREA-SP 1");
+  assert.equal(m.peso, "60 kg");
+  assert.deepEqual(m.origem, { fabricante: "outra_maquina", peso: "manual" });
+  assert.deepEqual(origemValida({ fabricante: "x", setor: "manual", peso: "manual", outro: "manual" }), { peso: "manual" });
+  assert.deepEqual(origemValida(null), {});
+  assert.equal(proximaOrigem(null), "manual");
+  assert.equal(proximaOrigem("manual"), "outra_maquina");
+  assert.equal(proximaOrigem("outra_maquina"), null);
+});

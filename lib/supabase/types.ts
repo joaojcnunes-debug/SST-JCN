@@ -2195,6 +2195,16 @@ export interface InspecaoMaquina {
   ano_fabricacao: number | null;
   potencia: string | null;
   tensao: string | null;
+  /** v436 (0.3.430): os mesmos dados de identificação da Relação de Máquinas (NR-12 12.12.7). */
+  cnpj_fabricante: string | null;
+  endereco_fabricante: string | null;
+  capacidade: string | null;
+  registro_crea: string | null;
+  peso: string | null;
+  /** v436: ano de fabricação "Não identificado" (o ano continua número). */
+  ano_nao_identificado: boolean;
+  /** v436: origem do dado por campo, com as chaves da Relação (fabricante, cnpj_fabricante, …). */
+  origem_dados: Record<string, "manual" | "outra_maquina">;
   protecao_fixa: boolean | null;
   protecao_movel: boolean | null;
   intertravamento: boolean | null;
