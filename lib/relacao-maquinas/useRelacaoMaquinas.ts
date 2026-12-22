@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { reduzirParaEnvio } from "@/lib/imagem/redimensionar";
-import { apontaTempoNaRelacao, proximaRevisao, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
+import { apontaTempoNaRelacao, proximaRevisao, type FichaApreciacaoResumo, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
 import { useSessoesLaudo } from "@/lib/hooks/useLaudoSessoes";
 import { useAgora, useAtividadeSessao } from "@/lib/hooks/useDocumentoSessoes";
 import { minhaSessaoAberta, type SessaoDocumento } from "@/lib/inspecoes/sessoes";
@@ -278,4 +278,37 @@ export function useTempoDaRelacao(p: {
     correndo,
     trava: travaEdicaoCampo({ carregando, tecnico: aponta, supervisor: p.supervisor, podeEditar: p.podeEditar, concluida, sessaoAberta: correndo }),
   };
+}
+
+/**
+ * 0.3.424 (banco v431): fichas das Apreciações de Máquinas da empresa, com a situação de cada apreciação — para a Relação
+ * mostrar, máquina a máquina, se já foi apreciada. Duas leituras (apreciações da empresa e depois as fichas). Quem não
+ * tem acesso à Apreciação recebe lista vazia (a RLS filtra) e a Relação só não mostra a situação.
+ */
+export function useFichasApreciacaoDaEmpresa(empresaId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["relacao-maquinas-apreciacoes", empresaId],
+    enabled: !!empresaId,
+    queryFn: async (): Promise<FichaApreciacaoResumo[]> => {
+      const sb = db();
+      const { data: aps, error } = await sb.from("apreciacoes_maquinas").select("id_apreciacao, status, data_apreciacao").eq("id_empresa", empresaId!);
+      if (error) throw error;
+      const lista = (aps ?? []) as unknown as { id_apreciacao: string; status: "RASCUNHO" | "FINALIZADO"; data_apreciacao: string | null }[];
+      if (!lista.length) return [];
+      const porId = new Map(lista.map((a) => [a.id_apreciacao, a]));
+      const { data: fichas, error: e2 } = await sb
+        .from("apreciacao_fichas_maquina")
+        .select("id_apreciacao, id_maquina_relacao, maquina_descricao, serie")
+        .in("id_apreciacao", [...porId.keys()]);
+      if (e2) throw e2;
+      return ((fichas ?? []) as unknown as { id_apreciacao: string; id_maquina_relacao: string | null; maquina_descricao: string | null; serie: string | null }[]).map((f) => ({
+        id_apreciacao: f.id_apreciacao,
+        id_maquina_relacao: f.id_maquina_relacao,
+        nome: f.maquina_descricao,
+        serie: f.serie,
+        status: porId.get(f.id_apreciacao)?.status ?? "RASCUNHO",
+        data: porId.get(f.id_apreciacao)?.data_apreciacao ?? null,
+      }));
+    },
+  });
 }

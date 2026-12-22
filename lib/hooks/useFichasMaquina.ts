@@ -8,6 +8,7 @@ import { gerarId } from "@/lib/utils";
 import { avisoForaDoLimite, dividirPeloLimite } from "@/lib/fotos/lote";
 import { CATALOGO_NR12 } from "@/lib/apreciacao-maquinas/catalogo-nr12";
 import type { FichaMaquina, OperadorFicha } from "@/lib/supabase/types";
+import type { Maquina as MaquinaDaRelacao } from "@/lib/relacao-maquinas/registro";
 
 /**
  * Fichas de máquina de um laudo (v148). Um laudo cobre N máquinas; cada ficha
@@ -571,5 +572,83 @@ export function useImportarInspecaoParaLaudo() {
       }
     },
     onError: (e: Error) => toast.error(`Erro ao importar da inspeção: ${e.message}`),
+  });
+}
+
+/**
+ * 0.3.424 (banco v431): "Trazer da Relação de Máquinas" — cria uma ficha (com o checklist NR-12) para cada máquina
+ * escolhida da Relação de Máquinas e Equipamentos da empresa, guardando de qual relação e máquina veio. A foto é a
+ * mesma da relação (link, sem copiar o arquivo: apagar a ficha não apaga a foto da relação). Quem chama já tirou as
+ * máquinas que estão na apreciação.
+ */
+export function useImportarRelacaoParaLaudo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { id_apreciacao: string; id_relacao: string; maquinas: MaquinaDaRelacao[] }) => {
+      const supabase = createSupabaseBrowserClient();
+      if (!params.maquinas.length) return { importadas: 0 };
+      const { data: rawExistentes } = await supabase
+        .from("apreciacao_fichas_maquina")
+        .select("numero_ordem")
+        .eq("id_apreciacao", params.id_apreciacao);
+      let ordem = ((rawExistentes ?? []) as { numero_ordem: number }[]).reduce((max, e) => Math.max(max, e.numero_ordem ?? 0), 0);
+      const novas: Record<string, unknown>[] = [];
+      const itensChecklist: Record<string, unknown>[] = [];
+      for (const m of params.maquinas) {
+        const idFicha = gerarId("APF");
+        ordem += 1;
+        const nome = m.nome.trim() || m.tag;
+        const foto = m.foto ? supabase.storage.from("fotos").getPublicUrl(m.foto).data.publicUrl : null;
+        novas.push({
+          id_ficha: idFicha,
+          id_apreciacao: params.id_apreciacao,
+          numero_ordem: ordem,
+          maquina_descricao: nome,
+          equipamento: nome,
+          tipo: m.tipo || null,
+          modelo: m.modelo || null,
+          fabricante: m.fabricante || null,
+          serie: m.numero_serie || null,
+          ano: m.ano_fabricacao || null,
+          capacidade: m.capacidade || null,
+          setor: m.setor || null,
+          prioridade_manual: false,
+          foto_urls: foto ? [foto] : [],
+          foto_storage_paths: [],
+          id_relacao: params.id_relacao,
+          id_maquina_relacao: m.id,
+        });
+        CATALOGO_NR12.forEach((item, i) => {
+          itensChecklist.push({
+            id_item: gerarId("APRI"),
+            id_apreciacao: params.id_apreciacao,
+            id_ficha: idFicha,
+            item_codigo: item.codigo,
+            item_categoria: item.categoria,
+            item_titulo: item.titulo,
+            item_descricao: item.descricao ?? null,
+            item_origem: "CATALOGO",
+            situacao: "PENDENTE",
+            ordem: i,
+            foto_urls: [],
+            foto_storage_paths: [],
+            foto_legendas: [],
+          });
+        });
+      }
+      const { error: insErr } = await supabase.from("apreciacao_fichas_maquina").insert(novas as never);
+      if (insErr) throw insErr;
+      const { error: itErr } = await supabase.from("apreciacoes_maquinas_itens").insert(itensChecklist as never);
+      if (itErr) throw itErr;
+      return { importadas: novas.length };
+    },
+    onSuccess: (r, vars) => {
+      qc.invalidateQueries({ queryKey: KEY(vars.id_apreciacao) });
+      qc.invalidateQueries({ queryKey: ["apreciacao-maquina", vars.id_apreciacao] });
+      qc.invalidateQueries({ queryKey: ["apreciacao-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["relacao-maquinas-apreciacoes"] });
+      if (r.importadas > 0) toast.success(`${r.importadas} máquina(s) trazida(s) da Relação de Máquinas`);
+    },
+    onError: (e: Error) => toast.error(`Erro ao trazer da Relação de Máquinas: ${e.message}`),
   });
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Copy, ImageOff, Loader2, Trash2, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Cog, Copy, ImageOff, Loader2, Trash2, Users } from "lucide-react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import StorageImg from "@/components/ui/StorageImg";
 import { abrirMidiaAssinada } from "@/lib/storage/abrir-midia-assinada";
@@ -16,6 +17,7 @@ import {
   type OrigemDado,
 } from "@/lib/relacao-maquinas/registro";
 import { enviarFotoMaquina } from "@/lib/relacao-maquinas/useRelacaoMaquinas";
+import type { SituacaoApreciacao } from "@/lib/relacao-maquinas/registro";
 import { cn } from "@/lib/utils";
 
 /**
@@ -53,9 +55,11 @@ interface Props {
   onMover: (dir: -1 | 1) => void;
   onDuplicar: () => void;
   onRemover: () => void;
+  /** 0.3.424: situação da Apreciação de Máquinas desta máquina (null = sem apreciação; undefined = não se sabe). */
+  apreciacao?: SituacaoApreciacao | null;
 }
 
-export default function CartaoMaquina({ m, outras, empresaId, somenteLeitura, primeira, ultima, onChange, onMover, onDuplicar, onRemover }: Props) {
+export default function CartaoMaquina({ m, outras, empresaId, somenteLeitura, primeira, ultima, onChange, onMover, onDuplicar, onRemover, apreciacao }: Props) {
   const arquivo = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
   const comFabricante = outras.filter((o) => o.id !== m.id && o.fabricante.trim() && o.fabricante.trim() !== NAO_IDENTIFICADO);
@@ -110,6 +114,7 @@ export default function CartaoMaquina({ m, outras, empresaId, somenteLeitura, pr
           aria-label="Máquina"
           maxLength={150}
         />
+        {apreciacao !== undefined && <SeloApreciacao s={apreciacao} />}
         {!somenteLeitura && (
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => onMover(-1)} disabled={primeira} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 disabled:opacity-30" title="Subir" aria-label="Subir">
@@ -242,5 +247,29 @@ export default function CartaoMaquina({ m, outras, empresaId, somenteLeitura, pr
         </div>
       </div>
     </section>
+  );
+}
+
+/** 0.3.424 (banco v431): situação da Apreciação de Máquinas (NR-12) desta máquina, com link para a apreciação. */
+function SeloApreciacao({ s }: { s: SituacaoApreciacao | null }) {
+  const fmt = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
+  if (!s)
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500" title="Nenhuma Apreciação de Máquinas tem esta máquina">
+        <Cog className="size-3" /> Sem apreciação
+      </span>
+    );
+  const final = s.status === "FINALIZADO";
+  return (
+    <Link
+      href={`/apreciacao-maquinas/${s.id_apreciacao}`}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold hover:underline",
+        final ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800",
+      )}
+      title="Abrir a Apreciação de Máquinas"
+    >
+      <Cog className="size-3" /> {final ? `Apreciada${s.data ? ` em ${fmt(s.data)}` : ""}` : "Apreciação em rascunho"}
+    </Link>
   );
 }
