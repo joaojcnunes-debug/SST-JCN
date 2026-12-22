@@ -22,7 +22,7 @@ const CAMPOS = "id_sessao, id_inspecao:id_relatorio, id_usuario, nome, inicio, u
 const sb = () => createSupabaseBrowserClient() as any;
 
 /** Sessões de trabalho de um laudo. */
-export function useSessoesLaudo(modulo: ModuloLaudo, idRelatorio: string) {
+export function useSessoesLaudo(modulo: ModuloLaudo | "relacao_maquinas", idRelatorio: string) {
   return useQuery({
     queryKey: [CHAVE_LAUDO_SESSOES, modulo, idRelatorio],
     enabled: !!idRelatorio,

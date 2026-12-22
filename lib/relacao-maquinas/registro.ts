@@ -249,3 +249,21 @@ export function maquinasDaInspecao(escolhidas: MaquinaInspecao[], existentes: Pi
   }
   return out;
 }
+
+const semAcento = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * 0.3.423 (banco v430): quem aponta tempo na relação — mesma regra do banco (relacao_maquinas_aponta): o responsável
+ * técnico (pelo nome, sem acento) ou quem criou a relação (criado_por = e-mail do login). Só quem aponta tem o play;
+ * sem o play ligado, quem aponta e não é supervisor não edita.
+ */
+export function apontaTempoNaRelacao(
+  rel: { responsavel_tecnico?: string | null; criado_por?: string | null },
+  u: { nome?: string | null; email?: string | null } | null | undefined,
+): boolean {
+  if (!u) return false;
+  const nome = semAcento(u.nome);
+  if (nome && semAcento(rel.responsavel_tecnico) === nome) return true;
+  return !!u.email && !!rel.criado_por && rel.criado_por.trim().toLowerCase() === u.email.trim().toLowerCase();
+}

@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ClipboardCheck, CopyPlus, History, Lock, LockOpen, Plus, Save, Tags, Trash2 } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, CopyPlus, History, Lock, LockOpen, Play, Plus, Save, Tags, Timer, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import SelectBusca from "@/components/ui/SelectBusca";
 import BotaoGerarPdf from "@/components/ui/BotaoGerarPdf";
 import { useEmpresas } from "@/lib/hooks/useEmpresas";
-import { useCanEdit, useCurrentUser, useIsAdmin } from "@/lib/hooks/useUsuario";
+import { useCanEdit, useCurrentUser, useIsAdmin, useIsSupervisor } from "@/lib/hooks/useUsuario";
 import {
   chaveUnidade,
   duplicarMaquina,
@@ -27,7 +27,11 @@ import {
   useRelacaoMaquinas,
   useRelacoesMaquinas,
   useSalvarRelacao,
+  useTempoDaRelacao,
 } from "@/lib/relacao-maquinas/useRelacaoMaquinas";
+import { useIniciarSessao } from "@/lib/hooks/useDocumentoSessoes";
+import PainelTempoDocumento from "@/components/inspecoes/PainelTempoDocumento";
+import TravaCampo from "@/components/inspecoes/TravaCampo";
 import { cn } from "@/lib/utils";
 import CartaoMaquina from "./CartaoMaquina";
 import TrazerDaInspecao from "./TrazerDaInspecao";
@@ -38,7 +42,9 @@ import { maquinasDaInspecao, type MaquinaInspecao } from "@/lib/relacao-maquinas
 
 /**
  * Relação de Máquinas e Equipamentos (0.3.421, banco v428): criar/abrir uma relação por empresa e unidade.
- * Rascunho: edita e salva. Finalizado: só leitura (o banco trava); daí em diante, Nova revisão. Admin reabre e apaga.
+ * Rascunho: edita e salva. Finalizado: só leitura (o banco trava); daí em diante, Nova revisão. Admin apaga.
+ * 0.3.423 (banco v430): contador de tempo como na AEP/AET — cria e edita só com o play ligado; o supervisor
+ * ou quem aponta (responsável técnico ou quem criou) reabre.
  */
 
 interface Form {
@@ -74,6 +80,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
   const user = useCurrentUser();
   const podeEditar = useCanEdit();
   const isAdmin = useIsAdmin();
+  const supervisor = useIsSupervisor();
   const { data: rel, isLoading } = useRelacaoMaquinas(id);
   const { data: todas = [] } = useRelacoesMaquinas();
   const { data: empresas = [] } = useEmpresas();
@@ -81,6 +88,8 @@ export default function EditorRelacao({ id }: { id?: string }) {
   const reabrir = useReabrirRelacao();
   const novaRevisao = useNovaRevisaoRelacao();
   const apagar = useApagarRelacao();
+  const iniciar = useIniciarSessao("relacao_maquinas");
+  const tempo = useTempoDaRelacao({ rel, usuario: user, supervisor, podeEditar });
   const [trazerAberto, setTrazerAberto] = useState(false);
   // 0.3.422: responsável técnico escolhido do cadastro, como na Inspeção (texto livre dava várias grafias para a mesma pessoa).
   const { data: usuarios } = useUsuariosParaAssociar();
@@ -113,6 +122,8 @@ export default function EditorRelacao({ id }: { id?: string }) {
 
   const finalizado = rel?.status === "finalizado";
   const somenteLeitura = finalizado || !podeEditar;
+  const sessoesVistas = supervisor ? tempo.sessoes : tempo.sessoes.filter((s) => s.id_usuario === user?.id_usuario);
+  const podeReabrir = finalizado && (supervisor || (podeEditar && tempo.aponta));
   const sujo = !base || JSON.stringify(base) !== JSON.stringify(f);
   const empresa = empresas.find((e) => e.id_empresa === f.empresaId);
   const mudar = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
@@ -163,8 +174,18 @@ export default function EditorRelacao({ id }: { id?: string }) {
     if (status === "finalizado" && !window.confirm("Finalizar esta relação? Depois de finalizada ela não muda mais; para alterar, crie uma Nova revisão.")) return;
     try {
       const novo = await salvar.mutateAsync({ id: rel?.id ?? null, ...f, status });
+      if (!rel) {
+        // 0.3.423: criar já liga o contador (só cria dando o play).
+        try {
+          await iniciar.mutateAsync(novo.id);
+          toast.success("Relação criada e tempo contando");
+        } catch (err) {
+          toast.error(`Relação criada, mas o tempo não iniciou: ${err instanceof Error ? err.message : "erro"}. Dê o play no topo.`);
+        }
+        router.replace(`/relacao-maquinas/${novo.id}`);
+        return;
+      }
       toast.success(status === "finalizado" ? "Relação finalizada" : "Relação salva");
-      if (!rel) router.replace(`/relacao-maquinas/${novo.id}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível salvar");
     }
@@ -182,7 +203,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
   }
 
   async function reabrirRel() {
-    if (!rel || !window.confirm("Reabrir esta relação finalizada? Ela volta a rascunho e pode ser alterada.")) return;
+    if (!rel || !window.confirm("Reabrir esta relação finalizada? Ela volta a rascunho e pode ser alterada (com o play ligado).")) return;
     try {
       await reabrir.mutateAsync(rel.id);
       toast.success("Relação reaberta");
@@ -211,7 +232,7 @@ export default function EditorRelacao({ id }: { id?: string }) {
     );
   }
 
-  const ocupado = salvar.isPending || reabrir.isPending || novaRevisao.isPending || apagar.isPending;
+  const ocupado = salvar.isPending || reabrir.isPending || novaRevisao.isPending || apagar.isPending || iniciar.isPending;
 
   return (
     <div className="space-y-5">
@@ -233,15 +254,20 @@ export default function EditorRelacao({ id }: { id?: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!somenteLeitura && (
-            <>
-              <button type="button" disabled={ocupado || (!!rel && !sujo)} onClick={() => void gravar("rascunho")} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-                <Save className="size-4" /> {rel ? "Salvar" : "Salvar rascunho"}
+          {!somenteLeitura && !rel && (
+            <button type="button" disabled={ocupado} onClick={() => void gravar("rascunho")} className="inline-flex items-center gap-1.5 rounded-lg bg-marca-primary px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              <Play className="size-4" /> Iniciar e criar a relação
+            </button>
+          )}
+          {!somenteLeitura && rel && (
+            <TravaCampo ativa={tempo.trava} className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={ocupado || !sujo} onClick={() => void gravar("rascunho")} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                <Save className="size-4" /> Salvar
               </button>
               <button type="button" disabled={ocupado} onClick={() => void gravar("finalizado")} className="inline-flex items-center gap-1.5 rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50">
                 <CheckCircle2 className="size-4" /> Finalizar
               </button>
-            </>
+            </TravaCampo>
           )}
           {rel && <BotaoHistoricoDocumento docTabela="relacao_maquinas" docId={rel.id} />}
           {rel && (
@@ -268,8 +294,8 @@ export default function EditorRelacao({ id }: { id?: string }) {
               <CopyPlus className="size-4" /> Nova revisão
             </button>
           )}
-          {rel && finalizado && isAdmin && (
-            <button type="button" disabled={ocupado} onClick={() => void reabrirRel()} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+          {rel && podeReabrir && (
+            <button type="button" disabled={ocupado} onClick={() => void reabrirRel()} title={supervisor ? "Reabrir (supervisão)" : "Reabrir a sua relação"} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
               <LockOpen className="size-4" /> Reabrir
             </button>
           )}
@@ -281,12 +307,37 @@ export default function EditorRelacao({ id }: { id?: string }) {
         </div>
       </div>
 
+      {/* 0.3.423: tempo de trabalho na relação — o mesmo painel da AEP/AET e do tempo de campo. */}
+      {rel && !tempo.carregando && (tempo.aponta || supervisor) && !(finalizado && tempo.sessoes.length === 0) && (
+        <PainelTempoDocumento
+          fonte="relacao_maquinas"
+          idInspecao={rel.id}
+          sessoes={sessoesVistas}
+          idUsuario={user?.id_usuario}
+          podeApontar={tempo.aponta && podeEditar && !finalizado}
+          podeCorrigir={supervisor}
+          concluidaEm={rel.finalizado_em ?? null}
+          entregue={finalizado}
+        />
+      )}
+      {rel && tempo.trava && (
+        <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <Timer className="size-3.5" /> Dê o play no contador de tempo (Iniciar ou Retomar, acima) para editar a relação. O tempo de trabalho precisa estar contando.
+        </p>
+      )}
+      {!rel && podeEditar && (
+        <p className="flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+          <Timer className="size-3.5" /> Escolha a empresa e a unidade e clique em <b>Iniciar e criar a relação</b>: o contador de tempo começa junto, e aí você inclui as máquinas.
+        </p>
+      )}
+
       {finalizado && (
         <p className="flex items-center gap-1.5 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-900">
           <Lock className="size-3.5" /> Finalizada em {fmtData(rel?.finalizado_em)}: a relação ficou guardada como foi entregue. Para alterar, use Nova revisão.
         </p>
       )}
 
+      <TravaCampo ativa={tempo.trava} className="space-y-5">
       {/* Identificação */}
       <section className="glass rounded-2xl p-4">
         <fieldset disabled={somenteLeitura} className="grid min-w-0 gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -344,7 +395,9 @@ export default function EditorRelacao({ id }: { id?: string }) {
         {rel && !finalizado && <p className="mt-2 text-[11px] text-gray-400">Empresa e unidade não mudam depois de salvo: para outra unidade, crie uma nova relação.</p>}
       </section>
 
-      {/* Máquinas */}
+      {/* Máquinas (0.3.423: só depois de criada, com o tempo contando) */}
+      {rel && (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-gray-900">
           Máquinas e equipamentos <span className="font-normal text-gray-500">({f.maquinas.length})</span>
@@ -395,6 +448,9 @@ export default function EditorRelacao({ id }: { id?: string }) {
       {f.empresaId && (
         <TrazerDaInspecao open={trazerAberto} onClose={() => setTrazerAberto(false)} empresaId={f.empresaId} jaTrazidas={jaTrazidas} onTrazer={trazer} />
       )}
+      </>
+      )}
+      </TravaCampo>
 
       {revisoes.length > 0 && (
         <section className="glass rounded-2xl p-4">

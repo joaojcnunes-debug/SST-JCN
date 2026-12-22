@@ -37,7 +37,7 @@ import {
   Users,
 } from "lucide-react";
 import { BotaoPausar, ListaSessoes } from "@/components/inspecoes/SessaoDocumento";
-import { ehFonteCampo, ehFonteComercial, ehFonteLaudo, useAgora, useIniciarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
+import { ehFonteCampo, ehFonteComercial, ehFonteLaudo, rotuloFonteLaudo, useAgora, useIniciarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
 import { corAvatar } from "@/lib/hooks/useGestao";
 import { hojeSP } from "@/lib/inspecoes/prioridade";
 import {
@@ -102,7 +102,7 @@ const gravar = (k: string, v: string) => {
 /** Na Conciliação, os motivos falam dela, não de documento. */
 const rotuloMotivo = (motivo: keyof typeof ROTULO_MOTIVO, fonte: FonteSessao) => {
   if (fonte === "campo") return rotuloMotivoCampo(motivo);
-  if (ehFonteLaudo(fonte)) return rotuloMotivoCampo(motivo, fonte === "aep" ? "AEP" : "AET");
+  if (ehFonteLaudo(fonte)) return rotuloMotivoCampo(motivo, rotuloFonteLaudo(fonte));
   if (!ehFonteComercial(fonte)) return ROTULO_MOTIVO[motivo];
   if (motivo === "CONCLUIDO") return "Liberado para o Comercial";
   if (motivo === "TROCA") return "Iniciou outra conciliação";
@@ -139,7 +139,7 @@ export default function PainelTempoDocumento({
   const conciliacao = ehFonteComercial(fonte);
   // 0.3.346: AEP e AET contam como o campo (deslocamento à parte), com os textos do laudo.
   const campo = ehFonteCampo(fonte);
-  const laudo = ehFonteLaudo(fonte) ? (fonte === "aep" ? "AEP" : "AET") : null;
+  const laudo = ehFonteLaudo(fonte) ? rotuloFonteLaudo(fonte) : null;
   // Onde o painel está: textos das dicas e chaves das preferências (o do campo guarda as suas, à parte).
   const ondeTexto = conciliacao ? "a conciliação" : laudo ? `a ${laudo}` : campo ? "a inspeção" : "o documento";
   const sufixo = laudo ? ".laudo" : campo ? ".campo" : "";

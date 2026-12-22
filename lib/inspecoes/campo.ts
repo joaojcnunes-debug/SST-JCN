@@ -27,7 +27,7 @@ export const MOTIVOS_PAUSA_CAMPO: { valor: MotivoPausaCampo; rotulo: string }[] 
  * Rótulo do motivo do fim numa sessão de campo (o "CONCLUIDO" aqui é a inspeção, não o documento). 0.3.346: também na
  * AEP e na AET (`doc` = "AEP"/"AET"; a troca é começar outro laudo).
  */
-export function rotuloMotivoCampo(m: MotivoFim | null, doc: "Inspeção" | "AEP" | "AET" = "Inspeção"): string {
+export function rotuloMotivoCampo(m: MotivoFim | null, doc: "Inspeção" | "AEP" | "AET" | "Relação de Máquinas" = "Inspeção"): string {
   if (!m) return "";
   if (m === "CONCLUIDO") return `${doc} concluída`;
   if (m === "TROCA") return doc === "Inspeção" ? "Iniciou outra inspeção" : "Começou outro laudo";

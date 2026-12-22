@@ -41,6 +41,20 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "relacao-maquinas-tempo-reabrir",
+    data: "2026-12-22",
+    tipo: "melhoria",
+    titulo: "Relação de Máquinas: contador de tempo e reabrir, como na AEP e na AET",
+    texto:
+      "A Relação de Máquinas agora tem o contador de tempo de trabalho (Iniciar, Pausar, Retomar), o mesmo da AEP e da AET. " +
+      "Para criar uma relação, escolha a empresa e a unidade e clique em Iniciar e criar a relação: o tempo começa junto. " +
+      "Para editar, o tempo precisa estar contando; sem o play, a tela avisa e não deixa mudar. Conta tempo quem é o responsável " +
+      "técnico ou quem criou a relação. Ao finalizar, o tempo para sozinho. O supervisor ou o responsável pela relação pode reabrir " +
+      "uma relação finalizada; apagar continua só com o Admin.",
+    onde: "Início › Segurança do Trabalho › Relação de Máquinas e Equipamentos › abrir ou criar uma relação",
+    versoes: ["0.3.423"],
+  },
+  {
     id: "relacao-maquinas-trazer-inspecao",
     data: "2026-12-22",
     tipo: "melhoria",

@@ -22,7 +22,7 @@ export const CHAVE_SESSOES = "documento-sessoes";
  * De onde vêm as sessões: o documento da inspeção (v311) ou o atendimento de Consolidação ›
  * Liberar para o Comercial (v321, por empresa). As contas e a tela são as mesmas.
  */
-export type FonteSessao = "documento" | "comercial" | "comercial-grupo" | "campo" | "aep" | "aet";
+export type FonteSessao = "documento" | "comercial" | "comercial-grupo" | "campo" | "aep" | "aet" | "relacao_maquinas";
 const RPC_SESSAO: Record<FonteSessao, { iniciar: string; pausar: string; atividade: string; param: string; extra?: Record<string, string> }> = {
   documento: { iniciar: "documento_sessao_iniciar", pausar: "documento_sessao_pausar", atividade: "documento_sessao_atividade", param: "p_id_inspecao" },
   comercial: { iniciar: "comercial_sessao_iniciar", pausar: "comercial_sessao_pausar", atividade: "comercial_sessao_atividade", param: "p_id_empresa" },
@@ -38,9 +38,19 @@ const RPC_SESSAO: Record<FonteSessao, { iniciar: string; pausar: string; ativida
   // 0.3.346 (banco v378): o tempo de trabalho na AEP e na AET (laudo_sessoes), com o módulo junto.
   aep: { iniciar: "laudo_sessao_iniciar", pausar: "laudo_sessao_pausar", atividade: "laudo_sessao_atividade", param: "p_id_relatorio", extra: { p_modulo: "aep" } },
   aet: { iniciar: "laudo_sessao_iniciar", pausar: "laudo_sessao_pausar", atividade: "laudo_sessao_atividade", param: "p_id_relatorio", extra: { p_modulo: "aet" } },
+  // 0.3.423 (banco v430): a Relação de Máquinas usa as mesmas sessões (laudo_sessoes, modulo relacao_maquinas).
+  relacao_maquinas: {
+    iniciar: "laudo_sessao_iniciar",
+    pausar: "laudo_sessao_pausar",
+    atividade: "laudo_sessao_atividade",
+    param: "p_id_relatorio",
+    extra: { p_modulo: "relacao_maquinas" },
+  },
 };
 /** 0.3.346: AEP e AET apontam tempo como o campo (motivos com deslocamento, painel com o indicador dele). */
-export const ehFonteLaudo = (f: FonteSessao): f is "aep" | "aet" => f === "aep" || f === "aet";
+export const ehFonteLaudo = (f: FonteSessao): f is "aep" | "aet" | "relacao_maquinas" => f === "aep" || f === "aet" || f === "relacao_maquinas";
+/** Nome do documento nos textos do painel de tempo (0.3.423: + Relação de Máquinas). */
+export const rotuloFonteLaudo = (f: "aep" | "aet" | "relacao_maquinas") => (f === "aep" ? "AEP" : f === "aet" ? "AET" : "Relação de Máquinas");
 export const ehFonteCampo = (f: FonteSessao) => f === "campo" || ehFonteLaudo(f);
 /** Os parâmetros da chamada: o id (com o nome que a função espera) e, no laudo, o módulo. */
 const paramsSessao = (fonte: FonteSessao, id: string) => ({ [RPC_SESSAO[fonte].param]: id, ...(RPC_SESSAO[fonte].extra ?? {}) });

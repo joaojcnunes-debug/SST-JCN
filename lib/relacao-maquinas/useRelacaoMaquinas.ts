@@ -7,7 +7,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { reduzirParaEnvio } from "@/lib/imagem/redimensionar";
-import { proximaRevisao, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
+import { apontaTempoNaRelacao, proximaRevisao, type Maquina, type MaquinaInspecao, type RelacaoMaquinas, type StatusRelacao } from "./registro";
+import { useSessoesLaudo } from "@/lib/hooks/useLaudoSessoes";
+import { useAgora, useAtividadeSessao } from "@/lib/hooks/useDocumentoSessoes";
+import { minhaSessaoAberta, type SessaoDocumento } from "@/lib/inspecoes/sessoes";
+import { travaEdicaoCampo } from "@/lib/inspecoes/campo";
 
 // 0.3.422: chave própria. Antes era ["relacao-maquinas"], a mesma da Relação de Máquinas da Apreciação
 // (lib/hooks/useRelacaoMaquinas.ts), e uma tela podia mostrar por instantes a lista da outra.
@@ -240,4 +244,38 @@ export function useInspecoesComMaquinas(empresaId: string | null | undefined, li
         .sort((a, b) => (b.data_inspecao ?? "").localeCompare(a.data_inspecao ?? "") || b.id_inspecao.localeCompare(a.id_inspecao));
     },
   });
+}
+
+export interface TempoDaRelacao {
+  carregando: boolean;
+  sessoes: SessaoDocumento[];
+  /** A pessoa aponta tempo nesta relação (responsável técnico ou quem criou). */
+  aponta: boolean;
+  correndo: boolean;
+  /** Sem o play, quem aponta e não é supervisor não edita (igual AEP/AET). */
+  trava: boolean;
+}
+
+/** 0.3.423 (banco v430): tempo de trabalho na relação, nas mesmas sessões da AEP/AET (laudo_sessoes). */
+export function useTempoDaRelacao(p: {
+  rel: RelacaoMaquinas | null | undefined;
+  usuario: { id_usuario?: string | null; nome?: string | null; email?: string | null } | null | undefined;
+  supervisor: boolean;
+  podeEditar: boolean;
+}): TempoDaRelacao {
+  const id = p.rel?.id ?? "";
+  const { data: sessoes = [], isLoading } = useSessoesLaudo("relacao_maquinas", id);
+  const agora = useAgora();
+  const aponta = !!p.rel && apontaTempoNaRelacao(p.rel, p.usuario);
+  const concluida = p.rel?.status === "finalizado";
+  const correndo = !!minhaSessaoAberta(sessoes, p.usuario?.id_usuario, agora);
+  useAtividadeSessao(id, correndo, "relacao_maquinas");
+  const carregando = (!!id && isLoading) || !p.rel;
+  return {
+    carregando,
+    sessoes,
+    aponta,
+    correndo,
+    trava: travaEdicaoCampo({ carregando, tecnico: aponta, supervisor: p.supervisor, podeEditar: p.podeEditar, concluida, sessaoAberta: correndo }),
+  };
 }

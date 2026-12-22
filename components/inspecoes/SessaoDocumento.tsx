@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Clock, Loader2, Pause, Play } from "lucide-react";
 import Modal from "@/components/ui/Modal";
-import { ehFonteCampo, ehFonteLaudo, useCorrecoesSessoes, useCorrigirSessao, useIniciarSessao, usePausarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
+import { ehFonteCampo, ehFonteLaudo, rotuloFonteLaudo, useCorrecoesSessoes, useCorrigirSessao, useIniciarSessao, usePausarSessao, type FonteSessao } from "@/lib/hooks/useDocumentoSessoes";
 import {
   MOTIVOS_PAUSA,
   ROTULO_MOTIVO,
@@ -199,7 +199,7 @@ export function ListaSessoes({
                     <td className="py-1 pr-3 text-gray-500">
                       {s.motivo_fim
                         ? ehFonteLaudo(fonte)
-                          ? rotuloMotivoCampo(s.motivo_fim, fonte === "aep" ? "AEP" : "AET")
+                          ? rotuloMotivoCampo(s.motivo_fim, rotuloFonteLaudo(fonte))
                           : fonte === "campo"
                             ? rotuloMotivoCampo(s.motivo_fim)
                             : ROTULO_MOTIVO[s.motivo_fim]

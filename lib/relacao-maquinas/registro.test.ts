@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  apontaTempoNaRelacao,
   copiarFabricante,
   duplicarMaquina,
   emPaginas,
@@ -119,4 +120,13 @@ test("trazer da inspeção: copia os dados, mantém TAG livre e gera TAG para va
   assert.equal(r[2].ano_fabricacao, "");
   assert.equal(r[2].foto, null);
   assert.deepEqual(r.map((m) => m.id), ["n1", "n2", "n3"]);
+});
+
+test("aponta tempo: responsável técnico (sem acento) ou quem criou", () => {
+  const rel = { responsavel_tecnico: "João Jefferson", criado_por: "Criador@Chabra.com.br" };
+  assert.equal(apontaTempoNaRelacao(rel, { nome: "joao  jefferson", email: "outro@x.com" }), true);
+  assert.equal(apontaTempoNaRelacao(rel, { nome: "Maria", email: "criador@chabra.com.br" }), true);
+  assert.equal(apontaTempoNaRelacao(rel, { nome: "Maria", email: "maria@x.com" }), false);
+  assert.equal(apontaTempoNaRelacao({ responsavel_tecnico: "", criado_por: null }, { nome: "", email: "" }), false);
+  assert.equal(apontaTempoNaRelacao(rel, null), false);
 });
