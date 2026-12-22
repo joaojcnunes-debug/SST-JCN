@@ -1364,4 +1364,22 @@ const TEMPLATES_POR_MODULO: Record<
         '<p style="text-align: justify">Este plano contempla {{total_acoes}} ação(ões) na data de {{data_atual}} e deve ser revisado sempre que houver alteração das condições de trabalho, ocorrência de acidente ou nova avaliação de riscos.</p>',
     },
   ],
+  // 0.3.426 (v433): Relação de Máquinas e Equipamentos (NR-12, item 12.12.7). Sem número no título: o PDF numera.
+  relacao_maquinas: [
+    {
+      titulo: "Objetivo",
+      conteudo:
+        '<p style="text-align: justify">Este documento apresenta a relação das máquinas e equipamentos da empresa <strong>{{empresa_nome}}</strong> (CNPJ {{cnpj}}), levantada em {{data_levantamento}}, em atendimento ao item <strong>12.12.7 da NR-12</strong> (Segurança no Trabalho em Máquinas e Equipamentos), que exige um inventário atualizado das máquinas e equipamentos, com identificação por tipo, capacidade, sistemas de segurança e localização.</p>',
+    },
+    {
+      titulo: "Metodologia",
+      conteudo:
+        '<p style="text-align: justify">O levantamento foi feito em visita técnica ao local ({{local_relacao}}), com registro fotográfico e identificação de cada máquina ou equipamento por TAG. Os dados não informados na placa de identificação nem pela empresa estão marcados como <strong>N/I</strong> (não identificado).</p>',
+    },
+    {
+      titulo: "Considerações Finais",
+      conteudo:
+        '<p style="text-align: justify">Esta relação contempla {{total_maquinas}} máquina(s) e equipamento(s) ({{revisao}}). Deve ser mantida atualizada pela empresa sempre que houver inclusão, retirada ou modificação de máquinas, e servir de base para a apreciação de riscos prevista na NR-12.</p>',
+    },
+  ],
 };

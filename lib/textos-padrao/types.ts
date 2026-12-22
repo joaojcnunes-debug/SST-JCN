@@ -10,7 +10,9 @@ export type ModuloTextoPadrao =
   | "aet"
   | "psicossocial"
   | "plano_acao"
-  | "qps";
+  | "qps"
+  // 0.3.426 (v433): Relação de Máquinas e Equipamentos.
+  | "relacao_maquinas";
 
 export type OrientacaoPagina = "retrato" | "paisagem";
 
@@ -272,6 +274,19 @@ export const MODULO_CONFIGS: Record<ModuloTextoPadrao, ModuloConfig> = {
     fixos: [
       { titulo: "Plano de Ação 5W2H",               slug_fixo: "plano_acao_tabela",     descricao: "Tabela das ações (o quê, por quê, onde, quando, quem, como, quanto) — gerada automaticamente a partir dos filtros da tela.", ordem_base: 2000 },
       { titulo: "Assinatura do Responsável Técnico", slug_fixo: "plano_acao_assinatura", descricao: "Folha de assinatura — gerada automaticamente.", ordem_base: 9000 },
+    ],
+  },
+  // 0.3.426 (v433, pedido do usuário): capítulos antes/depois da tabela da Relação de Máquinas (PDF em paisagem).
+  relacao_maquinas: {
+    modulo: "relacao_maquinas",
+    titulo: "Texto Padrão — Relação de Máquinas e Equipamentos",
+    descricao:
+      "Monte o PDF da Relação como lista única: arraste/reordene os capítulos editáveis (introdução, objetivo, base legal, considerações) em relação à tabela das máquinas (gerada automaticamente). O PDF é todo em paisagem.",
+    destino: "A ordem definida aqui é exatamente a ordem do PDF da Relação de Máquinas e Equipamentos.",
+    posicoesDisponiveis: ["inicio", "fim"],
+    ordenacaoUnificada: true,
+    fixos: [
+      { titulo: "Relação das Máquinas e Equipamentos", slug_fixo: "relacao_tabela", descricao: "Tabela das máquinas (4 por página, com foto e dados da NR-12 12.12.7) — gerada automaticamente.", ordem_base: 2000 },
     ],
   },
 };

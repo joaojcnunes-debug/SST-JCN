@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  valoresTextoRelacao,
   apontaTempoNaRelacao,
   maquinaJaNaApreciacao,
   situacaoApreciacao,
@@ -156,4 +157,17 @@ test("apreciação: máquina já está na apreciação", () => {
   assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: "m1", maquina_descricao: "Outro nome", serie: null }]), true);
   assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: null, maquina_descricao: "prensa", serie: null }]), true);
   assert.equal(maquinaJaNaApreciacao(m, [{ id_maquina_relacao: "m9", maquina_descricao: "Prensa", serie: null }]), false);
+});
+
+test("valoresTextoRelacao: data, total, revisão e local para o texto padrão (0.3.426)", () => {
+  const v = valoresTextoRelacao({ unidade: "Matriz", endereco: "Rua A, 100", revisao: 2, data_levantamento: "2026-12-22",
+    responsavel_tecnico: "Ana Lima", maquinas: [{}, {}, {}] as never });
+  assert.equal(v.data_levantamento, "22/12/2026");
+  assert.equal(v.total_maquinas, "3");
+  assert.equal(v.revisao, "Rev. 02");
+  assert.equal(v.local_relacao, "Matriz - Rua A, 100");
+  assert.equal(v.responsavel, "Ana Lima");
+  const sem = valoresTextoRelacao({ unidade: "", endereco: null, revisao: 0, data_levantamento: "", responsavel_tecnico: null, maquinas: null as never });
+  assert.equal(sem.total_maquinas, "0");
+  assert.equal(sem.local_relacao, "");
 });

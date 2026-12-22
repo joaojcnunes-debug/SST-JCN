@@ -316,3 +316,26 @@ export function maquinaJaNaApreciacao(
     fichaDaMaquina(m, { id_apreciacao: "", id_maquina_relacao: f.id_maquina_relacao, nome: f.maquina_descricao, serie: f.serie, status: "RASCUNHO", data: null }),
   );
 }
+
+/**
+ * 0.3.426 (v433): variáveis próprias da Relação para o Texto Padrão ({{data_levantamento}}, {{total_maquinas}},
+ * {{revisao}}, {{local_relacao}}, {{responsavel}}). As da empresa vêm de montarValoresEmpresa, na rota do PDF.
+ */
+export function valoresTextoRelacao(
+  r: Pick<RelacaoMaquinas, "unidade" | "endereco" | "revisao" | "data_levantamento" | "responsavel_tecnico" | "maquinas">,
+): Record<string, string> {
+  const data = (r.data_levantamento ?? "").slice(0, 10).split("-").reverse().join("/");
+  const local = [r.unidade?.trim(), r.endereco?.trim()].filter(Boolean).join(" - ");
+  const total = Array.isArray(r.maquinas) ? r.maquinas.length : 0;
+  return {
+    data_levantamento: data,
+    total_maquinas: String(total),
+    revisao: rotuloRevisao(r.revisao),
+    local_relacao: local,
+    unidade: r.unidade ?? "",
+    responsavel: r.responsavel_tecnico ?? "",
+    carimbo: r.responsavel_tecnico ?? "",
+    numero_revisao: String(r.revisao),
+    tipo_relatorio: "Relação de Máquinas e Equipamentos (NR-12, item 12.12.7)",
+  };
+}

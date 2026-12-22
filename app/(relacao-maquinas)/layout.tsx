@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { Plus, Tags } from "lucide-react";
+import { FileText, Plus, Tags } from "lucide-react";
 import SidebarShell, { type NavSection } from "@/components/layout/SidebarShell";
 import ModuleTopbar from "@/components/layout/ModuleTopbar";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -15,6 +15,8 @@ const sections: NavSection[] = [
     items: [
       { href: "/relacao-maquinas", label: "Relações salvas", icon: Tags },
       { href: "/relacao-maquinas/novo", label: "Nova relação", icon: Plus },
+      // 0.3.426 (v433): capítulos do PDF (introdução, base legal, considerações) antes/depois da tabela.
+      { href: "/relacao-maquinas/texto-padrao", label: "Texto Padrão", icon: FileText },
     ],
   },
 ];
