@@ -765,10 +765,13 @@ export default function OrcamentoEditor({ existente, empresaInicial, grupoInicia
           <span className="inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="size-3.5" />{faltam.join(" ")}</span>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
-          <button type="button" onClick={() => setSalvarComo({ nome: "", descricao: "" })} title="Grava este orçamento no Catálogo de modelos (sem o cliente e sem a data)"
-            className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
-            <LayoutTemplate className="size-4" /> Salvar como modelo
-          </button>
+          {/* 0.3.428: gravar modelo pede "Editar" (o banco já recusava). */}
+          {!semEditar && (
+            <button type="button" onClick={() => setSalvarComo({ nome: "", descricao: "" })} title="Grava este orçamento no Catálogo de modelos (sem o cliente e sem a data)"
+              className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+              <LayoutTemplate className="size-4" /> Salvar como modelo
+            </button>
+          )}
           {existente && (
             <a href={`/api/pdf/orcamento/${encodeURIComponent(existente.id_orcamento)}`} target="_blank" rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">

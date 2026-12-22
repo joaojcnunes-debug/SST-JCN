@@ -41,6 +41,18 @@ import type { MelhoriasInternas, Novidade } from "@/lib/novidades/tipos";
  */
 export const CATALOGO: Novidade[] = [
   {
+    id: "comercial-botoes-por-permissao",
+    data: "2026-12-22",
+    tipo: "correcao",
+    titulo: "Orçamentos: botões que respeitam a permissão",
+    texto:
+      "No Catálogo de preços, Novo item e o lápis agora pedem a permissão Editar do Comercial, e a lixeira pede Excluir (antes apareciam " +
+      "para todos). Salvar como modelo e a caixa Ativo do Catálogo de modelos também pedem Editar. E o pedido de desconto só pode ser " +
+      "cancelado por quem pediu: quem aprova usa Aprovar ou Recusar.",
+    onde: "Início › Comercial › Orçamentos",
+    versoes: ["0.3.428"],
+  },
+  {
     id: "relacao-maquinas-assinatura",
     data: "2026-12-22",
     tipo: "melhoria",
